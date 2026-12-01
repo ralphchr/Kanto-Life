@@ -1,0 +1,234 @@
+#include "../src/adt/avl.h"
+#include "../src/adt/bst.h"
+#include "../src/adt/stack.h"
+#include "../src/rules/pogs_album.h"
+#include "../src/rules/pogs_catalogue.h"
+#include "../src/rules/pogs_opponents.h"
+#include "../src/rules/pogs_rules.h"
+
+#include <cmath>
+#include <cstdio>
+#include <random>
+#include <string>
+
+static int g_tests_passed = 0;
+static int g_tests_failed = 0;
+
+#define CHECK(cond, name)                                                   \
+    do {                                                                    \
+        if (cond) {                                                         \
+            ++g_tests_passed;                                               \
+            std::printf("PASS: %s\n", (name));                              \
+        } else {                                                            \
+            ++g_tests_failed;                                               \
+            std::printf("FAIL: %s (line %d)\n", (name), __LINE__);          \
+        }                                                                   \
+    } while (0)
+
+static bool approx_eq(double a, double b, double eps = 1e-6) {
+    return std::fabs(a - b) <= eps;
+}
+
+static void test_stack() {
+    kanto::Stack<int> s;
+    CHECK(s.empty() && s.size() == 0, "Stack starts empty");
+    for (int i = 1; i <= 20; ++i) {
+        s.push(i);
+    }
+    CHECK(s.size() == 20 && s.top() == 20, "Stack grows past initial capacity");
+
+    kanto::Stack<int> copy(s);
+    bool lifo_ok = true;
+    for (int i = 20; i >= 1; --i) {
+        if (s.pop() != i) {
+            lifo_ok = false;
+        }
+    }
+    CHECK(lifo_ok && s.empty(), "Stack pops in LIFO order");
+    CHECK(copy.size() == 20 && copy.top() == 20, "Stack copy constructor deep-copies");
+}
+
+static void test_bst_and_avl_rotations() {
+    // LL rotation: 30, 20, 10 -> height 2
+    kanto::AVL<int> ll;
+    ll.insert(30);
+    ll.insert(20);
+    ll.insert(10);
+    CHECK(ll.height() == 2 && ll.count() == 3, "AVL LL rotation balances to height 2");
+
+    // RR rotation: 10, 20, 30 -> height 2
+    kanto::AVL<int> rr;
+    rr.insert(10);
+    rr.insert(20);
+    rr.insert(30);
+    CHECK(rr.height() == 2 && rr.count() == 3, "AVL RR rotation balances to height 2");
+
+    // LR rotation: 30, 10, 20 -> height 2
+    kanto::AVL<int> lr;
+    lr.insert(30);
+    lr.insert(10);
+    lr.insert(20);
+    CHECK(lr.height() == 2 && lr.contains(20), "AVL LR rotation balances to height 2");
+
+    // RL rotation: 10, 30, 20 -> height 2
+    kanto::AVL<int> rl;
+    rl.insert(10);
+    rl.insert(30);
+    rl.insert(20);
+    CHECK(rl.height() == 2 && rl.contains(20), "AVL RL rotation balances to height 2");
+
+    // Sorted insert 1..30 comparison: BST height 30 vs AVL height ~5.
+    kanto::BST<int> bst;
+    kanto::AVL<int> avl;
+    for (int id = 1; id <= 30; ++id) {
+        bst.insert(id);
+        avl.insert(id);
+    }
+    CHECK(bst.height() == 30, "BST sorted insert 1..30 degrades to height 30");
+    CHECK(avl.height() == 5, "AVL sorted insert 1..30 stays balanced at height 5");
+    CHECK(avl.count() == 30 && bst.count() == 30, "BST and AVL both hold 30 keys");
+
+    // Duplicate insert is ignored.
+    avl.insert(15);
+    CHECK(avl.count() == 30, "AVL duplicate insert does not increase count");
+
+    // In-order traversal check.
+    int expected = 1;
+    bool order_ok = true;
+    avl.in_order([&](int k) {
+        if (k != expected++) {
+            order_ok = false;
+        }
+    });
+    CHECK(order_ok && expected == 31, "AVL in_order visits 1..30 in ascending order");
+
+    // Range traversal #10..20.
+    int range_expected = 10;
+    bool range_ok = true;
+    avl.range(10, 20, [&](int k) {
+        if (k != range_expected++) {
+            range_ok = false;
+        }
+    });
+    CHECK(range_ok && range_expected == 21, "AVL range(10, 20) visits 10..20 in order");
+}
+
+static void test_pogs_rules() {
+    // Catalogue counts: 15 common, 8 uncommon, 5 rare, 2 legendary.
+    int counts[4] = {0, 0, 0, 0};
+    for (int id = 1; id <= kanto::kTotalPogDesigns; ++id) {
+        const auto& d = kanto::get_pog_design(id);
+        ++counts[static_cast<int>(d.rarity)];
+    }
+    CHECK(counts[0] == 15 && counts[1] == 8 && counts[2] == 5 && counts[3] == 2,
+          "Catalogue has 15 common, 8 uncommon, 5 rare, 2 legendary");
+
+    // Bato-bato-pik.
+    CHECK(kanto::bato_bato_pik(kanto::Hand::Bato, kanto::Hand::Gunting) == 1, "Bato beats Gunting");
+    CHECK(kanto::bato_bato_pik(kanto::Hand::Gunting, kanto::Hand::Papel) == 1, "Gunting beats Papel");
+    CHECK(kanto::bato_bato_pik(kanto::Hand::Papel, kanto::Hand::Bato) == 1, "Papel beats Bato");
+    CHECK(kanto::bato_bato_pik(kanto::Hand::Bato, kanto::Hand::Bato) == 0, "Tie returns 0");
+    CHECK(kanto::bato_bato_pik(kanto::Hand::Gunting, kanto::Hand::Bato) == -1, "Gunting loses to Bato");
+
+    // Stake validation + broke NPC refusal.
+    const auto& buboy = kanto::get_opponent_profile(kanto::OpponentId::Buboy);
+    const auto& ineng = kanto::get_opponent_profile(kanto::OpponentId::Ineng);
+    std::string reason;
+    CHECK(kanto::stake_ok(2, buboy, 10, 6, reason), "Buboy accepts stake 2");
+    CHECK(!kanto::stake_ok(5, buboy, 10, 6, reason), "Buboy refuses stake 5 (above max 3)");
+    CHECK(!kanto::stake_ok(3, ineng, 10, 2, reason) && reason == "Wala na akong pogs!",
+          "Broke NPC refuses to play with exact line");
+
+    // Flip probability clamping and top_bonus fade.
+    kanto::SlammerStats none{0, 0};
+    kanto::SlammerStats bigat{1, 0};
+    kanto::SlammerStats gilid{0, 1};
+    double p_min = kanto::flip_probability(0.0, 0.0, gilid, 5);
+    double p_max = kanto::flip_probability(1.0, 1.0, bigat, 0);
+    CHECK(approx_eq(p_min, 0.05), "flip_probability clamps to min_p (0.05)");
+    CHECK(approx_eq(p_max, 0.80), "flip_probability top slam with bigat = 0.80 <= max_p");
+    CHECK(kanto::flip_probability(1.0, 1.0, bigat, 0) > kanto::flip_probability(1.0, 1.0, none, 0),
+          "bigat increases flip probability");
+
+    double d0 = kanto::flip_probability(0.5, 0.5, none, 0);
+    double d1 = kanto::flip_probability(0.5, 0.5, none, 1);
+    double d2 = kanto::flip_probability(0.5, 0.5, none, 2);
+    double d3 = kanto::flip_probability(0.5, 0.5, none, 3);
+    double d4 = kanto::flip_probability(0.5, 0.5, none, 4);
+    CHECK(d0 > d1 && d1 > d2 && d2 > d3 && approx_eq(d3, d4),
+          "top_bonus fades linearly over depth 0..3 and is 0 from depth 3+");
+
+    // Sweet spot width.
+    CHECK(approx_eq(kanto::sweet_spot_width(none, false), 0.20), "Default sweet spot width is 0.20");
+    CHECK(approx_eq(kanto::sweet_spot_width(gilid, false), 0.32), "Gilid widens sweet spot to 0.32");
+    CHECK(approx_eq(kanto::sweet_spot_width(bigat, false), 0.12), "Bigat narrows sweet spot to 0.12");
+    CHECK(approx_eq(kanto::sweet_spot_width(none, true), 0.30), "Softdrinks buff widens sweet spot +50%");
+
+    // Fixed-seed deterministic payout and restack order.
+    int p_pogs[3] = {1, 2, 3};
+    int o_pogs[3] = {4, 5, 6};
+    std::mt19937 rng1(12345u);
+    std::mt19937 rng2(12345u);
+
+    kanto::PogsMatchState m1;
+    m1.stack = kanto::build_stack(p_pogs, 3, o_pogs, 3, rng1);
+    kanto::PogsMatchState m2;
+    m2.stack = kanto::build_stack(p_pogs, 3, o_pogs, 3, rng2);
+
+    kanto::SlamOutcome out1 = kanto::resolve_slam(m1, {0.7, 0.7}, rng1);
+    kanto::SlamOutcome out2 = kanto::resolve_slam(m2, {0.7, 0.7}, rng2);
+
+    bool same_outcome = (out1.flipped_count == out2.flipped_count) &&
+                        (out1.remaining_count == out2.remaining_count);
+    for (int i = 0; i < out1.remaining_count && same_outcome; ++i) {
+        if (out1.remaining_ids[i] != out2.remaining_ids[i]) {
+            same_outcome = false;
+        }
+    }
+    CHECK(same_outcome, "Fixed seed produces identical slam outcome and restack order");
+
+    // Verify survivors on m1.stack are in the exact same top-to-bottom order as remaining_ids.
+    bool restack_order_ok = (m1.stack.size() == out1.remaining_count);
+    kanto::Stack<int> check_copy(m1.stack);
+    for (int i = 0; i < out1.remaining_count && restack_order_ok; ++i) {
+        if (check_copy.pop() != out1.remaining_ids[i]) {
+            restack_order_ok = false;
+        }
+    }
+    CHECK(restack_order_ok, "Restack preserves original top-to-bottom order of survivors");
+
+    // Play m1 until empty.
+    int safety = 0;
+    while (!m1.is_over() && safety++ < 200) {
+        kanto::resolve_slam(m1, {0.8, 0.8}, rng1);
+    }
+    CHECK(m1.is_over() && (m1.player_won_count + m1.opponent_won_count == 6),
+          "Match ends when stack is empty and all 6 pogs are accounted for");
+}
+
+static void test_album() {
+    kanto::PogAlbum album;
+    album.stamp(0);   // invalid
+    album.stamp(31);  // invalid
+    CHECK(album.count() == 0, "Album ignores out-of-range design ids");
+
+    for (int id = 1; id <= 30; ++id) {
+        album.stamp(id);
+    }
+    CHECK(album.count() == 30 && album.is_complete(), "Album reaches 30/30");
+    CHECK(album.height() == 5, "Album AVL height stays 5 on sorted 1..30 stamps");
+
+    int page2[6]{};
+    int n = album.collect_range(7, 12, page2, 6);
+    CHECK(n == 6 && page2[0] == 7 && page2[5] == 12, "Album page range 7..12 returns 6 designs");
+}
+
+int main() {
+    test_stack();
+    test_bst_and_avl_rotations();
+    test_pogs_rules();
+    test_album();
+
+    std::printf("\nSummary: %d passed, %d failed\n", g_tests_passed, g_tests_failed);
+    return g_tests_failed == 0 ? 0 : 1;
+}

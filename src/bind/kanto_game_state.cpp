@@ -1,0 +1,70 @@
+#include "kanto_game_state.h"
+
+#include <godot_cpp/core/class_db.hpp>
+
+namespace godot {
+
+void KantoGameState::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("get_pesos"), &KantoGameState::get_pesos);
+    ClassDB::bind_method(D_METHOD("get_bag_count"), &KantoGameState::get_bag_count);
+    ClassDB::bind_method(D_METHOD("get_album_count"), &KantoGameState::get_album_count);
+    ClassDB::bind_method(D_METHOD("get_day"), &KantoGameState::get_day);
+    ClassDB::bind_method(D_METHOD("get_time_of_day"), &KantoGameState::get_time_of_day);
+    ClassDB::bind_method(D_METHOD("is_night"), &KantoGameState::is_night);
+    ClassDB::bind_method(D_METHOD("advance_time", "dt_seconds"), &KantoGameState::advance_time);
+    ClassDB::bind_method(D_METHOD("sleep_to_dawn"), &KantoGameState::sleep_to_dawn);
+    ClassDB::bind_method(D_METHOD("get_hud_summary"), &KantoGameState::get_hud_summary);
+}
+
+kanto::GameState& KantoGameState::raw() {
+    return state_;
+}
+
+const kanto::GameState& KantoGameState::raw() const {
+    return state_;
+}
+
+int KantoGameState::get_pesos() const {
+    return state_.pesos();
+}
+
+int KantoGameState::get_bag_count() const {
+    return state_.bag().size();
+}
+
+int KantoGameState::get_album_count() const {
+    return state_.album_count();
+}
+
+int KantoGameState::get_day() const {
+    return state_.day();
+}
+
+float KantoGameState::get_time_of_day() const {
+    return state_.time_of_day();
+}
+
+bool KantoGameState::is_night() const {
+    return state_.is_night();
+}
+
+void KantoGameState::advance_time(float p_dt_seconds) {
+    state_.advance_time(p_dt_seconds);
+}
+
+void KantoGameState::sleep_to_dawn() {
+    state_.sleep_to_dawn();
+}
+
+Dictionary KantoGameState::get_hud_summary() const {
+    Dictionary d;
+    d["pesos"] = state_.pesos();
+    d["bag_count"] = state_.bag().size();
+    d["album_count"] = state_.album_count();
+    d["day"] = state_.day();
+    d["time_of_day"] = state_.time_of_day();
+    d["is_night"] = state_.is_night();
+    return d;
+}
+
+}  // namespace godot

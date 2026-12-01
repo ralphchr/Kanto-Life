@@ -19,16 +19,16 @@ order into the plain BST and into the AVL, then compare their heights (30 vs abo
 
 ## Gate 3: Pogs working alone (against a fake GameState)
 
-- [ ] `Stack`, `BST`, `AVL`, with tests (include the rotation cases and the sorted-insert height check)
-- [ ] `src/rules/pogs_rules.*`:
+- [x] `Stack`, `BST`, `AVL`, with tests (include the rotation cases and the sorted-insert height check)
+- [x] `src/rules/pogs_rules.*`:
   - `stake_ok(n, opponent)`: accept or refuse, with a refusal reason
   - `bato_bato_pik(a, b)`: returns 1, -1, or 0 (tie = replay)
   - `build_stack(player_pogs, opponent_pogs, rng)`: seeded Fisher-Yates
   - `flip_probability(aim, power, slammer, depth)`: formula and defaults from BRIEF §6
   - `resolve_slam(...)`: **pop–roll–restack**. Survivors go back in their original order
   - `sweet_spot_width(slammer, softdrinks_buff)`
-- [ ] Opponent data: Buboy, Tisoy, Ineng (template, stake range, collection, slammer). AI samples aim and power from mean/spread
-- [ ] Tests:
+- [x] Opponent data: Buboy, Tisoy, Ineng (template, stake range, collection, slammer). AI samples aim and power from mean/spread
+- [x] Tests:
   - p is clamped to min_p..max_p
   - top_bonus fades over depth
   - with a fixed seed, the payout and the restack order are exactly as expected
