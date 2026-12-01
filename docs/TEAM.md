@@ -5,8 +5,8 @@ data structures that part uses, so everyone can defend their own structures in t
 
 | Member | Machine | Task file |
 |---|---|---|
-| **A: Core & Hub** | _fill in_ | [tasks/A-core-hub.md](tasks/A-core-hub.md) |
-| **B: Pogs** | _fill in_ | [tasks/B-pogs.md](tasks/B-pogs.md) |
+| **A: Core & Systems** (state, clock, save, HUD, transitions) | _fill in_ | [tasks/A-core-hub.md](tasks/A-core-hub.md) |
+| **B: Pogs + Street & Art** (Ralph) | Ralph, Windows | [tasks/B-pogs.md](tasks/B-pogs.md) |
 | **C: Patintero** | _fill in_ | [tasks/C-patintero.md](tasks/C-patintero.md) |
 | **D: Store & Bunot-Bunot** | _fill in_ | [tasks/D-store-bunot.md](tasks/D-store-bunot.md) |
 
@@ -49,7 +49,8 @@ The Godot project lives in `game/` so the editor never scans `godot-cpp/`.
 | `src/rules/pogs_*`, `game/scenes/pogs/`, `game/scripts/pogs/`, album screen | B |
 | `src/rules/patintero_*`, `game/scenes/patintero/`, intro and ending scenes | C |
 | `src/rules/store_*`, `src/rules/bunot_*`, `game/scenes/store/`, `game/scenes/bunot/` | D |
-| `game/scenes/hub/`, HUD, transitions, set dressing | A |
+| HUD, transitions, pause menu (`game/scenes/ui/`) | A |
+| `game/scenes/hub/` (street, set dressing, player walking, lighting), `game/assets/`, pixel art and SFX generators | B |
 | `tests/tests.cpp` | shared: each member adds a section for their own code |
 
 Don't edit another member's files without asking them first. If you need a change in

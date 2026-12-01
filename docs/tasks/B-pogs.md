@@ -1,6 +1,9 @@
-# Member B: Pogs
+# Member B: Pogs + Street & Art (Ralph)
 
-Read [BRIEF.md](../BRIEF.md) §5–6 and §10 and [TEAM.md](../TEAM.md) first.
+Read [BRIEF.md](../BRIEF.md) §2–3, §5–6 and §10 and [TEAM.md](../TEAM.md) first.
+You have two jobs: the Pogs game (below), and building the kanto street and its art (last section).
+To have Claude Code do all of it, paste [../prompts/B-ralph.md](../prompts/B-ralph.md).
+The first grey-box street scene already exists: `game/scenes/hub/hub.tscn`.
 The rules come from Laro, Pogs!. Use its `match_rules.gd` and `match_tuning.gd` as the reference, ported to C++.
 
 ## Data structures you own
@@ -42,7 +45,25 @@ order into the plain BST and into the AVL, then compare their heights (30 vs abo
 - [ ] Bigat and gilid slammers come from the inventory
 - [ ] Splash text for the transition: "Hinamon ka ni Buboy!"
 
+## Street & art (the map)
+
+Start this as soon as the Pogs rules and tests are in. The street can be built with grey boxes
+first, so C and D can test the spots early.
+
+- [ ] Hub scene `game/scenes/hub/`: 2.5D diorama, fixed camera, `Sprite3D` billboard characters
+- [ ] The 5 spots from BRIEF §3 (Bahay, sari-sari store, waiting shed, chalk court, tambayan bench),
+      each calling A's transition when the player presses **E**
+- [ ] Player walking (WASD / arrows) with simple collision
+- [ ] Set dressing: houses, wires, poste, poso, ring, tricycle, jeepney, karinderya, videoke house, banderitas, aso/pusa, ambient piko/teks kids
+- [ ] Randomized variants with a fixed seed: house colors, sampayan laundry, lit windows
+- [ ] NPC kids and tambay on fixed routes, with one-line speech bubbles
+- [ ] Sunset lighting, poste light on at night, videoke at night (driven by A's `time_of_day()`)
+- [ ] Shared pixel art and SFX: pog faces for the 30 designs, character sprites, UI sounds
+      (port the Laro, Pogs! generators **only after instructor approval**)
+- [ ] Keep the art in one shared palette so all four activities look like the same game
+
 ## Interfaces others depend on
 
 - D uses your `Stack` for cart undo. Freeze its header at Gate 2.
 - A's `GameState::add_pog` stamps the album through your AVL.
+- A, C and D ask you for art (pog faces, item icons, the court, the board). Agree the sizes early, e.g. pog 64×64, item icons 32×32.

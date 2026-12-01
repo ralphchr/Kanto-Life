@@ -1,7 +1,8 @@
-# Member A: Core & Hub
+# Member A: Core & Systems
 
 Read [BRIEF.md](../BRIEF.md) §1–5 and §10 and [TEAM.md](../TEAM.md) first.
-You unblock everyone in Session 0, then you build the world the four activities live in.
+You unblock everyone in Session 0, then you build the shared systems every activity plugs into.
+The street scene, set dressing and art belong to member B (see [B-pogs.md](B-pogs.md)).
 
 ## Data structures you own
 
@@ -42,16 +43,13 @@ You unblock everyone in Session 0, then you build the world the four activities 
 - [ ] Tests: spend fails with no change when broke, Patintero pays only 3 times a day,
       scheduler pops events in time order, save → load round-trip gives the same state
 
-## Gate 4: hub and integration
+## Gate 4: integration
 
-- [ ] 2.5D street diorama (fixed camera, `Sprite3D` billboards) with the spots and set dressing in BRIEF §3
-      (port Laro, Pogs! builders **after** instructor approval)
-- [ ] Variant seeding: house colors, laundry, lit windows
-- [ ] Player walking (WASD/arrows), **E** to enter a spot, **Esc** to pause
+- [ ] **Esc** pause menu
 - [ ] HUD: ₱, Pogs count, clock, album x/30
 - [ ] Pokémon-style transition (flash + splash text) into and out of each activity scene
-- [ ] Sunset lighting, poste light on at night, videoke at night
-- [ ] Wire B/C/D scenes into the hub once each is playable alone
+- [ ] Expose `time_of_day()` to GDScript so B's street can drive sunset lighting, the poste light and videoke
+- [ ] Wire B/C/D scenes into B's street once each is playable alone (B's spots call your transition)
 
 ## Interfaces others depend on
 
