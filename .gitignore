@@ -1,0 +1,39 @@
+# Godot
+.godot/
+*.import.tmp
+export_presets.cfg
+/build/
+
+# SCons
+.sconsign*.dblite
+compile_commands.json
+
+# Build outputs (each member builds their own)
+/bin/
+game/bin/*
+!game/bin/*.gdextension
+*.o
+*.obj
+*.os
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.idb
+*.a
+*.dll
+*.so
+*.dylib
+*.framework/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.vs/
+*.swp
+
+# Claude Code local state
+.claude/autoharness/
+.claude/settings.local.json
