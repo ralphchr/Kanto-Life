@@ -7,7 +7,6 @@ const POGS_MATCH_SCENE: PackedScene = preload("res://scenes/pogs/pogs_match.tscn
 const POGS_ALBUM_SCENE: PackedScene = preload("res://scenes/pogs/pogs_album.tscn")
 
 @onready var _player: HubPlayer = $Player
-@onready var _camera: Camera3D = $Camera3D
 @onready var _prompt: Label = $UI/Prompt
 @onready var _day_lighting: Node = $DayLighting
 @onready var _hud: Control = %Hud
@@ -31,26 +30,19 @@ func _ready() -> void:
 		spot.player_left.connect(_on_spot_left)
 	KantoTheme.apply(_prompt)
 	KantoTheme.apply(_splash_label)
+	_prompt.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.PAPER, 3, 12))
+	_prompt.add_theme_font_override("font", KantoTheme.font_bold())
+	_splash_label.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.GOLD, 4, 16))
+	_splash_label.add_theme_font_override("font", KantoTheme.font_bold())
+	_splash_label.add_theme_font_size_override("font_size", 40)
 	_hud.connect("album_pressed", _on_album_button_pressed)
 	_prompt.hide()
 	_flash_rect.hide()
 	_splash_label.hide()
-	_apply_ground_textures()
 	_refresh_hud()
 
 
-func _apply_ground_textures() -> void:
-	var ground: MeshInstance3D = get_node_or_null("Ground") as MeshInstance3D
-	if ground != null:
-		ground.set_surface_override_material(0, PixelTextures.make_material(PixelTextures.grass(), Vector3(22.0, 10.0, 1.0)))
-	var road: MeshInstance3D = get_node_or_null("Road") as MeshInstance3D
-	if road != null:
-		road.set_surface_override_material(0, PixelTextures.make_material(PixelTextures.road(), Vector3(22.0, 4.0, 1.0)))
-
-
 func _process(delta: float) -> void:
-	# Fixed angle and zoom: the camera only slides along the street.
-	_camera.position.x = lerpf(_camera.position.x, _player.position.x, 1.0 - exp(-8.0 * delta))
 	if _in_activity or _game_state == null:
 		return
 	_game_state.call("advance_time", delta)

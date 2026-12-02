@@ -11,39 +11,90 @@ script = ExtResource("1_hud")
 
 [node name="Box" type="VBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 
-[node name="DayLabel" type="Label" parent="Box"]
+[node name="DayRow" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TimeIcon" type="TextureRect" parent="Box/DayRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Day 1  3:00 PM  (Afternoon)"
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="DayLabel" type="Label" parent="Box/DayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "Day 1"
+
+[node name="ClockLabel" type="Label" parent="Box/DayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "3:00 PM Afternoon"
+
+[node name="Sep" type="HSeparator" parent="Box"]
+layout_mode = 2
 
 [node name="Stats" type="HBoxContainer" parent="Box"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 16
 
-[node name="PesosLabel" type="Label" parent="Box/Stats"]
+[node name="Pesos" type="HBoxContainer" parent="Box/Stats"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PesoIcon" type="TextureRect" parent="Box/Stats/Pesos"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "₱ 50"
+size_flags_vertical = 4
+mouse_filter = 2
 
-[node name="PogsLabel" type="Label" parent="Box/Stats"]
+[node name="PesosLabel" type="Label" parent="Box/Stats/Pesos"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Pogs: 10"
+theme_type_variation = &"Heading"
+text = "50"
 
-[node name="AlbumLabel" type="Label" parent="Box/Stats"]
+[node name="Pogs" type="HBoxContainer" parent="Box/Stats"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PogIcon" type="TextureRect" parent="Box/Stats/Pogs"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Album: 6/30"
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="PogsLabel" type="Label" parent="Box/Stats/Pogs"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "10"
+
+[node name="Album" type="HBoxContainer" parent="Box/Stats"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AlbumIcon" type="TextureRect" parent="Box/Stats/Album"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="AlbumLabel" type="Label" parent="Box/Stats/Album"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Heading"
+text = "6/30"
 
 [node name="AlbumBtn" type="Button" parent="Box"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Open Album"
 
-[node name="Hint" type="Label" parent="Box"]
+[node name="Keys" type="HBoxContainer" parent="Box"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.43, 0.33, 0.24, 1)
-theme_override_font_sizes/font_size = 14
-text = "WASD move - E interact - Esc pause"
+theme_override_constants/separation = 4

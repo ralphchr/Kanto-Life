@@ -27,10 +27,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
 
 [node name="Panel" type="PanelContainer" parent="Margin"]
 layout_mode = 2
@@ -39,37 +39,51 @@ layout_mode = 2
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Header" type="HBoxContainer" parent="Margin/Panel/VBox"]
+[node name="HeaderBar" type="PanelContainer" parent="Margin/Panel/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_type_variation = &"Banner"
 
-[node name="Title" type="Label" parent="Margin/Panel/VBox/Header"]
+[node name="Header" type="HBoxContainer" parent="Margin/Panel/VBox/HeaderBar"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
+theme_override_constants/separation = 12
+
+[node name="TitleIcon" type="TextureRect" parent="Margin/Panel/VBox/HeaderBar/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Margin/Panel/VBox/HeaderBar/Header"]
+layout_mode = 2
+theme_type_variation = &"OnBar"
 text = "Pog Album"
 
-[node name="Spacer" type="Control" parent="Margin/Panel/VBox/Header"]
+[node name="Spacer" type="Control" parent="Margin/Panel/VBox/HeaderBar/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="CounterLabel" type="Label" parent="Margin/Panel/VBox/Header"]
+[node name="CounterLabel" type="Label" parent="Margin/Panel/VBox/HeaderBar/Header"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_type_variation = &"OnBar"
 text = "0/30"
 
-[node name="Progress" type="ProgressBar" parent="Margin/Panel/VBox/Header"]
+[node name="Progress" type="ProgressBar" parent="Margin/Panel/VBox/HeaderBar/Header"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 22)
+custom_minimum_size = Vector2(200, 24)
 layout_mode = 2
 size_flags_vertical = 4
 max_value = 30.0
 show_percentage = false
 
-[node name="Banner" type="Label" parent="Margin/Panel/VBox"]
+[node name="BannerBox" type="PanelContainer" parent="Margin/Panel/VBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
+
+[node name="Banner" type="Label" parent="Margin/Panel/VBox/BannerBox"]
+layout_mode = 2
+theme_type_variation = &"Heading"
 text = "Kumpleto na ang album!"
 horizontal_alignment = 1
 
@@ -87,27 +101,32 @@ theme_override_constants/separation = 16
 
 [node name="PrevBtn" type="Button" parent="Margin/Panel/VBox/NavRow"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
 layout_mode = 2
-text = "< Prev"
+text = "Prev"
 
 [node name="PageLabel" type="Label" parent="Margin/Panel/VBox/NavRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
+theme_type_variation = &"Heading"
 text = "Page 1 / 5"
 horizontal_alignment = 1
 
 [node name="NextBtn" type="Button" parent="Margin/Panel/VBox/NavRow"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
 layout_mode = 2
-text = "Next >"
+text = "Next"
 
 [node name="Spacer" type="Control" parent="Margin/Panel/VBox/NavRow"]
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="CloseBtn" type="Button" parent="Margin/Panel/VBox/NavRow"]
+custom_minimum_size = Vector2(120, 40)
 layout_mode = 2
+theme_type_variation = &"TealButton"
 text = "Close"
 
 [connection signal="pressed" from="Margin/Panel/VBox/NavRow/PrevBtn" to="." method="_on_prev_pressed"]
