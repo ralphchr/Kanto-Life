@@ -1,6 +1,7 @@
 #ifndef KANTO_BIND_POGS_ALBUM_VIEW_H
 #define KANTO_BIND_POGS_ALBUM_VIEW_H
 
+#include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
 
