@@ -1,0 +1,199 @@
+#include "game_state.h"
+
+namespace kanto {
+
+namespace {
+constexpr float kDayLengthSeconds = 600.0f;  // 10 real minutes = 1 day (BRIEF §4)
+constexpr float kNightThreshold = 0.75f;
+}  // namespace
+
+GameState::GameState() {
+    // Start with P50 and 10 commons across 6 designs so album opens at 6/30 (BRIEF §5).
+    static const int kStarterPogs[10] = {1, 1, 2, 2, 3, 3, 4, 4, 5, 6};
+    for (int i = 0; i < 10; ++i) {
+        add_pog(kStarterPogs[i]);
+    }
+
+    // Initialize persistent NPC collections.
+    for (int idx = 0; idx < kOpponentCount; ++idx) {
+        int buf[kMaxOpponentCollection]{};
+        int count = fill_starting_opponent_collection(
+            static_cast<OpponentId>(idx), buf, kMaxOpponentCollection);
+        for (int i = 0; i < count; ++i) {
+            opponent_bags_[idx].push_back(buf[i]);
+        }
+    }
+}
+
+int GameState::pesos() const {
+    return pesos_;
+}
+
+bool GameState::spend(int amount) {
+    if (amount < 0 || pesos_ < amount) {
+        return false;
+    }
+    pesos_ -= amount;
+    return true;
+}
+
+void GameState::earn(int amount) {
+    if (amount > 0) {
+        pesos_ += amount;
+    }
+}
+
+int GameState::item_count(const std::string& item_id) const {
+    for (int i = 0; i < items_.size(); ++i) {
+        if (items_[i].id == item_id) {
+            return items_[i].qty;
+        }
+    }
+    return 0;
+}
+
+void GameState::add_item(const std::string& item_id, int qty) {
+    if (qty <= 0) {
+        return;
+    }
+    for (int i = 0; i < items_.size(); ++i) {
+        if (items_[i].id == item_id) {
+            items_[i].qty += qty;
+            return;
+        }
+    }
+    items_.push_back(ItemEntry{item_id, qty});
+}
+
+bool GameState::use_item(const std::string& item_id) {
+    for (int i = 0; i < items_.size(); ++i) {
+        if (items_[i].id == item_id && items_[i].qty > 0) {
+            --items_[i].qty;
+            return true;
+        }
+    }
+    return false;
+}
+
+Vector<int>& GameState::bag() {
+    return bag_;
+}
+
+const Vector<int>& GameState::bag() const {
+    return bag_;
+}
+
+void GameState::add_pog(int design_id) {
+    if (!is_valid_pog_id(design_id)) {
+        return;
+    }
+    bag_.push_back(design_id);
+    album_.stamp(design_id);
+}
+
+bool GameState::remove_pog(int design_id) {
+    for (int i = 0; i < bag_.size(); ++i) {
+        if (bag_[i] == design_id) {
+            bag_.remove_at(i);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool GameState::album_has(int design_id) const {
+    return album_.has(design_id);
+}
+
+int GameState::album_count() const {
+    return album_.count();
+}
+
+const PogAlbum& GameState::album() const {
+    return album_;
+}
+
+Vector<int>& GameState::opponent_bag(OpponentId id) {
+    int idx = static_cast<int>(id);
+    if (idx < 0 || idx >= kOpponentCount) {
+        idx = 0;
+    }
+    return opponent_bags_[idx];
+}
+
+const Vector<int>& GameState::opponent_bag(OpponentId id) const {
+    int idx = static_cast<int>(id);
+    if (idx < 0 || idx >= kOpponentCount) {
+        idx = 0;
+    }
+    return opponent_bags_[idx];
+}
+
+Vector<int>& GameState::betting_history() {
+    return betting_history_;
+}
+
+const Vector<int>& GameState::betting_history() const {
+    return betting_history_;
+}
+
+void GameState::record_bet(int stake_n) {
+    betting_history_.push_back(stake_n);
+}
+
+int GameState::day() const {
+    return day_;
+}
+
+float GameState::time_of_day() const {
+    return time_of_day_;
+}
+
+void GameState::advance_time(float dt_seconds) {
+    if (dt_seconds <= 0.0f) {
+        return;
+    }
+    time_of_day_ += dt_seconds / kDayLengthSeconds;
+    if (time_of_day_ > 1.0f) {
+        time_of_day_ = 1.0f;
+    }
+}
+
+bool GameState::is_night() const {
+    return time_of_day_ >= kNightThreshold;
+}
+
+void GameState::sleep_to_dawn() {
+    ++day_;
+    time_of_day_ = 0.0f;
+    patintero_wins_today_ = 0;
+
+    // NPC kids below their minimum stake get +3 commons at dawn (BRIEF §4).
+    for (int idx = 0; idx < kOpponentCount; ++idx) {
+        auto opp_id = static_cast<OpponentId>(idx);
+        const auto& profile = get_opponent_profile(opp_id);
+        if (opponent_bags_[idx].size() < profile.min_stake) {
+            for (int k = 0; k < 3; ++k) {
+                opponent_bags_[idx].push_back(1 + ((day_ + idx + k) % 15));
+            }
+        }
+    }
+}
+
+bool GameState::can_pay_patintero() const {
+    return patintero_wins_today_ < 3;
+}
+
+void GameState::record_patintero_win() {
+    ++patintero_wins_today_;
+}
+
+bool GameState::buff_active(Buff b) const {
+    return buffs_[static_cast<int>(b)];
+}
+
+void GameState::set_buff(Buff b, bool on) {
+    buffs_[static_cast<int>(b)] = on;
+}
+
+}  // namespace kanto

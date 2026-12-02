@@ -1,0 +1,191 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/pogs/pogs_match.gd" id="1_pogs"]
+
+[node name="PogsMatch" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_pogs")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.14, 0.16, 0.2, 1)
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -200.0
+offset_right = 260.0
+offset_bottom = 200.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderLabel" type="Label" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Hinamon ka ni Buboy!"
+horizontal_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Loading..."
+horizontal_alignment = 1
+
+[node name="StackLabel" type="Label" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Stack remaining: 0"
+horizontal_alignment = 1
+
+[node name="ScoreLabel" type="Label" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Won — You: 0 | Opponent: 0"
+horizontal_alignment = 1
+
+[node name="FlipRow" type="HBoxContainer" parent="VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+alignment = 1
+
+[node name="StakePanel" type="VBoxContainer" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OpponentOption" type="OptionButton" parent="VBox/StakePanel"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="StakeRow" type="HBoxContainer" parent="VBox/StakePanel"]
+layout_mode = 2
+alignment = 1
+
+[node name="StakeLbl" type="Label" parent="VBox/StakePanel/StakeRow"]
+layout_mode = 2
+text = "Stake (pogs per side): "
+
+[node name="StakeSpin" type="SpinBox" parent="VBox/StakePanel/StakeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 1.0
+max_value = 5.0
+value = 1.0
+
+[node name="ConfirmStakeBtn" type="Button" parent="VBox/StakePanel"]
+layout_mode = 2
+text = "Taya!"
+
+[node name="StakeErrorLabel" type="Label" parent="VBox/StakePanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.4, 0.4, 1)
+horizontal_alignment = 1
+
+[node name="RpsPanel" type="HBoxContainer" parent="VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="BatoBtn" type="Button" parent="VBox/RpsPanel"]
+layout_mode = 2
+text = "Bato"
+
+[node name="GuntingBtn" type="Button" parent="VBox/RpsPanel"]
+layout_mode = 2
+text = "Gunting"
+
+[node name="PapelBtn" type="Button" parent="VBox/RpsPanel"]
+layout_mode = 2
+text = "Papel"
+
+[node name="SlamPanel" type="VBoxContainer" parent="VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="AimTrack" type="ColorRect" parent="VBox/SlamPanel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 24)
+layout_mode = 2
+color = Color(0.22, 0.25, 0.3, 1)
+
+[node name="AimCursor" type="ColorRect" parent="VBox/SlamPanel/AimTrack"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 14.0
+offset_bottom = 24.0
+color = Color(0.3, 0.85, 1, 1)
+
+[node name="PowerTrack" type="ColorRect" parent="VBox/SlamPanel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 24)
+layout_mode = 2
+color = Color(0.22, 0.25, 0.3, 1)
+
+[node name="SweetSpotRect" type="ColorRect" parent="VBox/SlamPanel/PowerTrack"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 160.0
+offset_right = 240.0
+offset_bottom = 24.0
+color = Color(0.25, 0.75, 0.35, 0.8)
+
+[node name="PowerNeedle" type="ColorRect" parent="VBox/SlamPanel/PowerTrack"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 10.0
+offset_bottom = 24.0
+color = Color(1, 0.85, 0.2, 1)
+
+[node name="SlamButton" type="Button" parent="VBox/SlamPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "LOCK AIM [Space]"
+
+[node name="ResultPanel" type="VBoxContainer" parent="VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ResultLabel" type="Label" parent="VBox/ResultPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="PlayAgainBtn" type="Button" parent="VBox/ResultPanel"]
+layout_mode = 2
+text = "Laro Ulit"
+
+[node name="ExitBtn" type="Button" parent="VBox/ResultPanel"]
+layout_mode = 2
+text = "Balik sa Kanto"
+
+[connection signal="pressed" from="VBox/StakePanel/ConfirmStakeBtn" to="." method="_on_confirm_stake_pressed"]
+[connection signal="pressed" from="VBox/RpsPanel/BatoBtn" to="." method="_on_rps_hand_pressed" binds= [0]]
+[connection signal="pressed" from="VBox/RpsPanel/GuntingBtn" to="." method="_on_rps_hand_pressed" binds= [1]]
+[connection signal="pressed" from="VBox/RpsPanel/PapelBtn" to="." method="_on_rps_hand_pressed" binds= [2]]
+[connection signal="pressed" from="VBox/SlamPanel/SlamButton" to="." method="_on_slam_button_pressed"]
+[connection signal="pressed" from="VBox/ResultPanel/PlayAgainBtn" to="." method="_on_play_again_pressed"]
+[connection signal="pressed" from="VBox/ResultPanel/ExitBtn" to="." method="_on_exit_pressed"]

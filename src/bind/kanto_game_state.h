@@ -1,0 +1,39 @@
+#ifndef KANTO_BIND_KANTO_GAME_STATE_H
+#define KANTO_BIND_KANTO_GAME_STATE_H
+
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/string.hpp>
+
+#include "../rules/game_state.h"
+
+namespace godot {
+
+// Godot-facing wrapper around the shared C++ kanto::GameState.
+class KantoGameState : public RefCounted {
+    GDCLASS(KantoGameState, RefCounted);
+
+protected:
+    static void _bind_methods();
+
+public:
+    kanto::GameState& raw();
+    const kanto::GameState& raw() const;
+
+    int get_pesos() const;
+    int get_bag_count() const;
+    int get_album_count() const;
+    int get_day() const;
+    float get_time_of_day() const;
+    bool is_night() const;
+    void advance_time(float p_dt_seconds);
+    void sleep_to_dawn();
+    Dictionary get_hud_summary() const;
+
+private:
+    kanto::GameState state_;
+};
+
+}  // namespace godot
+
+#endif  // KANTO_BIND_KANTO_GAME_STATE_H
