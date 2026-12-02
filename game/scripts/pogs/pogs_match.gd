@@ -27,10 +27,12 @@ var _power_t: float = 0.0
 var _locked_aim: float = 0.0
 var _sweet_spot_center: float = 0.5
 var _sweet_spot_width: float = 0.2
+var _sfx_player: AudioStreamPlayer = null
 
 @onready var _header_label: Label = %HeaderLabel
 @onready var _status_label: Label = %StatusLabel
 @onready var _stack_label: Label = %StackLabel
+@onready var _stack_visual: HBoxContainer = %StackVisual
 @onready var _score_label: Label = %ScoreLabel
 
 @onready var _stake_panel: VBoxContainer = %StakePanel
@@ -53,6 +55,8 @@ var _sweet_spot_width: float = 0.2
 
 
 func _ready() -> void:
+	_sfx_player = AudioStreamPlayer.new()
+	add_child(_sfx_player)
 	if not ClassDB.class_exists(&"PogsSession"):
 		_status_label.text = "PogsSession C++ class not registered. Build GDExtension first."
 		_stake_panel.visible = false
@@ -100,6 +104,8 @@ func _enter_stake_phase() -> void:
 	]
 	_stake_spin.value = int(info.get("min_stake", 1))
 	_stake_error.text = ""
+	for child: Node in _flip_row.get_children():
+		child.queue_free()
 	_show_only_panel(_stake_panel)
 	_refresh_stack_display()
 
@@ -109,6 +115,7 @@ func _on_opponent_selected(index: int) -> void:
 
 
 func _on_confirm_stake_pressed() -> void:
+	SfxSynth.play(_sfx_player, &"ui_confirm")
 	_stake_n = int(_stake_spin.value)
 	var check: Dictionary = _session.call("check_stake", _stake_n)
 	if not bool(check.get("ok", false)):
@@ -184,10 +191,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_slam_button_pressed() -> void:
 	if _phase == Phase.PLAYER_AIM:
+		SfxSynth.play(_sfx_player, &"ui_confirm")
 		var norm: float = 0.5 + 0.5 * sin(_aim_t)
 		_locked_aim = clampf(1.0 - absf(norm - 0.5) * 2.0, 0.0, 1.0)
 		_enter_player_power()
 	elif _phase == Phase.PLAYER_POWER:
+		SfxSynth.play(_sfx_player, &"slam")
 		var norm: float = 0.5 + 0.5 * sin(_power_t)
 		var half_w: float = _sweet_spot_width * 0.5
 		var dist: float = absf(norm - _sweet_spot_center)
@@ -201,6 +210,7 @@ func _enter_opponent_turn() -> void:
 	_show_only_panel(_slam_panel)
 	_slam_button.disabled = true
 	await get_tree().create_timer(0.6).timeout
+	SfxSynth.play(_sfx_player, &"slam")
 	var out: Dictionary = _session.call("opponent_slam")
 	_slam_button.disabled = false
 	_play_flip_animation(out, false)
@@ -216,23 +226,24 @@ func _play_flip_animation(outcome: Dictionary, was_player: bool) -> void:
 	_status_label.text = "%s flipped %d pog(s)!" % [who, flipped.size()]
 
 	if flipped.size() > 0:
+		SfxSynth.play(_sfx_player, &"win_pog" if was_player else &"flip")
 		var tween: Tween = create_tween().set_parallel(true)
 		for id_val: int in flipped:
-			var card: ColorRect = ColorRect.new()
-			card.custom_minimum_size = Vector2(44, 44)
-			card.color = Color(0.95, 0.80, 0.30)
-			card.pivot_offset = Vector2(22, 22)
-			var lbl: Label = Label.new()
-			lbl.text = "#%d" % id_val
-			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-			lbl.add_theme_color_override("font_color", Color(0.1, 0.1, 0.1))
-			card.add_child(lbl)
-			_flip_row.add_child(card)
+			var info: Dictionary = _session.call("get_design_info", id_val)
+			var rarity_idx: int = int(info.get("rarity_index", 0))
+			var pog_tex: TextureRect = TextureRect.new()
+			pog_tex.custom_minimum_size = Vector2(48, 48)
+			pog_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			pog_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			pog_tex.texture = PogFaces.texture_for(id_val, rarity_idx)
+			pog_tex.pivot_offset = Vector2(24, 24)
+			pog_tex.tooltip_text = "#%d %s (%s)" % [
+				id_val, String(info.get("name", "")), String(info.get("rarity", ""))
+			]
+			_flip_row.add_child(pog_tex)
 			# Squash on the x-axis to represent pog flipping face-up.
-			tween.tween_property(card, "scale:x", 0.05, 0.14)
-			tween.chain().tween_property(card, "scale:x", 1.0, 0.14)
+			tween.tween_property(pog_tex, "scale:x", 0.05, 0.14)
+			tween.chain().tween_property(pog_tex, "scale:x", 1.0, 0.14)
 		await tween.finished
 	else:
 		await get_tree().create_timer(0.4).timeout
@@ -277,6 +288,17 @@ func _refresh_stack_display() -> void:
 	var p_count: int = (summary.get("player_won", PackedInt32Array()) as PackedInt32Array).size()
 	var o_count: int = (summary.get("opponent_won", PackedInt32Array()) as PackedInt32Array).size()
 	_stack_label.text = "Stack remaining: %d pog(s)" % stack_ids.size()
+	for child: Node in _stack_visual.get_children():
+		child.queue_free()
+	var back_tex: Texture2D = PogFaces.back_texture()
+	for i: int in range(stack_ids.size()):
+		var pog_tex: TextureRect = TextureRect.new()
+		pog_tex.custom_minimum_size = Vector2(32, 32)
+		pog_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pog_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pog_tex.texture = back_tex
+		pog_tex.tooltip_text = "Face-down pog #%d" % (i + 1)
+		_stack_visual.add_child(pog_tex)
 	_score_label.text = "Won — You: %d | %s: %d" % [
 		p_count, OPPONENT_NAMES[_opponent_index], o_count
 	]

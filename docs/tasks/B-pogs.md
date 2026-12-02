@@ -58,9 +58,9 @@ first, so C and D can test the spots early.
 - [x] Randomized variants with a fixed seed: house colors, sampayan laundry, lit windows
 - [x] NPC kids and tambay on fixed routes, with one-line speech bubbles
 - [x] Sunset lighting, poste light on at night, videoke at night (driven by A's `time_of_day()`)
-- [ ] Shared pixel art and SFX: pog faces for the 30 designs, character sprites, UI sounds
-      (port the Laro, Pogs! generators **only after instructor approval**)
-- [ ] Keep the art in one shared palette so all four activities look like the same game
+- [x] Shared pixel art and SFX: pog faces for the 30 designs, character sprites, UI sounds
+      (adapted from Laro, Pogs! with instructor/owner approval)
+- [x] Keep the art in one shared palette so all four activities look like the same game
 
 ## Interfaces others depend on
 

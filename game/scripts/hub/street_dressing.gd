@@ -52,16 +52,17 @@ func _build_houses(rng: RandomNumberGenerator) -> void:
 		house.position = Vector3(x_pos, 0.0, -5.5)
 		add_child(house)
 
-		# Hollow-block wall
+		# Hollow-block / painted concrete wall
 		var paint: Color = HOUSE_PAINTS[rng.randi_range(0, HOUSE_PAINTS.size() - 1)]
-		_add_box(house, "Wall", Vector3(4.2, 2.8, 3.6), Vector3(0.0, 1.4, 0.0), paint)
+		var wall_tex: Texture2D = PixelTextures.hollow_block() if i == 1 else PixelTextures.painted_wall(paint)
+		_add_box_tex(house, "Wall", Vector3(4.2, 2.8, 3.6), Vector3(0.0, 1.4, 0.0), wall_tex, Vector3(3.0, 2.0, 1.0))
 
-		# Yero roof
-		_add_box(house, "YeroRoof", Vector3(4.6, 0.25, 4.0), Vector3(0.0, 2.95, 0.0), Color(0.55, 0.58, 0.62))
+		# Corrugated yero roof (rusty or fresh)
+		var roof_tex: Texture2D = PixelTextures.yero_rusty() if rng.randf() < 0.6 else PixelTextures.yero_fresh()
+		_add_box_tex(house, "YeroRoof", Vector3(4.6, 0.25, 4.0), Vector3(0.0, 2.95, 0.0), roof_tex, Vector3(4.0, 3.0, 1.0))
 
 		# Capiz window (fixed-seed chance to be lit at night)
-		var win_mat: StandardMaterial3D = StandardMaterial3D.new()
-		win_mat.albedo_color = Color(0.85, 0.88, 0.80)
+		var win_mat: StandardMaterial3D = PixelTextures.make_material(PixelTextures.capiz_window())
 		var win: MeshInstance3D = _add_box_with_mat(
 			house, "CapizWindow", Vector3(1.1, 0.9, 0.1), Vector3(0.0, 1.5, 1.82), win_mat
 		)
@@ -102,8 +103,8 @@ func _build_street_props(_rng: RandomNumberGenerator) -> void:
 	_add_box(self, "BasketballBoard", Vector3(1.2, 0.9, 0.1), Vector3(6.0, 3.1, -2.35), Color(0.9, 0.9, 0.9))
 	_add_box(self, "Tricycle", Vector3(1.8, 1.2, 1.1), Vector3(-10.5, 0.6, 2.6), Color(0.2, 0.45, 0.85))
 	_add_box(self, "Jeepney", Vector3(3.6, 1.7, 1.6), Vector3(10.5, 0.85, 2.8), Color(0.85, 0.25, 0.25))
-	_add_box(self, "Karinderya", Vector3(2.8, 1.8, 1.6), Vector3(2.5, 0.9, -4.0), Color(0.88, 0.65, 0.25))
-	_add_box(self, "VideokeHouse", Vector3(3.6, 2.6, 3.2), Vector3(12.0, 1.3, -5.5), Color(0.55, 0.35, 0.65))
+	_add_box_tex(self, "Karinderya", Vector3(2.8, 1.8, 1.6), Vector3(2.5, 0.9, -4.0), PixelTextures.wood_planks(), Vector3(2.0, 1.5, 1.0))
+	_add_box_tex(self, "VideokeHouse", Vector3(3.6, 2.6, 3.2), Vector3(12.0, 1.3, -5.5), PixelTextures.painted_wall(Color("5a3a7a")), Vector3(2.5, 2.0, 1.0))
 
 	# Banderitas overhead
 	for b: int in range(10):
@@ -116,6 +117,10 @@ func _build_street_props(_rng: RandomNumberGenerator) -> void:
 	_add_box(self, "Pusa", Vector3(0.35, 0.3, 0.25), Vector3(1.2, 0.15, -2.8), Color(0.85, 0.65, 0.40))
 	_add_box(self, "AmbientKid_Piko", Vector3(0.45, 1.1, 0.45), Vector3(-1.5, 0.55, 1.4), Color(0.95, 0.55, 0.45))
 	_add_box(self, "AmbientKid_Teks", Vector3(0.45, 1.1, 0.45), Vector3(4.2, 0.55, -1.6), Color(0.45, 0.75, 0.95))
+
+
+func _add_box_tex(parent: Node3D, box_name: String, dims: Vector3, pos: Vector3, tex: Texture2D, uv_scale: Vector3) -> MeshInstance3D:
+	return _add_box_with_mat(parent, box_name, dims, pos, PixelTextures.make_material(tex, uv_scale))
 
 
 func _add_box(parent: Node3D, box_name: String, dims: Vector3, pos: Vector3, col: Color) -> MeshInstance3D:

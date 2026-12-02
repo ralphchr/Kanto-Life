@@ -31,7 +31,17 @@ func _ready() -> void:
 	_prompt.hide()
 	_flash_rect.hide()
 	_splash_label.hide()
+	_apply_ground_textures()
 	_refresh_hud()
+
+
+func _apply_ground_textures() -> void:
+	var ground: MeshInstance3D = get_node_or_null("Ground") as MeshInstance3D
+	if ground != null:
+		ground.set_surface_override_material(0, PixelTextures.make_material(PixelTextures.grass(), Vector3(22.0, 10.0, 1.0)))
+	var road: MeshInstance3D = get_node_or_null("Road") as MeshInstance3D
+	if road != null:
+		road.set_surface_override_material(0, PixelTextures.make_material(PixelTextures.road(), Vector3(22.0, 4.0, 1.0)))
 
 
 func _process(delta: float) -> void:

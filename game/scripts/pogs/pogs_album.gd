@@ -10,6 +10,7 @@ const TOTAL_PAGES: int = 5  # 30 / 6
 var _album: Object = null
 var _game_state: Object = null
 var _page_index: int = 0
+var _sfx_player: AudioStreamPlayer = null
 
 @onready var _counter_label: Label = %CounterLabel
 @onready var _page_label: Label = %PageLabel
@@ -19,6 +20,8 @@ var _page_index: int = 0
 
 
 func _ready() -> void:
+	_sfx_player = AudioStreamPlayer.new()
+	add_child(_sfx_player)
 	if not ClassDB.class_exists(&"PogsAlbumView"):
 		_counter_label.text = "PogsAlbumView C++ class not registered. Build GDExtension first."
 		_prev_btn.disabled = true
@@ -62,6 +65,16 @@ func _render_page() -> void:
 		var vbox: VBoxContainer = VBoxContainer.new()
 		vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 
+		var rarity_str: String = String(entry.get("rarity", "Locked"))
+		var rarity_idx: int = _rarity_to_index(rarity_str)
+
+		var tex_rect: TextureRect = TextureRect.new()
+		tex_rect.custom_minimum_size = Vector2(48, 48)
+		tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tex_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		tex_rect.texture = PogFaces.texture_for(id_num, rarity_idx) if is_unlocked else PogFaces.locked_texture()
+
 		var id_lbl: Label = Label.new()
 		id_lbl.text = "#%02d" % id_num
 		id_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -71,9 +84,10 @@ func _render_page() -> void:
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 		var rarity_lbl: Label = Label.new()
-		rarity_lbl.text = String(entry.get("rarity", "Locked"))
+		rarity_lbl.text = rarity_str
 		rarity_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
+		vbox.add_child(tex_rect)
 		vbox.add_child(id_lbl)
 		vbox.add_child(name_lbl)
 		vbox.add_child(rarity_lbl)
@@ -81,15 +95,30 @@ func _render_page() -> void:
 		_grid.add_child(card)
 
 
+func _rarity_to_index(rarity: String) -> int:
+	match rarity:
+		"Uncommon":
+			return 1
+		"Rare":
+			return 2
+		"Legendary":
+			return 3
+		_:
+			return 0
+
+
 func _on_prev_pressed() -> void:
+	SfxSynth.play(_sfx_player, &"ui_move")
 	_page_index = (_page_index - 1 + TOTAL_PAGES) % TOTAL_PAGES
 	_render_page()
 
 
 func _on_next_pressed() -> void:
+	SfxSynth.play(_sfx_player, &"ui_move")
 	_page_index = (_page_index + 1) % TOTAL_PAGES
 	_render_page()
 
 
 func _on_close_pressed() -> void:
+	SfxSynth.play(_sfx_player, &"ui_back")
 	closed.emit()

@@ -1,6 +1,7 @@
 extends Node3D
-## Fixed back-and-forth NPC route on the kanto street (no pathfinding, BRIEF §3).
+## Fixed back-and-forth NPC route with animated PixelSprites billboard (BRIEF §3).
 
+@export var npc_id: StringName = &"buboy"
 @export var point_a: Vector3 = Vector3(-6.0, 0.0, 0.0)
 @export var point_b: Vector3 = Vector3(6.0, 0.0, 0.0)
 @export var speed: float = 1.6
@@ -8,16 +9,27 @@ extends Node3D
 
 var _target: Vector3 = Vector3.ZERO
 var _wait_timer: float = 0.0
+var _sprite: AnimatedSprite3D = null
 
 
 func _ready() -> void:
 	position = point_a
 	_target = point_b
+	_sprite = AnimatedSprite3D.new()
+	_sprite.pixel_size = 1.0 / 16.0
+	_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_sprite.sprite_frames = PixelSprites.character_frames(PixelSprites.preset_look(npc_id))
+	_sprite.position = Vector3(0.0, 0.75, 0.0)
+	add_child(_sprite)
+	_sprite.play(&"idle_down")
 
 
 func _process(delta: float) -> void:
 	if _wait_timer > 0.0:
 		_wait_timer -= delta
+		if _sprite != null and _sprite.animation != &"idle_down":
+			_sprite.play(&"idle_down")
 		return
 
 	var to_target: Vector3 = _target - position
@@ -29,3 +41,7 @@ func _process(delta: float) -> void:
 		return
 
 	position += to_target.normalized() * speed * delta
+	if _sprite != null:
+		var anim: StringName = &"walk_right" if to_target.x >= 0.0 else &"walk_left"
+		if _sprite.animation != anim:
+			_sprite.play(anim)
