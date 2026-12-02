@@ -1,20 +1,14 @@
 extends Control
 ## 2D Pogs match screen. UI, input, and animation only; all rules/state live in C++ PogsSession.
+## The widgets are built in code (see _build_ui) so the layout reads top to bottom in one place.
 
 signal match_finished(summary: Dictionary)
 
-enum Phase {
-	STAKE,
-	BATO_BATO_PIK,
-	PLAYER_AIM,
-	PLAYER_POWER,
-	FLIP_ANIM,
-	OPPONENT_TURN,
-	RESULT,
-}
+enum Phase { STAKE, BATO_BATO_PIK, REVEAL, PLAYER_AIM, PLAYER_POWER, FLIP_ANIM, OPPONENT_TURN, RESULT }
 
 const OPPONENT_NAMES: Array[String] = ["Buboy", "Tisoy", "Ineng"]
 const HAND_NAMES: Array[String] = ["Bato", "Gunting", "Papel"]
+const AIM_ZONE: float = 0.2  # width of the green good zone (fraction of the bar)
 
 var _session: Object = null
 var _game_state: Object = null
@@ -29,45 +23,57 @@ var _sweet_spot_center: float = 0.5
 var _sweet_spot_width: float = 0.2
 var _sfx_player: AudioStreamPlayer = null
 
-@onready var _header_label: Label = %HeaderLabel
-@onready var _status_label: Label = %StatusLabel
-@onready var _stack_label: Label = %StackLabel
-@onready var _stack_visual: HBoxContainer = %StackVisual
-@onready var _score_label: Label = %ScoreLabel
+var _title_label: Label
+var _hint_label: Label
+var _stack_label: Label
+var _stack_row: HFlowContainer
+var _flip_row: HBoxContainer
+var _tray_you_label: Label
+var _tray_you: HFlowContainer
+var _tray_opp_label: Label
+var _tray_opp: HFlowContainer
 
-@onready var _stake_panel: VBoxContainer = %StakePanel
-@onready var _opp_option: OptionButton = %OpponentOption
-@onready var _stake_spin: SpinBox = %StakeSpin
-@onready var _stake_error: Label = %StakeErrorLabel
+var _stake_panel: VBoxContainer
+var _opp_option: OptionButton
+var _card_label: Label
+var _bag_label: Label
+var _stake_spin: SpinBox
+var _stake_error: Label
+var _confirm_btn: Button
 
-@onready var _rps_panel: HBoxContainer = %RpsPanel
-@onready var _slam_panel: VBoxContainer = %SlamPanel
-@onready var _aim_track: ColorRect = %AimTrack
-@onready var _aim_cursor: ColorRect = %AimCursor
-@onready var _power_track: ColorRect = %PowerTrack
-@onready var _sweet_spot_rect: ColorRect = %SweetSpotRect
-@onready var _power_needle: ColorRect = %PowerNeedle
-@onready var _slam_button: Button = %SlamButton
+var _rps_panel: VBoxContainer
+var _reveal_label: Label
+var _hand_buttons: Array[Button] = []
 
-@onready var _flip_row: HBoxContainer = %FlipRow
-@onready var _result_panel: VBoxContainer = %ResultPanel
-@onready var _result_label: Label = %ResultLabel
+var _slam_panel: VBoxContainer
+var _aim_track: Panel
+var _aim_zone: ColorRect
+var _aim_cursor: ColorRect
+var _aim_value: Label
+var _power_track: Panel
+var _sweet_spot_rect: ColorRect
+var _power_needle: ColorRect
+var _slam_button: Button
+
+var _result_panel: VBoxContainer
+var _banner: PanelContainer
+var _banner_label: Label
+var _net_label: Label
+var _result_row: HFlowContainer
 
 
 func _ready() -> void:
+	KantoTheme.apply(self)
 	_sfx_player = AudioStreamPlayer.new()
 	add_child(_sfx_player)
+	_build_ui()
 	if not ClassDB.class_exists(&"PogsSession"):
-		_status_label.text = "PogsSession C++ class not registered. Build GDExtension first."
-		_stake_panel.visible = false
+		_hint_label.text = "PogsSession C++ class not registered. Build GDExtension first."
 		return
-
 	_session = ClassDB.instantiate(&"PogsSession")
-	for opp_name: String in OPPONENT_NAMES:
-		_opp_option.add_item(opp_name)
-	_opp_option.item_selected.connect(_on_opponent_selected)
 	if _game_state != null:
 		_session.call("setup_from_game_state", _game_state, 2026, _opponent_index)
+		_opp_option.select(_opponent_index)
 		_enter_stake_phase()
 	else:
 		_setup_standalone(0)
@@ -91,35 +97,330 @@ func _setup_standalone(opp_idx: int) -> void:
 	_enter_stake_phase()
 
 
+# ---------------------------------------------------------------- UI building
+
+func _flat(fill: Color, border: Color, bw: int, pad: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = fill
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.set_content_margin_all(pad)
+	return s
+
+
+func _label(text: String, size: int = 20) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", size)
+	return l
+
+
+func _vbox(sep: int = 6) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", sep)
+	return v
+
+
+func _button(text: String, handler: Callable, min_size: Vector2 = Vector2(0, 48)) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_size
+	b.pressed.connect(func() -> void:
+		_pop(b)
+		handler.call())
+	return b
+
+
+func _build_ui() -> void:
+	var bg := ColorRect.new()
+	bg.color = KantoTheme.INK
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 20)
+	add_child(margin)
+	var main := PanelContainer.new()
+	margin.add_child(main)
+	var root := _vbox(8)
+	main.add_child(root)
+
+	var bar := PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", _flat(KantoTheme.ORANGE, KantoTheme.INK, 3, 6))
+	_title_label = _label("Pogs", 32)
+	bar.add_child(_title_label)
+	root.add_child(bar)
+	_hint_label = _label("", 20)
+	root.add_child(_hint_label)
+
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	root.add_child(body)
+
+	var you_box: Array = _tray("Ikaw")
+	body.add_child(you_box[0])
+	_tray_you_label = you_box[1]
+	_tray_you = you_box[2]
+
+	var center := _vbox(6)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(center)
+	_stack_label = _label("Stack", 18)
+	center.add_child(_stack_label)
+	_stack_row = HFlowContainer.new()
+	_stack_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	_stack_row.custom_minimum_size = Vector2(0, 44)
+	center.add_child(_stack_row)
+	_flip_row = HBoxContainer.new()
+	_flip_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_flip_row.custom_minimum_size = Vector2(0, 62)
+	center.add_child(_flip_row)
+	_build_stake(center)
+	_build_rps(center)
+	_build_slam(center)
+	_build_result(center)
+
+	var opp_box: Array = _tray("Kalaban")
+	body.add_child(opp_box[0])
+	_tray_opp_label = opp_box[1]
+	_tray_opp = opp_box[2]
+
+
+## Returns [panel, header label, flow container] for a "won pogs" tray.
+func _tray(title: String) -> Array:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(190, 0)
+	p.add_theme_stylebox_override("panel", _flat(KantoTheme.PAPER_DARK, KantoTheme.INK, 3, 8))
+	var v := _vbox(6)
+	p.add_child(v)
+	var l := _label(title, 20)
+	v.add_child(l)
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 4)
+	f.add_theme_constant_override("v_separation", 4)
+	v.add_child(f)
+	return [p, l, f]
+
+
+func _build_stake(parent: Control) -> void:
+	_stake_panel = _vbox(8)
+	parent.add_child(_stake_panel)
+	_opp_option = OptionButton.new()
+	for opp_name: String in OPPONENT_NAMES:
+		_opp_option.add_item(opp_name)
+	_opp_option.item_selected.connect(_setup_standalone)
+	_stake_panel.add_child(_opp_option)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _flat(KantoTheme.PAPER_DARK, KantoTheme.INK, 3, 10))
+	_stake_panel.add_child(card)
+	var cv := _vbox(4)
+	card.add_child(cv)
+	_card_label = _label("", 20)
+	cv.add_child(_card_label)
+	_bag_label = _label("", 18)
+	cv.add_child(_bag_label)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_stake_panel.add_child(row)
+	row.add_child(_label("Stake (pogs per side): ", 20))
+	_stake_spin = SpinBox.new()
+	_stake_spin.min_value = 1
+	_stake_spin.max_value = 5
+	_stake_spin.get_line_edit().text_submitted.connect(func(_t: String) -> void: _on_confirm_stake_pressed())
+	row.add_child(_stake_spin)
+	_confirm_btn = _button("Taya! [Enter]", _on_confirm_stake_pressed)
+	_stake_panel.add_child(_confirm_btn)
+	_stake_error = _label("", 20)
+	_stake_error.add_theme_color_override("font_color", KantoTheme.BAD)
+	_stake_panel.add_child(_stake_error)
+
+
+func _build_rps(parent: Control) -> void:
+	_rps_panel = _vbox(10)
+	parent.add_child(_rps_panel)
+	_reveal_label = _label("", 24)
+	_reveal_label.custom_minimum_size = Vector2(0, 36)
+	_rps_panel.add_child(_reveal_label)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	_rps_panel.add_child(row)
+	for i: int in range(3):
+		var b := _button("%s\n[%d]" % [HAND_NAMES[i], i + 1], _on_rps_hand_pressed.bind(i), Vector2(170, 110))
+		b.add_theme_font_size_override("font_size", 28)
+		row.add_child(b)
+		_hand_buttons.append(b)
+
+
+func _make_track() -> Panel:
+	var t := Panel.new()
+	t.custom_minimum_size = Vector2(0, 30)
+	t.add_theme_stylebox_override("panel", _flat(KantoTheme.PAPER_DARK, KantoTheme.INK, 3, 0))
+	t.resized.connect(_layout_bars)
+	return t
+
+
+func _build_slam(parent: Control) -> void:
+	_slam_panel = _vbox(6)
+	parent.add_child(_slam_panel)
+	_aim_value = _label("AIM: lock the cursor in the green zone", 18)
+	_slam_panel.add_child(_aim_value)
+	_aim_track = _make_track()
+	_slam_panel.add_child(_aim_track)
+	_aim_zone = ColorRect.new()
+	_aim_zone.color = KantoTheme.GOOD
+	_aim_track.add_child(_aim_zone)
+	_aim_cursor = ColorRect.new()
+	_aim_cursor.color = KantoTheme.INK
+	_aim_cursor.size = Vector2(8, 30)
+	_aim_track.add_child(_aim_cursor)
+	_slam_panel.add_child(_label("POWER: stop the needle inside the gold sweet spot", 18))
+	_power_track = _make_track()
+	_slam_panel.add_child(_power_track)
+	_sweet_spot_rect = ColorRect.new()
+	_sweet_spot_rect.color = KantoTheme.GOLD
+	_power_track.add_child(_sweet_spot_rect)
+	_power_needle = ColorRect.new()
+	_power_needle.color = KantoTheme.BAD
+	_power_needle.size = Vector2(8, 30)
+	_power_track.add_child(_power_needle)
+	_slam_button = _button("LOCK AIM [Space]", _on_slam_button_pressed)
+	_slam_panel.add_child(_slam_button)
+
+
+func _build_result(parent: Control) -> void:
+	_result_panel = _vbox(8)
+	parent.add_child(_result_panel)
+	_banner = PanelContainer.new()
+	_banner_label = _label("", 44)
+	_banner_label.add_theme_color_override("font_color", KantoTheme.INK)
+	_banner.add_child(_banner_label)
+	_result_panel.add_child(_banner)
+	_net_label = _label("", 22)
+	_result_panel.add_child(_net_label)
+	_result_row = HFlowContainer.new()
+	_result_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	_result_panel.add_child(_result_row)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	_result_panel.add_child(row)
+	row.add_child(_button("Laro Ulit", _on_play_again_pressed, Vector2(200, 48)))
+	row.add_child(_button("Balik sa Kanto", _on_exit_pressed, Vector2(200, 48)))
+
+
+# ---------------------------------------------------------------- helpers
+
+func _opp_name() -> String:
+	return OPPONENT_NAMES[clampi(_opponent_index, 0, OPPONENT_NAMES.size() - 1)]
+
+
+func _clear(node: Node) -> void:
+	for child: Node in node.get_children():
+		node.remove_child(child)
+		child.queue_free()
+
+
+## Quick scale-in so presses and new panels feel responsive. Never blocks input.
+func _pop(c: Control) -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if not is_instance_valid(c):
+		return
+	c.pivot_offset = c.size * 0.5
+	c.scale = Vector2(0.92, 0.92)
+	create_tween().tween_property(c, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A face-up pog with a rarity-colored border and a name tooltip.
+func _chip(id: int, px: int) -> PanelContainer:
+	var info: Dictionary = _session.call("get_design_info", id)
+	var r: int = clampi(int(info.get("rarity_index", 0)), 0, 3)
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_STOP
+	pc.add_theme_stylebox_override("panel", _flat(KantoTheme.PAPER, KantoTheme.RARITY_COLORS[r], 3, 2))
+	pc.tooltip_text = "#%d %s (%s)" % [id, String(info.get("name", "")), String(info.get("rarity", ""))]
+	var t := TextureRect.new()
+	t.custom_minimum_size = Vector2(px, px)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture = PogFaces.texture_for(id, r)
+	pc.add_child(t)
+	pc.pivot_offset = Vector2(px + 10, px + 10) * 0.5
+	return pc
+
+
+func _fill_chips(box: Control, ids: PackedInt32Array, px: int) -> void:
+	_clear(box)
+	for id: int in ids:
+		box.add_child(_chip(id, px))
+
+
+func _show_only_panel(active: Control) -> void:
+	for p: Control in [_stake_panel, _rps_panel, _slam_panel, _result_panel]:
+		p.visible = (p == active)
+	for stage: Control in [_stack_label, _stack_row, _flip_row]:
+		stage.visible = (active != _stake_panel)  # nothing on the table until a match starts
+	_pop(active)
+
+
+func _layout_bars() -> void:
+	if _power_needle == null:  # resized fires while the slam panel is still being built
+		return
+	# Cursor/needle centres travel over (width - item width); zones use the same span.
+	var bars: Array = [
+		[_aim_track, _aim_zone, _aim_cursor, 0.5, AIM_ZONE],
+		[_power_track, _sweet_spot_rect, _power_needle, _sweet_spot_center, _sweet_spot_width],
+	]
+	for t: Array in bars:
+		var track: Panel = t[0]
+		var zone: ColorRect = t[1]
+		var item: ColorRect = t[2]
+		var span: float = maxf(1.0, track.size.x - item.size.x)
+		zone.position = Vector2(item.size.x * 0.5 + (float(t[3]) - float(t[4]) * 0.5) * span, 3)
+		zone.size = Vector2(maxf(6.0, float(t[4]) * span), track.size.y - 6)
+
+
+# ---------------------------------------------------------------- phases
+
 func _enter_stake_phase() -> void:
 	_phase = Phase.STAKE
 	var info: Dictionary = _session.call("get_opponent_info", _opponent_index)
-	_header_label.text = String(info.get("challenge_splash", "Pogs"))
-	_status_label.text = "%s (%s) | Stake: %d-%d | Bag: %d" % [
-		String(info.get("display_name", "Kalaban")),
-		String(info.get("template", "")),
-		int(info.get("min_stake", 1)),
-		int(info.get("max_stake", 3)),
-		int(info.get("player_bag_count", 0)),
-	]
-	_stake_spin.value = int(info.get("min_stake", 1))
+	var lo: int = int(info.get("min_stake", 1))
+	var hi: int = int(info.get("max_stake", 3))
+	var accepted: PackedStringArray = PackedStringArray()
+	for n: int in range(lo, hi + 1):
+		accepted.append(str(n))
+	_opp_option.select(_opponent_index)
+	_title_label.text = "Pogs vs %s" % _opp_name()
+	_hint_label.text = String(info.get("challenge_splash", "Pili ka ng taya, then press Enter."))
+	_card_label.text = "%s  |  %s\nTumatanggap ng taya: %s" % [
+		String(info.get("display_name", "Kalaban")), String(info.get("template", "")), ", ".join(accepted)]
+	_bag_label.text = "Ang bag mo: %d pog(s)   |   Bag ni %s: %d" % [
+		int(info.get("player_bag_count", 0)), _opp_name(), int(info.get("opponent_bag_count", 0))]
+	_stake_spin.min_value = lo
+	_stake_spin.max_value = hi
+	_stake_spin.value = lo
 	_stake_error.text = ""
-	for child: Node in _flip_row.get_children():
-		child.queue_free()
+	_clear(_flip_row)
 	_show_only_panel(_stake_panel)
 	_refresh_stack_display()
 
 
-func _on_opponent_selected(index: int) -> void:
-	_setup_standalone(index)
-
-
 func _on_confirm_stake_pressed() -> void:
+	if _phase != Phase.STAKE:
+		return
 	SfxSynth.play(_sfx_player, &"ui_confirm")
 	_stake_n = int(_stake_spin.value)
 	var check: Dictionary = _session.call("check_stake", _stake_n)
 	if not bool(check.get("ok", false)):
 		_stake_error.text = String(check.get("reason", "Invalid stake"))
+		_pop(_stake_error)
 		return
 	if not bool(_session.call("start_match", _stake_n)):
 		_stake_error.text = "Could not start match."
@@ -129,9 +430,16 @@ func _on_confirm_stake_pressed() -> void:
 
 func _enter_rps_phase() -> void:
 	_phase = Phase.BATO_BATO_PIK
-	_status_label.text = "Bato-Bato-Pik! Pick your hand."
+	_hint_label.text = "Bato-Bato-Pik! Pili ng kamay (1 / 2 / 3)."
+	_reveal_label.text = ""
+	_set_hands_enabled(true)
 	_show_only_panel(_rps_panel)
 	_refresh_stack_display()
+
+
+func _set_hands_enabled(on: bool) -> void:
+	for b: Button in _hand_buttons:
+		b.disabled = not on
 
 
 func _on_rps_hand_pressed(hand_index: int) -> void:
@@ -139,16 +447,23 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 		return
 	var res: Dictionary = _session.call("play_bato_bato_pik", hand_index)
 	var outcome: int = int(res.get("result", 0))
-	var p_name: String = HAND_NAMES[int(res.get("player_hand", 0))]
-	var o_name: String = HAND_NAMES[int(res.get("opponent_hand", 0))]
+	var line: String = "Ikaw: %s   vs   %s: %s" % [
+		HAND_NAMES[int(res.get("player_hand", 0))], _opp_name(), HAND_NAMES[int(res.get("opponent_hand", 0))]]
 	if outcome == 0:
-		_status_label.text = "%s vs %s — Tabla! Ulit!" % [p_name, o_name]
+		_reveal_label.text = line + "  -  Tabla! Ulit!"
+		_pop(_reveal_label)
 		return
-	if outcome == 1:
-		_status_label.text = "%s vs %s — Ikaw muna!" % [p_name, o_name]
+	_phase = Phase.REVEAL
+	_set_hands_enabled(false)
+	var first: bool = outcome == 1
+	_reveal_label.add_theme_color_override("font_color", KantoTheme.GOOD if first else KantoTheme.BAD)
+	_reveal_label.text = line + ("  -  Ikaw muna!" if first else "  -  Kalaban muna!")
+	_pop(_reveal_label)
+	await get_tree().create_timer(1.0).timeout
+	_reveal_label.remove_theme_color_override("font_color")
+	if first:
 		_enter_player_aim()
 	else:
-		_status_label.text = "%s vs %s — Kalaban muna!" % [p_name, o_name]
 		_enter_opponent_turn()
 
 
@@ -158,98 +473,102 @@ func _enter_player_aim() -> void:
 	_power_t = 0.0
 	_sweet_spot_width = float(_session.call("get_sweet_spot_width"))
 	_sweet_spot_center = 0.5
-	_update_sweet_spot_visual()
+	_aim_value.text = "AIM: lock the cursor in the green zone"
+	_power_needle.visible = false
+	_slam_button.disabled = false
 	_slam_button.text = "LOCK AIM [Space]"
-	_status_label.text = "Press Space or click to lock AIM!"
+	_hint_label.text = "Space / E / click para i-lock ang AIM!"
 	_show_only_panel(_slam_panel)
+	_layout_bars()
 
 
 func _enter_player_power() -> void:
 	_phase = Phase.PLAYER_POWER
 	_power_t = 0.0
+	_power_needle.visible = true
+	_aim_value.text = "AIM locked: %d%%" % roundi(_locked_aim * 100.0)
 	_slam_button.text = "SLAM! [Space]"
-	_status_label.text = "Hit the sweet spot for POWER!"
+	_hint_label.text = "Hit the gold sweet spot for POWER!"
+
+
+func _norm(t: float) -> float:
+	return 0.5 + 0.5 * sin(t)
 
 
 func _process(delta: float) -> void:
 	if _phase == Phase.PLAYER_AIM:
 		_aim_t += delta * 2.2
-		var norm: float = 0.5 + 0.5 * sin(_aim_t)
-		_aim_cursor.position.x = norm * maxf(1.0, _aim_track.size.x - _aim_cursor.size.x)
+		_aim_cursor.position.x = _norm(_aim_t) * maxf(1.0, _aim_track.size.x - _aim_cursor.size.x)
 	elif _phase == Phase.PLAYER_POWER:
 		_power_t += delta * 2.6
-		var norm: float = 0.5 + 0.5 * sin(_power_t)
-		_power_needle.position.x = norm * maxf(1.0, _power_track.size.x - _power_needle.size.x)
+		_power_needle.position.x = _norm(_power_t) * maxf(1.0, _power_track.size.x - _power_needle.size.x)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
-		if _phase == Phase.PLAYER_AIM or _phase == Phase.PLAYER_POWER:
-			_on_slam_button_pressed()
+	if _phase == Phase.STAKE and event.is_action_pressed("ui_accept"):
+		_on_confirm_stake_pressed()
+		get_viewport().set_input_as_handled()
+	elif (_phase == Phase.PLAYER_AIM or _phase == Phase.PLAYER_POWER) \
+			and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
+		_on_slam_button_pressed()
+		get_viewport().set_input_as_handled()
+	elif _phase == Phase.BATO_BATO_PIK and event is InputEventKey:
+		var k: InputEventKey = event
+		if k.pressed and not k.echo and k.keycode >= KEY_1 and k.keycode <= KEY_3:
+			_on_rps_hand_pressed(k.keycode - KEY_1)
 			get_viewport().set_input_as_handled()
 
 
 func _on_slam_button_pressed() -> void:
 	if _phase == Phase.PLAYER_AIM:
 		SfxSynth.play(_sfx_player, &"ui_confirm")
-		var norm: float = 0.5 + 0.5 * sin(_aim_t)
-		_locked_aim = clampf(1.0 - absf(norm - 0.5) * 2.0, 0.0, 1.0)
+		_locked_aim = clampf(1.0 - absf(_norm(_aim_t) - 0.5) * 2.0, 0.0, 1.0)
 		_enter_player_power()
 	elif _phase == Phase.PLAYER_POWER:
 		SfxSynth.play(_sfx_player, &"slam")
-		var norm: float = 0.5 + 0.5 * sin(_power_t)
+		var dist: float = absf(_norm(_power_t) - _sweet_spot_center)
 		var half_w: float = _sweet_spot_width * 0.5
-		var dist: float = absf(norm - _sweet_spot_center)
 		var power_acc: float = 1.0 if dist <= half_w else clampf(1.0 - (dist - half_w) * 2.0, 0.0, 1.0)
+		_phase = Phase.FLIP_ANIM
 		var out: Dictionary = _session.call("player_slam", _locked_aim, power_acc)
 		_play_flip_animation(out, true)
 
 
 func _enter_opponent_turn() -> void:
 	_phase = Phase.OPPONENT_TURN
-	_show_only_panel(_slam_panel)
+	_hint_label.text = "Si %s ang magpapabagsak..." % _opp_name()
+	_aim_value.text = "AIM: -"
+	_power_needle.visible = false
+	_slam_button.text = "Hinihintay si %s..." % _opp_name()
 	_slam_button.disabled = true
+	_show_only_panel(_slam_panel)
+	_layout_bars()
 	await get_tree().create_timer(0.6).timeout
 	SfxSynth.play(_sfx_player, &"slam")
 	var out: Dictionary = _session.call("opponent_slam")
-	_slam_button.disabled = false
+	_aim_value.text = "%s: aim %d%%, power %d%%" % [
+		_opp_name(), roundi(float(out.get("aim", 0.0)) * 100.0), roundi(float(out.get("power", 0.0)) * 100.0)]
 	_play_flip_animation(out, false)
 
 
 func _play_flip_animation(outcome: Dictionary, was_player: bool) -> void:
 	_phase = Phase.FLIP_ANIM
-	for child: Node in _flip_row.get_children():
-		child.queue_free()
-
+	_clear(_flip_row)
 	var flipped: PackedInt32Array = outcome.get("flipped_ids", PackedInt32Array())
-	var who: String = "You" if was_player else OPPONENT_NAMES[_opponent_index]
-	_status_label.text = "%s flipped %d pog(s)!" % [who, flipped.size()]
-
+	_hint_label.text = "%s flipped %d pog(s)!" % ["Ikaw" if was_player else _opp_name(), flipped.size()]
 	if flipped.size() > 0:
 		SfxSynth.play(_sfx_player, &"win_pog" if was_player else &"flip")
 		var tween: Tween = create_tween().set_parallel(true)
 		for id_val: int in flipped:
-			var info: Dictionary = _session.call("get_design_info", id_val)
-			var rarity_idx: int = int(info.get("rarity_index", 0))
-			var pog_tex: TextureRect = TextureRect.new()
-			pog_tex.custom_minimum_size = Vector2(48, 48)
-			pog_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			pog_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			pog_tex.texture = PogFaces.texture_for(id_val, rarity_idx)
-			pog_tex.pivot_offset = Vector2(24, 24)
-			pog_tex.tooltip_text = "#%d %s (%s)" % [
-				id_val, String(info.get("name", "")), String(info.get("rarity", ""))
-			]
-			_flip_row.add_child(pog_tex)
-			# Squash on the x-axis to represent pog flipping face-up.
-			tween.tween_property(pog_tex, "scale:x", 0.05, 0.14)
-			tween.chain().tween_property(pog_tex, "scale:x", 1.0, 0.14)
+			var chip: PanelContainer = _chip(id_val, 48)
+			_flip_row.add_child(chip)
+			# Squash on the x-axis to represent the pog flipping face-up.
+			tween.tween_property(chip, "scale:x", 0.05, 0.14)
+			tween.chain().tween_property(chip, "scale:x", 1.0, 0.14)
 		await tween.finished
 	else:
 		await get_tree().create_timer(0.4).timeout
-
 	_refresh_stack_display()
-
 	if bool(outcome.get("is_over", false)):
 		_enter_result_phase()
 	elif int(outcome.get("next_turn", 0)) == 0:
@@ -263,20 +582,34 @@ func _enter_result_phase() -> void:
 	var summary: Dictionary = _session.call("get_match_summary")
 	var p_won: PackedInt32Array = summary.get("player_won", PackedInt32Array())
 	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
+	var net: int = p_won.size() - _stake_n  # each side put in _stake_n pogs
+	var fill: Color = KantoTheme.GOLD
+	var word: String = "Tabla!"
 	if p_won.size() > o_won.size():
-		_result_label.text = "Panalo! You won %d vs %d." % [p_won.size(), o_won.size()]
+		fill = KantoTheme.GOOD
+		word = "Panalo!"
 	elif p_won.size() < o_won.size():
-		_result_label.text = "Talo! You won %d vs %d." % [p_won.size(), o_won.size()]
-	else:
-		_result_label.text = "Tabla! %d - %d." % [p_won.size(), o_won.size()]
+		fill = KantoTheme.BAD
+		word = "Talo!"
+	_banner.add_theme_stylebox_override("panel", _flat(fill, KantoTheme.INK, 4, 8))
+	_banner_label.text = word
+	_net_label.text = "Net: %s%d pog(s)   (you won %d, %s won %d)" % [
+		"+" if net > 0 else "", net, p_won.size(), _opp_name(), o_won.size()]
+	_fill_chips(_result_row, p_won, 44)
+	_clear(_flip_row)
+	_hint_label.text = "Tapos na ang laro."
 	_show_only_panel(_result_panel)
-	match_finished.emit(summary)
+	_banner.modulate.a = 0.0
+	create_tween().tween_property(_banner, "modulate:a", 1.0, 0.18)
+	_pop(_banner)
 
 
 func _on_play_again_pressed() -> void:
-	_enter_stake_phase()
+	if _phase == Phase.RESULT:
+		_enter_stake_phase()
 
 
+# Only Exit closes the screen: the hub frees this overlay on match_finished.
 func _on_exit_pressed() -> void:
 	var summary: Dictionary = _session.call("get_match_summary")
 	match_finished.emit(summary)
@@ -285,33 +618,20 @@ func _on_exit_pressed() -> void:
 func _refresh_stack_display() -> void:
 	var stack_ids: PackedInt32Array = _session.call("get_stack_ids")
 	var summary: Dictionary = _session.call("get_match_summary")
-	var p_count: int = (summary.get("player_won", PackedInt32Array()) as PackedInt32Array).size()
-	var o_count: int = (summary.get("opponent_won", PackedInt32Array()) as PackedInt32Array).size()
-	_stack_label.text = "Stack remaining: %d pog(s)" % stack_ids.size()
-	for child: Node in _stack_visual.get_children():
-		child.queue_free()
-	var back_tex: Texture2D = PogFaces.back_texture()
+	var p_won: PackedInt32Array = summary.get("player_won", PackedInt32Array())
+	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
+	_stack_label.text = "Stack: %d pog(s) face-down" % stack_ids.size()
+	_clear(_stack_row)
+	var back: Texture2D = PogFaces.back_texture()
 	for i: int in range(stack_ids.size()):
-		var pog_tex: TextureRect = TextureRect.new()
-		pog_tex.custom_minimum_size = Vector2(32, 32)
-		pog_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		pog_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pog_tex.texture = back_tex
-		pog_tex.tooltip_text = "Face-down pog #%d" % (i + 1)
-		_stack_visual.add_child(pog_tex)
-	_score_label.text = "Won — You: %d | %s: %d" % [
-		p_count, OPPONENT_NAMES[_opponent_index], o_count
-	]
-
-
-func _update_sweet_spot_visual() -> void:
-	var w: float = _sweet_spot_width * _power_track.size.x
-	_sweet_spot_rect.size.x = maxf(6.0, w)
-	_sweet_spot_rect.position.x = (_sweet_spot_center - _sweet_spot_width * 0.5) * _power_track.size.x
-
-
-func _show_only_panel(active: Control) -> void:
-	_stake_panel.visible = (active == _stake_panel)
-	_rps_panel.visible = (active == _rps_panel)
-	_slam_panel.visible = (active == _slam_panel)
-	_result_panel.visible = (active == _result_panel)
+		var t := TextureRect.new()
+		t.custom_minimum_size = Vector2(40, 40)
+		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.texture = back
+		_stack_row.add_child(t)
+	_tray_you_label.text = "Ikaw: %d" % p_won.size()
+	_tray_opp_label.text = "%s: %d" % [_opp_name(), o_won.size()]
+	_fill_chips(_tray_you, p_won, 32)
+	_fill_chips(_tray_opp, o_won, 32)

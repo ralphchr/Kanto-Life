@@ -10,7 +10,8 @@ const POGS_ALBUM_SCENE: PackedScene = preload("res://scenes/pogs/pogs_album.tscn
 @onready var _camera: Camera3D = $Camera3D
 @onready var _prompt: Label = $UI/Prompt
 @onready var _day_lighting: Node = $DayLighting
-@onready var _hud_label: Label = %HudLabel
+@onready var _hud: Control = %Hud
+@onready var _pause_menu: Control = %PauseMenu
 @onready var _flash_rect: ColorRect = %FlashRect
 @onready var _splash_label: Label = %SplashLabel
 @onready var _overlay_root: Control = %OverlayRoot
@@ -28,6 +29,9 @@ func _ready() -> void:
 		var spot := node as Spot
 		spot.player_entered.connect(_on_spot_entered)
 		spot.player_left.connect(_on_spot_left)
+	KantoTheme.apply(_prompt)
+	KantoTheme.apply(_splash_label)
+	_hud.connect("album_pressed", _on_album_button_pressed)
 	_prompt.hide()
 	_flash_rect.hide()
 	_splash_label.hide()
@@ -59,6 +63,10 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and _active_overlay != null:
 		_close_overlay()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel") and not _in_activity:
+		_pause_menu.call("open")
 		get_viewport().set_input_as_handled()
 		return
 	if not _in_activity and event.is_action_pressed("interact") and _current_spot != null:
@@ -141,16 +149,7 @@ func _refresh_hud() -> void:
 	if _game_state == null:
 		return
 	var s: Dictionary = _game_state.call("get_hud_summary")
-	var phase: String = "Night" if bool(s.get("is_night", false)) else (
-		"Sunset" if float(s.get("time_of_day", 0.0)) >= 0.55 else "Afternoon"
-	)
-	_hud_label.text = "Day %d (%s) | P%d | Pogs: %d | Album: %d/30" % [
-		int(s.get("day", 1)),
-		phase,
-		int(s.get("pesos", 50)),
-		int(s.get("bag_count", 0)),
-		int(s.get("album_count", 0)),
-	]
+	_hud.call("update_summary", s)
 
 
 func _on_spot_entered(spot: Spot) -> void:

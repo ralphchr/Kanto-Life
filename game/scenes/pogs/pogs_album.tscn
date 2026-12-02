@@ -18,61 +18,98 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.12, 0.14, 0.18, 1)
+color = Color(0.168627, 0.113725, 0.0784314, 1)
 
-[node name="VBox" type="VBoxContainer" parent="."]
+[node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -260.0
-offset_top = -180.0
-offset_right = 260.0
-offset_bottom = 180.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 12
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 16
 
-[node name="CounterLabel" type="Label" parent="VBox"]
+[node name="Panel" type="PanelContainer" parent="Margin"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Margin/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Margin/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Margin/Panel/VBox/Header"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Pog Album"
+
+[node name="Spacer" type="Control" parent="Margin/Panel/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CounterLabel" type="Label" parent="Margin/Panel/VBox/Header"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Pog Album: 0/30"
+text = "0/30"
+
+[node name="Progress" type="ProgressBar" parent="Margin/Panel/VBox/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 22)
+layout_mode = 2
+size_flags_vertical = 4
+max_value = 30.0
+show_percentage = false
+
+[node name="Banner" type="Label" parent="Margin/Panel/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Kumpleto na ang album!"
 horizontal_alignment = 1
 
-[node name="CardGrid" type="GridContainer" parent="VBox"]
+[node name="CardGrid" type="GridContainer" parent="Margin/Panel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_vertical = 3
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 columns = 3
 
-[node name="NavRow" type="HBoxContainer" parent="VBox"]
+[node name="NavRow" type="HBoxContainer" parent="Margin/Panel/VBox"]
 layout_mode = 2
-alignment = 1
 theme_override_constants/separation = 16
 
-[node name="PrevBtn" type="Button" parent="VBox/NavRow"]
+[node name="PrevBtn" type="Button" parent="Margin/Panel/VBox/NavRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "< Prev"
 
-[node name="PageLabel" type="Label" parent="VBox/NavRow"]
+[node name="PageLabel" type="Label" parent="Margin/Panel/VBox/NavRow"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 text = "Page 1 / 5"
+horizontal_alignment = 1
 
-[node name="NextBtn" type="Button" parent="VBox/NavRow"]
+[node name="NextBtn" type="Button" parent="Margin/Panel/VBox/NavRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Next >"
 
-[node name="CloseBtn" type="Button" parent="VBox"]
+[node name="Spacer" type="Control" parent="Margin/Panel/VBox/NavRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CloseBtn" type="Button" parent="Margin/Panel/VBox/NavRow"]
 layout_mode = 2
 text = "Close"
 
-[connection signal="pressed" from="VBox/NavRow/PrevBtn" to="." method="_on_prev_pressed"]
-[connection signal="pressed" from="VBox/NavRow/NextBtn" to="." method="_on_next_pressed"]
-[connection signal="pressed" from="VBox/CloseBtn" to="." method="_on_close_pressed"]
+[connection signal="pressed" from="Margin/Panel/VBox/NavRow/PrevBtn" to="." method="_on_prev_pressed"]
+[connection signal="pressed" from="Margin/Panel/VBox/NavRow/NextBtn" to="." method="_on_next_pressed"]
+[connection signal="pressed" from="Margin/Panel/VBox/NavRow/CloseBtn" to="." method="_on_close_pressed"]
