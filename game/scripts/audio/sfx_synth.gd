@@ -19,6 +19,7 @@ static func play(player: AudioStreamPlayer, id: StringName) -> void:
 	var stream: AudioStreamWAV = make(id)
 	if stream != null:
 		player.stream = stream
+		player.bus = AudioBuses.bus_for_id(id)
 		player.play()
 
 

@@ -20,6 +20,7 @@ static func play_sfx(id: StringName, parent: Node) -> AudioStreamPlayer:
 		return null
 	var player: AudioStreamPlayer = AudioStreamPlayer.new()
 	player.stream = stream
+	player.bus = AudioBuses.bus_for_id(id)
 	parent.add_child(player)
 	if stream.loop_mode == AudioStreamWAV.LOOP_DISABLED:
 		player.finished.connect(player.queue_free)
@@ -39,6 +40,7 @@ static func play_music(id: StringName, parent: Node) -> AudioStreamPlayer:
 		return null
 	var player: AudioStreamPlayer = AudioStreamPlayer.new()
 	player.stream = stream
+	player.bus = AudioBuses.bus_for_id(id)
 	parent.add_child(player)
 	if not MusicSynth.is_loop(id):
 		player.finished.connect(player.queue_free)
