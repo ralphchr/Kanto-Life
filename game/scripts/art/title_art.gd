@@ -1,45 +1,26 @@
 class_name TitleArt
 extends RefCounted
-## The title backdrop: a sunset kanto seen against the low sun, split into parallax layers.
-## Every layer is SIZE art pixels (shown about x2); the extra 16 px of width is the parallax margin.
+## The title backdrop: a kanto in morning light, painted into 640x360 layers (shown about x2), plus the
+## tricycle and aso that title.gd moves around. clouds() is the sunset layer the story scenes still use.
 
-const SIZE: Vector2i = Vector2i(656, 360)
-const SUN: Vector2i = Vector2i(486, 214)
+const SIZE: Vector2i = Vector2i(656, 360)  # width of the story cloud layer
+const VIEW: Vector2i = Vector2i(640, 360)
+const SUN: Vector2i = Vector2i(262, 150)
+const GROUND: int = 292  # where the house fronts meet the sidewalk
 
 
-static func _blank(w: int = SIZE.x, h: int = SIZE.y) -> Image:
+static func _blank(w: int = VIEW.x, h: int = VIEW.y) -> Image:
 	return Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
 
 
 static func sky() -> Image:
 	var img: Image = _blank()
-	PixelPaint.vgrad(img, Rect2i(0, 0, SIZE.x, 262), [Color("2a1b4d"), Color("4d2a68"), Color("8a3a72"), Color("d0536a"),
-		Color("f4824e"), Color("ffb85a"), Color("ffe096")], 26)
-	img.fill_rect(Rect2i(0, 262, SIZE.x, SIZE.y - 262), Color("2a1530"))
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 5
-	for i: int in range(60):
-		var p: Vector2i = Vector2i(rng.randi_range(0, SIZE.x - 1), rng.randi_range(0, 80))
-		PixelPaint.px(img, p.x, p.y, Color(1, 0.95, 0.85, rng.randf_range(0.2, 0.8) * (1.0 - p.y / 90.0)))
-	PixelPaint.glow(img, SUN.x, SUN.y, 190, Color("ffd070"), 0.75, 0.62, 9)
-	PixelPaint.glow(img, SUN.x, SUN.y, 70, Color("fff0b0"), 0.9, 1.0, 7)
-	# the sun, with the lower half sliced into thin bands
-	for y: int in range(-30, 31):
-		var half: int = int(sqrt(maf(30 * 30 - y * y)))
-		if y > 4 and (y % 7 == 0 or (y > 17 and y % 7 == 1)):
-			continue
-		var c: Color = Color("fffbe0").lerp(Color("ffc050"), clampf((y + 30) / 60.0, 0.0, 1.0))
-		PixelPaint.rect(img, SUN.x - half, SUN.y + y, half * 2, 1, c)
-	# a few birds heading home
-	for b: Vector3i in [Vector3i(150, 112, 4), Vector3i(166, 104, 3), Vector3i(178, 118, 3), Vector3i(432, 150, 4), Vector3i(448, 142, 3)]:
-		for k: int in range(b.z):
-			PixelPaint.px(img, b.x - k - 1, b.y - (k + 1) / 2, Color("3a1c4a"))
-			PixelPaint.px(img, b.x + k, b.y - (k + 1) / 2, Color("3a1c4a"))
+	PixelPaint.vgrad(img, Rect2i(0, 0, VIEW.x, VIEW.y), [Color("4f97d6"), Color("74b4e2"), Color("a6d4ea"),
+		Color("d6ecde"), Color("fff0c4"), Color("ffe3a6"), Color("ffe3a6"), Color("ffe3a6")], 36)
+	PixelPaint.glow(img, SUN.x, SUN.y, 150, Color("fff4b8"), 0.8, 0.8, 10)
+	PixelPaint.glow(img, SUN.x, SUN.y, 48, Color("fffbe0"), 0.95, 1.0, 5)
+	PixelPaint.disc(img, SUN.x, SUN.y, 17, Color("fffdf0"))
 	return img
-
-
-static func maf(v: float) -> float:
-	return maxf(v, 0.0)
 
 
 ## Sunset clouds (CloudKit puffs; a few long streaks between them). Wraps horizontally so the layer can scroll forever.
@@ -54,7 +35,7 @@ static func clouds() -> Image:
 
 
 static func _make_clouds() -> Image:
-	var img: Image = _blank()
+	var img: Image = _blank(SIZE.x, SIZE.y)
 	# x, y (the base), half width
 	var list: Array[Vector3i] = [Vector3i(60, 60, 50), Vector3i(250, 38, 34), Vector3i(400, 100, 60), Vector3i(580, 54, 42),
 		Vector3i(170, 134, 44), Vector3i(520, 152, 36), Vector3i(330, 168, 28)]
@@ -69,146 +50,161 @@ static func _make_clouds() -> Image:
 	return img
 
 
-## Hazy far ridge, palm silhouettes and tiny distant roofs.
+## Two hazy ridges and the palms in front of them.
 static func far() -> Image:
 	var img: Image = _blank()
-	var ridge: Color = Color("8e4a74")
-	for x: int in range(SIZE.x):
-		var y: int = int(222 + sin(x * 0.011) * 14 + sin(x * 0.037 + 2.0) * 5 + sin(x * 0.13) * 1.5)
-		var near_sun: float = maf(1.0 - absf(x - SUN.x) / 200.0)
-		PixelPaint.rect(img, x, y, 1, SIZE.y - y, ridge.lerp(Color("d0706a"), near_sun * 0.7))
-		PixelPaint.rect(img, x, y, 1, 1, Color("f09a70", 0.35 + near_sun * 0.6))
+	for ridge: Array in [[206, 16.0, 0.008, Color("94bcd0")], [226, 9.0, 0.017, Color("77a8a4")]]:
+		for x: int in range(VIEW.x):
+			var y: int = int(ridge[0] + sin(x * ridge[2]) * ridge[1] + sin(x * 0.043 + 1.0) * 4.0)
+			PixelPaint.rect(img, x, y, 1, VIEW.y - y, ridge[3])
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 8
-	for x: int in [34, 66, 214, 372, 396, 566, 628]:
-		var pm: Image = SceneKit.palm(rng.randi_range(40, 62), rng.randi_range(-10, 12), Color("6e3566"), Color(0, 0, 0, 0), x)
-		PixelPaint.stamp(img, pm, Vector2i(x - pm.get_width() / 2, 244 - pm.get_height()))
-	var x2: int = -6
-	while x2 < SIZE.x:
-		var w: int = rng.randi_range(20, 38)
-		var hh: int = rng.randi_range(8, 20)
-		var c: Color = Color("6e3566") if rng.randf() < 0.5 else Color("7a3c6a")
-		var top: int = 244 - hh
-		PixelPaint.rect(img, x2, top, w, SIZE.y - top, c)
-		PixelPaint.poly(img, PackedVector2Array([Vector2(x2 - 3, top), Vector2(x2 + w + 3, top), Vector2(x2 + w * 0.6, top - rng.randi_range(5, 10)), Vector2(x2 + w * 0.3, top - 6)]), c.darkened(0.12))
-		for k: int in range(rng.randi_range(0, 3)):
-			PixelPaint.rect(img, x2 + 4 + k * 8, top + 4, 3, 3, Color("ffb060", 0.9))
-		x2 += w + rng.randi_range(-2, 8)
+	for x: int in [30, 70, 216, 360, 392, 568, 624]:
+		var palm: Image = SceneKit.palm(rng.randi_range(56, 84), rng.randi_range(-12, 14), Color("4f8a6c"), Color("7fb87e"), x)
+		PixelPaint.stamp(img, palm, Vector2i(x - palm.get_width() / 2, 252 - palm.get_height()))
 	return img
 
 
-## The street itself: a row of houses and the sari-sari store against the sun, trees, sidewalk and road.
+## Trees, a block wall, the houses and sari-sari store standing on concrete footings, sidewalk and road.
 static func street() -> Image:
 	var img: Image = _blank()
-	var base: int = 280
-	var dusk: Color = Color(Color("3a1c4a"), 0.5)
-	var rimc: Color = Color(Color("ffb468"), 0.9)
+	var warm: Color = Color(Color("ffd890"), 0.07)
+	var rimc: Color = Color(Color("fff6cc"), 0.8)
 
-	# trees behind the houses
-	for t: Array in [[8, 96, 120, 3], [352, 92, 116, 9], [610, 90, 108, 4]]:
-		var tr: Image = SceneKit.tree(t[1], t[2], Color("46304e"), Color("2e1c30"), t[3], Color(Color("ff9a60"), 0.8))
-		PixelPaint.stamp(img, tr, Vector2i(int(t[0]) - tr.get_width() / 2, base - tr.get_height() - 4))
+	for t: Array in [[6, 96, 112, 3], [352, 90, 108, 9], [616, 92, 104, 4]]:
+		var tree: Image = SceneKit.tree(t[1], t[2], Color("5c9a54"), Color("7a5236"), t[3], Color(Color("d4ec7a"), 0.9))
+		PixelPaint.stamp(img, tree, Vector2i(int(t[0]) - tree.get_width() / 2, GROUND - tree.get_height() - 4))
+
+	# the hollow-block wall closes the gaps, so nothing between the houses looks like it floats
+	PixelPaint.rect(img, 0, GROUND - 26, VIEW.x, 28, Color("b3a999"))
+	PixelPaint.rect(img, 0, GROUND - 26, VIEW.x, 3, Color("ded4c0"))
+	for row: int in range(3):
+		var y: int = GROUND - 23 + row * 8
+		PixelPaint.rect(img, 0, y + 7, VIEW.x, 1, Color("8d8478"))
+		for x: int in range((row % 2) * 8, VIEW.x, 16):
+			PixelPaint.rect(img, x, y, 1, 7, Color("8d8478"))
 
 	# x, width, wall height, wall color, roof color, seed, tank, antenna, laundry
 	var houses: Array = [
-		[0, 78, 58, 1, 0, 3, true, false, false],
-		[92, 86, 72, 2, 1, 11, false, true, true],
+		[-6, 84, 58, 1, 0, 3, true, false, false],
+		[88, 86, 70, 0, 1, 11, false, true, true],
 		[290, 70, 56, 4, 3, 5, true, false, false],
-		[374, 74, 50, 3, 0, 14, false, true, true],
-		[508, 84, 68, 0, 4, 9, true, true, false],
-		[592, 80, 52, 5, 2, 23, false, false, false],
+		[372, 76, 50, 3, 0, 14, false, true, true],
+		[460, 84, 66, 2, 4, 9, true, true, false],
+		[556, 90, 54, 5, 2, 23, false, false, false],
 	]
 	for h: Array in houses:
-		var dirx: int = 1 if int(h[0]) < SUN.x else -1
 		var pic: Image = SceneKit.house(h[1], h[2], {"wall": SceneKit.WALLS[h[3]], "roof": SceneKit.ROOFS[h[4]], "seed": h[5],
-			"tank": h[6], "antenna": h[7], "laundry": h[8], "plants": true, "grade": dusk, "rim": rimc, "dirx": dirx})
-		SceneKit.contact(img, int(h[0]), base, h[1])
-		PixelPaint.stamp(img, pic, Vector2i(int(h[0]) - 8, base - pic.get_height() + 2))
-	var store: Image = SceneKit.sari_sari(94, 66, {"wall": Color("3aa6a0"), "grade": Color(Color("3a1c4a"), 0.3), "rim": rimc, "glow": false})
-	PixelPaint.glow(img, 237, base - 22, 76, Color("ffc860"), 0.42, 0.7, 10)
-	PixelPaint.stamp(img, store, Vector2i(190 - 8, base - store.get_height() + 2))
+			"tank": h[6], "antenna": h[7], "laundry": h[8], "plants": true, "lit": false, "grade": warm, "rim": rimc,
+			"dirx": 1 if int(h[0]) < SUN.x else -1})
+		PixelPaint.stamp(img, pic, Vector2i(int(h[0]) - 8, GROUND - pic.get_height() + 2))
+		_footing(img, h[0], h[1])
+	var store: Image = SceneKit.sari_sari(94, 66, {"wall": Color("3aa6a0"), "grade": warm, "rim": rimc, "glow": false})
+	PixelPaint.stamp(img, store, Vector2i(190 - 8, GROUND - store.get_height() + 2))
+	_footing(img, 190, 94)
 
-	# people at the store and on the sidewalk
-	var shade: Color = Color(Color("3a1c4a"), 0.35)
-	PixelPaint.person(img, PixelSprites.preset_look(&"ineng"), Vector2i(214, base + 3), 1, &"idle_up", shade)
-	PixelPaint.person(img, PixelSprites.preset_look(&"buboy"), Vector2i(462, base + 4), 1, &"idle_down", shade)
-	PixelPaint.person(img, PixelSprites.preset_look(&"tisoy"), Vector2i(480, base + 4), 1, &"idle_left", shade)
-
-	_ground(img, base)
+	_ground(img)
 	return img
 
 
-static func _ground(img: Image, base: int) -> void:
-	# sidewalk, curb, road with the sun's reflection
-	PixelPaint.rect(img, 0, base + 2, SIZE.x, 12, Color("7a4a62"))
-	for x: int in range(0, SIZE.x, 22):
-		PixelPaint.rect(img, x, base + 2, 1, 12, Color("5a324e"))
-	PixelPaint.rect(img, 0, base + 2, SIZE.x, 1, Color("c87a6a"))
-	PixelPaint.rect(img, 0, base + 14, SIZE.x, 3, Color("d89070"))
-	PixelPaint.rect(img, 0, base + 17, SIZE.x, 2, Color("2e1830"))
-	PixelPaint.vgrad(img, Rect2i(0, base + 19, SIZE.x, SIZE.y - base - 19), [Color("5c3452"), Color("42243e"), Color("2c162c")], 8)
-	PixelPaint.speckle(img, Rect2i(0, base + 20, SIZE.x, SIZE.y - base - 20), Color("1e0e20", 0.55), 520, 3)
-	PixelPaint.speckle(img, Rect2i(0, base + 20, SIZE.x, SIZE.y - base - 20), Color("b06a70", 0.4), 300, 4)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 44
-	for y: int in range(base + 20, SIZE.y - 4, 3):
-		var spread: int = 14 + (y - base) / 2
-		for k: int in range(3):
-			var w: int = rng.randi_range(4, 16)
-			var x: int = SUN.x + rng.randi_range(-spread, spread) - w / 2
-			PixelPaint.rect(img, x, y, w, 1, Color("ffb060", 0.55 - (y - base) * 0.004))
-	for x: int in range(10, SIZE.x, 66):
-		PixelPaint.rect(img, x, base + 46, 30, 3, Color("c89878", 0.55))
+## Concrete plinth under a house front.
+static func _footing(img: Image, x: int, w: int) -> void:
+	PixelPaint.rect(img, x - 2, GROUND - 3, w + 4, 6, Color("9a9084"))
+	PixelPaint.rect(img, x - 2, GROUND - 3, w + 4, 1, Color("d4cab8"))
+	PixelPaint.rect(img, x - 2, GROUND + 2, w + 4, 1, Color("5c544e"))
 
 
-## Poles, tangled wires and two sagging strings of banderitas.
+static func _ground(img: Image) -> void:
+	var base: int = GROUND + 3
+	PixelPaint.rect(img, 0, base, VIEW.x, 12, Color("cdbfa8"))
+	for x: int in range(0, VIEW.x, 22):
+		PixelPaint.rect(img, x, base, 1, 12, Color("a8998a"))
+	PixelPaint.rect(img, 0, base, VIEW.x, 3, Color("a89c8c"))  # shadow of the house fronts
+	PixelPaint.rect(img, 0, base + 12, VIEW.x, 3, Color("e8dcc0"))
+	PixelPaint.rect(img, 0, base + 15, VIEW.x, 2, Color("5a5660"))
+	var road: Rect2i = Rect2i(0, base + 17, VIEW.x, VIEW.y - base - 17)
+	PixelPaint.vgrad(img, road, [Color("8d8a92"), Color("77747e"), Color("625f6a")], 6)
+	PixelPaint.speckle(img, road, Color("4a4752"), 420, 3)
+	PixelPaint.speckle(img, road, Color("a8a2aa"), 240, 4)
+	for x: int in range(10, VIEW.x, 66):
+		PixelPaint.rect(img, x, GROUND + 43, 30, 3, Color("e4dcc4"))
+
+
+## One pole with its wires and the banderitas strung off it.
 static func wires() -> Image:
 	var img: Image = _blank()
-	var pole_c: Color = Color("2a1628")
-	var wire_c: Color = Color("2a1628", 0.9)
-	var a: Array[Vector2i] = SceneKit.poste(img, 186, 292, 150, pole_c, wire_c)
-	var b: Array[Vector2i] = SceneKit.poste(img, 458, 292, 164, pole_c, wire_c)
-	var left: Array[Vector2i] = [Vector2i(-10, 132), Vector2i(-10, 140), Vector2i(-10, 126), Vector2i(-10, 148)]
-	var right: Array[Vector2i] = [Vector2i(666, 118), Vector2i(666, 126), Vector2i(666, 138), Vector2i(666, 150)]
-	SceneKit.wires(img, left, a, wire_c, 9)
-	SceneKit.wires(img, a, b, wire_c, 12)
-	SceneKit.wires(img, b, right, wire_c, 9)
-	PixelPaint.sag(img, Vector2i(186, 160), Vector2i(300, 214), 8, wire_c)
-	PixelPaint.sag(img, Vector2i(458, 146), Vector2i(380, 222), 10, wire_c)
-	var tint: Color = Color(Color("5a2a5a"), 0.18)
-	SceneKit.banderitas(img, Vector2i(186, 188), Vector2i(458, 178), 24, 2, 7, pole_c, tint)
-	SceneKit.banderitas(img, Vector2i(-8, 170), Vector2i(186, 196), 18, 4, 7, pole_c, tint)
-	SceneKit.banderitas(img, Vector2i(458, 190), Vector2i(664, 166), 18, 6, 7, pole_c, tint)
+	var pole: Color = Color("5a4438")
+	var wire: Color = Color("4a4a60", 0.8)
+	var ends: Array[Vector2i] = SceneKit.poste(img, 286, GROUND + 10, 166, pole, wire)
+	var left: Array[Vector2i] = [Vector2i(-10, 120), Vector2i(-10, 130), Vector2i(-10, 112), Vector2i(-10, 140)]
+	var right: Array[Vector2i] = [Vector2i(650, 168), Vector2i(650, 176), Vector2i(650, 184), Vector2i(650, 192)]
+	SceneKit.wires(img, left, ends, wire, 9)
+	SceneKit.wires(img, ends, right, wire, 12)
+	SceneKit.banderitas(img, Vector2i(-8, 178), Vector2i(286, 190), 20, 4, 7, pole)
+	SceneKit.banderitas(img, Vector2i(286, 190), Vector2i(648, 186), 28, 2, 7, pole)
 	return img
 
 
-## Dark foreground frame: roofs of the near side of the street, potted plants, a sleeping dog.
-static func front() -> Image:
-	var img: Image = _blank()
-	var dark: Color = Color("1c0c20")
-	var rimc: Color = Color("a8506a")
-	# near yero roof edges in the bottom corners
-	for side: int in [0, 1]:
-		var pts: PackedVector2Array = PackedVector2Array([Vector2(0, 322), Vector2(96, 346), Vector2(96, 360), Vector2(0, 360)])
-		if side == 1:
-			pts = PackedVector2Array([Vector2(656, 314), Vector2(548, 348), Vector2(548, 360), Vector2(656, 360)])
-		PixelPaint.poly(img, pts, dark)
-		var a: Vector2i = Vector2i(pts[0])
-		var b: Vector2i = Vector2i(pts[1])
-		PixelPaint.line(img, a, b, rimc, 2)
-		for i: int in range(1, 12):
-			var t: float = i / 12.0
-			var p: Vector2i = Vector2i(roundi(lerpf(a.x, b.x, t)), roundi(lerpf(a.y, b.y, t)))
-			PixelPaint.rect(img, p.x, p.y + 2, 1, 360 - p.y, Color("34183a"))
-	# banana leaves
-	for leaf: Array in [[30, 334, -2.3], [34, 336, -1.7], [40, 338, -0.9], [622, 330, -2.2], [628, 332, -1.4], [618, 336, -2.9]]:
-		var p0: Vector2 = Vector2(leaf[0], leaf[1])
-		var dir: Vector2 = Vector2.from_angle(leaf[2])
-		for s: int in range(46):
-			var f: float = s / 46.0
-			dir.y += 0.018
-			p0 += dir.normalized()
-			var half: int = int(sin(f * PI) * 7.0) + 1
-			PixelPaint.rect(img, int(p0.x) - 1, int(p0.y) - half / 2, 3, half, dark)
-			PixelPaint.px(img, int(p0.x), int(p0.y), rimc)
+## A tricycle heading left: motorcycle and driver behind, the sidecar with one passenger toward the camera.
+static func tricycle() -> Image:
+	var img: Image = _blank(76, 48)
+	var paint: Color = Color("2f6fb8")
+	var trim: Color = Color("f2c14e")
+	var skin: Color = Color("b87850")
+	# driver, drawn facing right and mirrored at the end
+	PixelPaint.rect(img, 45, 18, 9, 13, Color("e04848"))
+	PixelPaint.disc(img, 51, 14, 4, skin)
+	PixelPaint.rect(img, 47, 9, 10, 3, Color("2a3550"))
+	PixelPaint.line(img, Vector2i(52, 21), Vector2i(62, 25), skin, 2)
+	PixelPaint.line(img, Vector2i(51, 30), Vector2i(58, 38), Color("3a4468"), 3)
+	# motorcycle: tank, engine, fork, headlight, front wheel
+	PixelPaint.rect(img, 49, 29, 14, 5, Color("c83830"))
+	PixelPaint.rect(img, 50, 34, 10, 6, Color("8a949c"))
+	PixelPaint.line(img, Vector2i(62, 25), Vector2i(66, 39), Color("c8d0d8"), 2)
+	PixelPaint.rect(img, 62, 23, 6, 5, Color("fff3b0"))
+	_wheel(img, 66, 39)
+	# canopy and its posts
+	for post_x: int in [7, 39, 57]:
+		PixelPaint.rect(img, post_x, 7, 2, 17, Color("c8d0d8"))
+	PixelPaint.rect(img, 3, 2, 60, 4, paint)
+	PixelPaint.rect(img, 3, 6, 60, 2, trim)
+	# passenger, then the sidecar body over their lap
+	PixelPaint.rect(img, 17, 17, 11, 7, Color("3f8a62"))
+	PixelPaint.disc(img, 22, 14, 4, skin)
+	PixelPaint.rect(img, 18, 9, 9, 3, Color("1e1612"))
+	PixelPaint.poly(img, PackedVector2Array([Vector2(5, 23), Vector2(41, 23), Vector2(51, 30), Vector2(47, 41), Vector2(5, 41)]), paint)
+	PixelPaint.rect(img, 5, 23, 36, 2, trim)
+	PixelPaint.rect(img, 5, 36, 43, 2, Color("fff3d6"))
+	_wheel(img, 19, 39)
+	PixelTextures.outline(img, SceneKit.INK)
+	img.flip_x()
+	PixelFont.draw(img, "TODA", Vector2i(38, 27), Color("fff3d6"))  # after the flip, so it reads
+	return img
+
+
+static func _wheel(img: Image, x: int, y: int) -> void:
+	PixelPaint.disc(img, x, y, 7, SceneKit.INK)
+	PixelPaint.disc(img, x, y, 3, Color("c8d0d8"))
+	PixelPaint.disc(img, x, y, 1, SceneKit.INK)
+
+
+## An aso trotting to the right. `frame` 0..3: diagonal leg pairs swing, the tail wags.
+static func dog(frame: int) -> Image:
+	var img: Image = _blank(28, 20)
+	var fur: Color = Color("c8884a")
+	var bob: int = frame % 2
+	var swing: int = [3, 0, -3, 0][frame]
+	# leg: hip x, how far the paw swings, far side
+	for leg: Array in [[8, swing, true], [11, -swing, false], [17, -swing, true], [20, swing, false]]:
+		var tone: Color = fur.darkened(0.3) if leg[2] else fur
+		PixelPaint.line(img, Vector2i(leg[0], 12), Vector2i(int(leg[0]) + int(leg[1]), 18), tone, 2)
+	PixelPaint.rect(img, 6, 8 + bob, 16, 6, fur)
+	PixelPaint.rect(img, 7, 13 + bob, 14, 1, fur.lightened(0.3))
+	PixelPaint.line(img, Vector2i(6, 9 + bob), Vector2i(2 + bob * 2, 3), fur, 2)
+	PixelPaint.rect(img, 18, 3 + bob, 7, 8, fur)
+	PixelPaint.rect(img, 24, 6 + bob, 3, 4, fur.lightened(0.25))
+	PixelPaint.rect(img, 18, 2 + bob, 3, 5, fur.darkened(0.35))
+	PixelPaint.rect(img, 23, 5 + bob, 1, 1, SceneKit.INK)
+	PixelPaint.rect(img, 26, 6 + bob, 1, 2, SceneKit.INK)
+	PixelTextures.outline(img, SceneKit.INK)
 	return img

@@ -66,6 +66,7 @@ await fx.play_out(&"flash")
 - Signals: `start_pressed`, `continue_pressed`, `how_to_play_pressed`, `credits_pressed`, `quit_pressed`, `sfx`.
 - `set_can_continue(can)` (Continue starts disabled), `show_how_to_play()`, `show_credits()`, `hide_panels()`.
 - How to Play and Credits open their own panels and also emit their signals. Quit only emits.
+- Morning street with drifting clouds, walking neighbours, a jeepney, a tricycle and an aso; buttons left, logo right.
 
 ## Story: `scenes/story/story_scene.tscn`
 
@@ -79,7 +80,7 @@ await fx.play_out(&"flash")
 
 ## Art classes (`scripts/art/`)
 
-`LogoArt.texture()` (logo, show at x3), `TitleArt` (title layers), `StoryArt.layers(kind)` (story layers),
+`LogoArt` (a SubViewport that renders the title logo, show at x2), `TitleArt` (title layers, tricycle, dog), `StoryArt.layers(kind)` (story layers),
 `SceneKit` (houses, store, palms, trees, jeepney, poles, banderitas), `PixelPaint` (Image painting helpers).
 
 ## Sound ids

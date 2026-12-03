@@ -1,6 +1,6 @@
 # Asset index
 
-All art and audio is generated in code (the only third-party file is the Jersey 10 font, SIL OFL).
+All art and audio is generated in code (the only third-party files are the Jersey 10, Bungee and Pixelify Sans fonts, all SIL OFL).
 The activity screens below are **view-only**: they show what you give them and emit signals. No game rules live in them.
 
 To look at a gallery, open its scene in Godot and press **F6**.
