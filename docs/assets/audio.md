@@ -27,12 +27,12 @@ To listen: open `game/scenes/assets/audio_gallery.tscn` and press F6.
 | ui_hover | soft blip |
 | ui_confirm | confirm ping (original) |
 | ui_cancel | two falling notes |
-| ui_error | double low buzz |
+| ui_error | soft double "bonk" (wood-like, not a buzzer) |
 | ui_open | rising sweep |
 | ui_close | falling sweep |
 | ui_page | page flip |
 | ui_toast | two-note notification |
-| ui_coin | coin pickup |
+| ui_coin | two-ding coin pickup |
 | ui_move | menu move (original) |
 | ui_back | back (original) |
 
@@ -61,24 +61,24 @@ To listen: open `game/scenes/assets/audio_gallery.tscn` and press F6.
 ### Bunot-bunot
 | id | what it is |
 |---|---|
-| bunot_shuffle | many paper slips |
+| bunot_shuffle | paper lots riffled: fast regular flaps (mid, about 2 kHz) |
 | bunot_pick | pinch a slip |
-| bunot_unfold | paper unfolding |
+| bunot_unfold | paper opening: slow sparse crackle, then a soft flatten |
 | bunot_drumroll | building roll |
 | bunot_win_small | three-note win |
 | bunot_win_big | arpeggio and chord |
 | bunot_win_legendary | fanfare with sparkles |
-| bunot_sayang | sad trombone |
+| bunot_sayang | sad trombone: four falling "wah" notes, the last one gliding with vibrato |
 
 ### Patintero
 | id | what it is |
 |---|---|
 | pat_step | footstep |
-| pat_dash | swish |
+| pat_dash | three quick footfalls and a rush of air |
 | pat_cross_line | line-crossing blip |
 | pat_tag | slap |
-| pat_whistle_start | long trill |
-| pat_whistle_end | two blasts |
+| pat_whistle_start | soft pea whistle, one long blast (3 dB below the other effects) |
+| pat_whistle_end | two soft pea-whistle blasts, the second falling |
 | pat_tick | clock tick |
 | pat_countdown | 3, 2, 1, go beeps (one sound, 0.5 s apart, "go" at 1.5 s) |
 | pat_win | happy jingle |
@@ -108,12 +108,39 @@ To listen: open `game/scenes/assets/audio_gallery.tscn` and press F6.
 | story_sting_intro | short hopeful run |
 | story_sting_ending | warm chord and bells |
 
+### Footsteps and street (new)
+Three variants each; `step_road` / `step_sidewalk` / `step_grass` are the plain ids (same as `_1`). Use `SfxSynth.make_varied(id)` or `SfxSynth.play_varied(player, id)` to get a random variant.
+| id | what it is |
+|---|---|
+| step_road_1..3 | sandal on asphalt: soft heel thud and gritty scuff |
+| step_sidewalk_1..3 | hard flat concrete tap |
+| step_grass_1..3 | soft swish with a few blades crackling |
+| door_creak | Bahay door: stick-slip hinge creak and a latch knock |
+| tricycle_pass | tricycle putting by, with Doppler |
+| jeepney_horn | two-tone horn, short then long |
+| ball_bounce | rubber ball, four bounces |
+| chalk_scratch | chalk dragged on the road |
+| coin_pile | a handful of coins clinking |
+| bottlecap_pop | hiss, pop, cap rattling |
+| cloth_rustle | small cloth rustle |
+| pog_tink_common / uncommon / rare / legendary | dull plastic, brighter, shimmering, bell chord with reverb |
+| slam_bigat / slam_gilid | slammer thuds: deep and heavy, snappy and thin |
+| store_bag | plastic bag: dense bright crackle |
+| pila_shuffle | feet and fabric shuffling in a line (low, soft) |
+
+### Variants and mixing
+- Repeating sounds have variants (`ui_click` x4, `ui_hover`, `store_coin`, `store_pick`, `pat_step`, `bunot_pick`, `ball_bounce`, `cloth_rustle`, the first two tinks, `flip`, `slam`, `ui_move`, `pickup`): ids `id_v2`, `id_v3`, ...
+  `SfxSynth.variants_of(id)` lists them; `make_varied` never returns the same one twice in a row; `play_varied` also nudges pitch (+-3%) and volume (-1..0 dB).
+- Every id is normalized when it is built: UI about -18 dBFS RMS, gameplay one-shots -16, big stingers and jingles -14, ambience -26, peak under -1 dBFS (a soft limiter), whistles -19.
+  RMS is measured over the active part (10 ms windows within 40 dB of the loudest).
+- Sounds are built from `sfx_voices.gd` (bells, Karplus-Strong plucks, modal bodies, band-passed noise, formant vowels, brass-with-wah, chirps, reverb), `sfx_world.gd` (the newer sounds) and `sfx_bank.gd` (the original bank).
+
 ### Ambient loops (6 s, seamless)
 | id | what it is |
 |---|---|
-| amb_day | murmur, birds, tricycle hum |
-| amb_night | crickets, distant dogs |
-| amb_videoke | muffled karaoke from next door |
+| amb_day | wind, far-off voiced chatter, a tricycle passing, bird chirps, a distant radio tune |
+| amb_night | three crickets with real chirp rhythm, two barks and a far answer, videoke bleeding in |
+| amb_videoke | sung vowel melody (formant voice), plucked chords, bass, crowd claps, low-passed as if through a wall |
 
 ### Original ids kept for the Pogs screens
 `pickup`, `buy` (plus `slam`, `flip`, `win_pog`, `ui_move`, `ui_confirm`, `ui_back` above).
