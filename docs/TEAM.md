@@ -7,7 +7,7 @@ data structures that part uses, so everyone can defend their own structures in t
 |---|---|---|
 | **A: Core & Systems** (state, clock, save, HUD, transitions) | _fill in_ | [tasks/A-core-hub.md](tasks/A-core-hub.md) |
 | **B: Pogs + Street & Art** (Ralph) | Ralph, Windows | [tasks/B-pogs.md](tasks/B-pogs.md) |
-| **C: Patintero** | _fill in_ | [tasks/C-patintero.md](tasks/C-patintero.md) |
+| **C: Patintero** | Alyanna, Windows | [tasks/C-patintero.md](tasks/C-patintero.md) |
 | **D: Store & Bunot-Bunot** | _fill in_ | [tasks/D-store-bunot.md](tasks/D-store-bunot.md) |
 
 Two members are on macOS and two on Windows. Every change must build on **both**. If
