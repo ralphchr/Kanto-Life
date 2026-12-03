@@ -24,21 +24,111 @@ const IDS: Array[StringName] = [
 	&"amb_day", &"amb_night", &"amb_videoke",
 ]
 
+
+## Loudness category of an id: "ui" (-18 dBFS RMS), "game" (-16), "stinger" (-14), "amb" (-26).
+static func category(id: StringName) -> String:
+	var s: String = String(id)
+	if s.begins_with("amb_"):
+		return "amb"
+	if s.begins_with("ui_") or s in ["transition_flash", "transition_whoosh", "pogs_rps_pick", "pogs_aim_lock", "story_text_blip"]:
+		return "ui"
+	if s in ["win_pog", "pat_win", "pat_lose", "pogs_match_win", "pogs_match_lose", "pogs_match_tie", "album_complete",
+			"story_sting_intro", "story_sting_ending", "sleep_chime", "dawn_chime", "night_fall", "bunot_win_small",
+			"bunot_win_big", "bunot_win_legendary", "bunot_sayang", "pat_countdown", "buy", "pog_tink_legendary"]:
+		return "stinger"
+	if s in ["ui_move", "ui_confirm", "ui_back"]:
+		return "ui"
+	return "game"
+
+
+static func target_db(cat: String) -> float:
+	match cat:
+		"ui":
+			return -18.0
+		"stinger":
+			return -14.0
+		"amb":
+			return -26.0
+		_:
+			return -16.0
+
+
+## Coarse family used by the distinctness test (two sounds of different groups must not sound alike).
+static func group(id: StringName) -> String:
+	var s: String = String(id)
+	for p: String in ["ui_", "store_", "bunot_", "pat_", "pogs_", "amb_", "step_", "pog_tink", "slam"]:
+		if s.begins_with(p):
+			return p.trim_suffix("_")
+	if s in ["pila_shuffle", "pila_singit"]:
+		return "store"
+	if s.begins_with("album_") or s.begins_with("story_"):
+		return "story"
+	if s.begins_with("transition_") or s in ["sleep_chime", "dawn_chime", "night_fall"]:
+		return "time"
+	return "misc"
+
 static var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
+## Variants of sounds that repeat a lot: id_v2, id_v3 ... (same design, other seed and a slightly different pitch).
+const VARIANTS: Dictionary = {
+	&"ui_click": 4, &"ui_hover": 3, &"store_coin": 3, &"store_pick": 3, &"pat_step": 3, &"bunot_pick": 3,
+	&"ball_bounce": 3, &"cloth_rustle": 3, &"pog_tink_common": 3, &"pog_tink_uncommon": 3,
+}
+const _PITCHES: Array[float] = [1.0, 1.05, 0.95, 1.09]
+## Per-id level offsets in dB on top of the category target (the whistles are meant to be soft).
+const _OFFSET: Dictionary = {&"pat_whistle_start": -3.0, &"pat_whistle_end": -3.0}
+
+static var _all: Array[StringName] = []
+
+
+## Every id the bank can build: the base ids, the new SfxWorld ids and the variant ids.
+static func all_ids() -> Array[StringName]:
+	if _all.is_empty():
+		_all.append_array(IDS)
+		for id: StringName in SfxWorld.IDS:
+			if not _all.has(id):
+				_all.append(id)
+		for base: StringName in VARIANTS:
+			for k: int in range(2, int(VARIANTS[base]) + 1):
+				_all.append(StringName("%s_v%d" % [base, k]))
+	return _all
+
+
+## "ui_click_v3" -> [&"ui_click", 3]; any other id -> [id, 1].
+static func _split(id: StringName) -> Array:
+	var s: String = String(id)
+	var at: int = s.rfind("_v")
+	if at > 0 and s.substr(at + 2).is_valid_int():
+		var base: StringName = StringName(s.substr(0, at))
+		if VARIANTS.has(base):
+			return [base, s.substr(at + 2).to_int()]
+	return [id, 1]
+
+
 static func render(id: StringName) -> AudioStreamWAV:
-	if not IDS.has(id):
+	if not all_ids().has(id):
 		return null
-	_rng.seed = hash(String(id))
-	var loop: bool = String(id).begins_with("amb_")
+	var parts: Array = _split(id)
+	var base: StringName = parts[0]
+	var k: int = parts[1]
+	var seed_value: int = hash(String(id))
+	_rng.seed = seed_value
+	SfxVoices.rng.seed = seed_value
+	var mine: bool = SfxWorld.has(base)
+	var rate: float = SfxWorld.rate(base) if mine else float(R)
+	SfxVoices.sr = rate
+	var loop: bool = String(base).begins_with("amb_")
 	var b: PackedFloat32Array = PackedFloat32Array()
-	b.resize(int(_length(id) * R))
-	if loop:
-		_ambient(id, b)
+	b.resize(int((SfxWorld.length(base) if mine else _length(base)) * rate))
+	if mine:
+		SfxWorld.build(base, b)
 	else:
-		_sound(id, b)
-	return _finish(b, 0.5 if loop else _PEAK, loop)
+		_sound(base, b)
+	if k > 1:
+		b = SfxVoices.resample(b, _PITCHES[(k - 1) % _PITCHES.size()])
+	var db: float = target_db(category(base)) + float(_OFFSET.get(base, 0.0))
+	return SfxVoices.finish(b, rate, db, loop, _LOOP_SEC)
 
 
 ## Buffer length in seconds (loops: loop length plus the crossfade tail).
@@ -92,10 +182,27 @@ static func _tone(b: PackedFloat32Array, t0: float, dur: float, f0: float, f1: f
 	var i0: int = int(t0 * R)
 	var n: int = mini(mini(int(dur * R), int(decay * 7.0 * R)), b.size() - i0)
 	var rel: int = int(dur * R) - int(0.005 * R)  # last 5 ms fade out
+	var k: float = exp(-1.0 / (decay * R))
+	if wave == 0 and absf(f1 - f0) < 0.001:  # steady sine: a rotating phasor is much cheaper than sin()
+		var w: float = TAU * f0 / R
+		var c: float = cos(w) * k
+		var sn: float = sin(w) * k
+		var x: float = 1.0
+		var y: float = 0.0
+		for i: int in range(n):
+			var nx: float = x * c - y * sn
+			y = x * sn + y * c
+			x = nx
+			var g: float = amp
+			if i < 11:
+				g *= float(i) / 11.0
+			elif i > rel:
+				g *= float(rel + int(0.005 * R) - i) / (0.005 * R)
+			b[i0 + i] += y * g
+		return
 	var ph: float = 0.0
 	var step: float = f0 / R
 	var mul: float = pow(f1 / f0, 1.0 / (dur * R))  # per-sample pitch ratio
-	var k: float = exp(-1.0 / (decay * R))
 	var env: float = 1.0
 	for i: int in range(n):
 		ph += step
@@ -107,7 +214,15 @@ static func _tone(b: PackedFloat32Array, t0: float, dur: float, f0: float, f1: f
 			g *= float(i) / 11.0
 		if i > rel:
 			g *= float(rel + int(0.005 * R) - i) / (0.005 * R)
-		var v: float = sin(TAU * ph) if wave == 0 else _wv(wave, ph)
+		var v: float
+		if wave == 0:
+			v = sin(TAU * ph)
+		elif wave == 2:
+			v = 4.0 * absf(ph - 0.5) - 1.0
+		elif wave == 3:
+			v = 2.0 * ph - 1.0
+		else:
+			v = _wv(wave, ph)
 		b[i0 + i] += v * amp * g
 
 
@@ -191,40 +306,6 @@ static func _clack(b: PackedFloat32Array, t0: float, amp: float) -> void:
 	_noise(b, t0, 0.015, amp * 0.5, 0.005, 0.6, -1.0, true)
 
 
-## Normalizes to `peak`; one-shots get a short fade in/out, loops are crossfaded so the end flows into the start.
-static func _finish(b: PackedFloat32Array, peak: float, loop: bool) -> AudioStreamWAV:
-	var n: int = b.size()
-	var out: PackedFloat32Array = b
-	if loop:
-		n = int(_LOOP_SEC * R)
-		var x: int = b.size() - n
-		out = b.slice(0, n)
-		for i: int in range(x):
-			var w: float = float(i) / x
-			out[i] = b[i] * sqrt(w) + b[n + i] * sqrt(1.0 - w)
-	var loudest: float = 0.0001
-	for s: float in out:
-		loudest = maxf(loudest, absf(s))
-	var fade_in: float = 0.002 * R
-	var fade_out: float = 0.012 * R
-	var data: PackedByteArray = PackedByteArray()
-	data.resize(n * 2)
-	for i: int in range(n):
-		var g: float = peak / loudest
-		if not loop:
-			g *= minf(float(i) / fade_in, 1.0) * minf(float(n - 1 - i) / fade_out, 1.0)
-		data.encode_s16(i * 2, roundi(out[i] * g * 32767.0))
-	var wav: AudioStreamWAV = AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = R
-	wav.data = data
-	if loop:
-		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		wav.loop_begin = 0
-		wav.loop_end = n
-	return wav
-
-
 # ---------------------------------------------------------------- one-shots
 
 static func _sound(id: StringName, b: PackedFloat32Array) -> void:
@@ -238,9 +319,6 @@ static func _sound(id: StringName, b: PackedFloat32Array) -> void:
 		&"ui_cancel":
 			_tone(b, 0.0, 0.07, 700.0, 650.0, 2, 0.6, 0.06)
 			_tone(b, 0.07, 0.15, 500.0, 420.0, 2, 0.6, 0.08)
-		&"ui_error":
-			_tone(b, 0.0, 0.12, 190.0, 180.0, 1, 0.5, 0.2)
-			_tone(b, 0.15, 0.2, 150.0, 140.0, 1, 0.5, 0.2)
 		&"ui_open":
 			_tone(b, 0.0, 0.14, 400.0, 1000.0, 2, 0.5, 0.2)
 			_noise(b, 0.0, 0.14, 0.15, 0.2, 0.3, 0.7, true)
@@ -254,9 +332,6 @@ static func _sound(id: StringName, b: PackedFloat32Array) -> void:
 		&"ui_toast":
 			_tone(b, 0.0, 0.1, 988.0, 988.0, 0, 0.5, 0.06)
 			_tone(b, 0.08, 0.17, 1319.0, 1319.0, 0, 0.5, 0.08)
-		&"ui_coin":
-			_tone(b, 0.0, 0.07, 988.0, 988.0, 4, 0.4, 0.2)
-			_tone(b, 0.07, 0.4, 1319.0, 1319.0, 4, 0.4, 0.12)
 		# ---- transitions / time
 		&"transition_flash":
 			for k: int in range(4):
@@ -292,8 +367,6 @@ static func _sound(id: StringName, b: PackedFloat32Array) -> void:
 			_noise(b, 0.3, 0.02, 0.5, 0.008, 0.5, -1.0, true)
 			_bell(b, 0.32, 2349.0, 0.5, 0.3)
 			_bell(b, 0.32, 3520.0, 0.25, 0.3)
-		&"store_bag":
-			_crinkle(b, 0.0, 0.5, 18, 0.7, 0.7)
 		&"store_undo":
 			_tone(b, 0.0, 0.08, 800.0, 400.0, 0, 0.5, 0.06)
 			_tone(b, 0.09, 0.12, 500.0, 300.0, 0, 0.5, 0.08)
@@ -301,24 +374,15 @@ static func _sound(id: StringName, b: PackedFloat32Array) -> void:
 			_tone(b, 0.0, 0.14, 240.0, 235.0, 3, 0.5, 0.3)
 			_tone(b, 0.15, 0.3, 200.0, 120.0, 3, 0.5, 0.3)
 			_lowpass(b, 0.25)
-		&"pila_shuffle":
-			for k: int in range(7):
-				_noise(b, k * 0.125 + (0.02 if k % 2 == 1 else 0.0), 0.07, 0.6 if k % 2 == 0 else 0.4, 0.03, 0.3)
 		&"pila_singit":
 			_noise(b, 0.0, 0.17, 0.5, 100.0, 0.9, -1.0, true)
 			_hump(b, 0.0, 0.17)
 			_tone(b, 0.22, 0.07, 1400.0, 1800.0, 4, 0.4, 0.2)
 			_tone(b, 0.31, 0.1, 2000.0, 2400.0, 4, 0.4, 0.2)
 		# ---- bunot-bunot
-		&"bunot_shuffle":
-			_crinkle(b, 0.0, 0.7, 45, 0.5, 0.6)
-			_noise(b, 0.0, 0.75, 0.15, 100.0, 0.2, -1.0, true)
 		&"bunot_pick":
 			_noise(b, 0.0, 0.03, 0.6, 0.015, 0.5, -1.0, true)
 			_tone(b, 0.0, 0.03, 600.0, 500.0, 0, 0.4, 0.02)
-		&"bunot_unfold":
-			_crinkle(b, 0.0, 0.2, 8, 0.5, 0.7)
-			_crinkle(b, 0.2, 0.2, 12, 0.8, 0.5)
 		&"bunot_drumroll":
 			for k: int in range(34):
 				var t: float = k * 0.028
@@ -336,36 +400,18 @@ static func _sound(id: StringName, b: PackedFloat32Array) -> void:
 			_seq(b, 0.0, [67, 72, 76, 79, 84, 79, 84, 88], 0.1, 4, 0.3, 0.3)
 			for m: int in [72, 76, 79, 84]:
 				_tone(b, 0.9, 1.4, _hz(m), _hz(m), 2, 0.25, 0.8)
-			for k: int in range(10):
-				_bell(b, 0.95 + k * 0.17, _hz(96 + (k * 5) % 12), 0.2, 0.12)
-		&"bunot_sayang":
-			_tone(b, 0.0, 0.35, 233.0, 220.0, 3, 0.5, 100.0)
-			_tone(b, 0.38, 0.35, 220.0, 207.0, 3, 0.5, 100.0)
-			_tone(b, 0.76, 0.35, 207.0, 196.0, 3, 0.5, 100.0)
-			_tone(b, 1.14, 0.8, 196.0, 120.0, 3, 0.5, 1.0)
-			_am(b, 1.14, 0.8, 6.0, 0.4)
-			_lowpass(b, 0.2)
+			for k: int in range(7):
+				_bell(b, 0.95 + k * 0.2, _hz(96 + (k * 5) % 12), 0.2, 0.12)
 		# ---- patintero
 		&"pat_step":
 			_noise(b, 0.0, 0.05, 0.6, 0.02, 0.25)
 			_tone(b, 0.0, 0.04, 160.0, 100.0, 0, 0.4, 0.02)
-		&"pat_dash":
-			_noise(b, 0.0, 0.2, 0.7, 100.0, 0.1, 0.6)
-			_hump(b, 0.0, 0.2)
 		&"pat_cross_line":
 			_tone(b, 0.0, 0.07, 700.0, 1100.0, 1, 0.4, 0.08)
 			_noise(b, 0.0, 0.01, 0.3, 0.004, 0.5, -1.0, true)
 		&"pat_tag":
 			_noise(b, 0.0, 0.05, 0.9, 0.012, 0.6, -1.0, true)
 			_tone(b, 0.0, 0.08, 320.0, 110.0, 0, 0.6, 0.04)
-		&"pat_whistle_start":
-			_tone(b, 0.0, 0.5, 2850.0, 2950.0, 0, 0.6, 100.0)
-			_noise(b, 0.0, 0.5, 0.08, 100.0, 0.9, -1.0, true)
-			_am(b, 0.0, 0.5, 32.0, 0.6)
-		&"pat_whistle_end":
-			_tone(b, 0.0, 0.17, 2900.0, 2900.0, 0, 0.6, 100.0)
-			_tone(b, 0.24, 0.3, 2900.0, 2800.0, 0, 0.6, 100.0)
-			_am(b, 0.0, 0.6, 32.0, 0.6)
 		&"pat_tick":
 			_tone(b, 0.0, 0.02, 1000.0, 900.0, 1, 0.5, 0.008)
 		&"pat_countdown":
@@ -434,64 +480,3 @@ static func _sound(id: StringName, b: PackedFloat32Array) -> void:
 			_bells(b, 0.3, [72, 76, 79, 84, 79, 84, 88], 0.18, 0.3, 0.22)
 			for m: int in [72, 76, 79, 84]:
 				_bell(b, 1.6, _hz(m), 0.3, 0.35)
-
-
-# ---------------------------------------------------------------- ambient loops (events stay inside 0.3 .. 8.0 s)
-
-static func _ambient(id: StringName, b: PackedFloat32Array) -> void:
-	var n: int = b.size()
-	match id:
-		&"amb_day":
-			var y1: float = 0.0
-			var y2: float = 0.0
-			var ph: float = 0.0
-			for i: int in range(n):
-				var t: float = float(i) / R
-				var x: float = _rng.randf() * 2.0 - 1.0
-				y1 += 0.2 * (x - y1)
-				y2 += 0.03 * (x - y2)
-				var talk: float = (maxf(sin(TAU * 2.3 * t), 0.0) + maxf(sin(TAU * 3.1 * t + 1.0), 0.0) + maxf(sin(TAU * 1.7 * t + 2.0), 0.0)) * 0.4
-				ph += (55.0 + 3.0 * sin(TAU * 0.4 * t)) / R
-				ph -= floorf(ph)
-				var swell: float = maxf(sin(TAU * t / _LOOP_SEC), 0.0)
-				b[i] = (y1 - y2) * 2.5 * talk + (4.0 * absf(ph - 0.5) - 1.0) * (0.06 + 0.2 * swell * swell)
-			for t0: float in [0.6, 0.72, 0.85, 2.9, 3.02, 4.4, 4.52, 4.65, 5.4]:
-				var f: float = 3000.0 + _rng.randf() * 1400.0
-				_tone(b, t0, 0.07, f, f * 1.35, 0, 0.3, 0.04)
-		&"amb_night":
-			var ph1: float = 0.0
-			var ph2: float = 0.0
-			var y: float = 0.0
-			for i: int in range(n):
-				var t: float = float(i) / R
-				var g1: float = clampf(sin(TAU * 2.6 * t) * 4.0, 0.0, 1.0) * clampf(sin(TAU * 31.0 * t) * 3.0, 0.0, 1.0)
-				var g2: float = clampf(sin(TAU * 2.1 * t + 1.3) * 4.0, 0.0, 1.0) * clampf(sin(TAU * 27.0 * t) * 3.0, 0.0, 1.0)
-				ph1 += 4300.0 / R
-				ph2 += 4650.0 / R
-				ph1 -= floorf(ph1)
-				ph2 -= floorf(ph2)
-				y += 0.02 * ((_rng.randf() * 2.0 - 1.0) - y)
-				b[i] = sin(TAU * ph1) * g1 * 0.25 + sin(TAU * ph2) * g2 * 0.2 + y * 0.15
-			var bark: PackedFloat32Array = PackedFloat32Array()
-			bark.resize(int(0.4 * R))
-			_tone(bark, 0.0, 0.14, 480.0, 300.0, 3, 0.6, 0.08)
-			_noise(bark, 0.0, 0.1, 0.15, 0.05, 0.3)
-			_lowpass(bark, 0.15)
-			for t0: float in [1.2, 1.55, 3.9, 4.28, 4.66]:
-				_mix(b, bark, t0, 1.0)
-		&"amb_videoke":
-			var m: PackedFloat32Array = PackedFloat32Array()
-			m.resize(n)
-			var notes: Array = [67, 69, 72, 69, 67, 64, 67, 69, 72, 76, 74, 72]
-			var lens: Array = [1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2]
-			var t: float = 0.4
-			for k: int in range(notes.size()):
-				var d: float = int(lens[k]) * 0.33
-				_tone(m, t, d * 0.95, _hz(int(notes[k])), _hz(int(notes[k])), 3, 0.3, 100.0)
-				t += d
-			_tone(m, 0.4, 2.6, _hz(48), _hz(48), 2, 0.25, 100.0)
-			_tone(m, 3.0, 2.6, _hz(53), _hz(53), 2, 0.25, 100.0)
-			for k: int in range(8):
-				_tone(m, 0.4 + k * 0.66, 0.15, 90.0, 45.0, 0, 0.8, 0.06)
-			_lowpass(m, 0.1)
-			_mix(b, m, 0.0, 1.0)
