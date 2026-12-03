@@ -90,11 +90,12 @@ func _process(delta: float) -> void:
 					_sprite.play(heading)
 		Act.CROUCH:
 			_sprite.scale.y = CROUCH_SCALE
-			var share: float = fposmod(_time, FLICK_CYCLE) / FLICK_CYCLE / FLICK_SHARE
-			if share < 1.0:
-				_prop.position = flick_from.lerp(flick_to, share) + Vector3(0.0, sin(share * PI) * 0.12, 0.0)
-			else:
-				_prop.position = flick_to
+			if _prop != null:
+				var share: float = fposmod(_time, FLICK_CYCLE) / FLICK_CYCLE / FLICK_SHARE
+				if share < 1.0:
+					_prop.position = flick_from.lerp(flick_to, share) + Vector3(0.0, sin(share * PI) * 0.12, 0.0)
+				else:
+					_prop.position = flick_to
 		Act.WAIT:
 			if not _sprite.is_playing():
 				_sprite.play(&"idle_down")

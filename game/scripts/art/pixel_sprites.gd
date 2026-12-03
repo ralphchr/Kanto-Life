@@ -33,7 +33,7 @@ static func preset_look(id: StringName) -> CharacterLook:
 			var t: CharacterLook = CharacterLook.make(Color("f2c6a0"), Color("6e482e"), Color("3f8a62"), Color("4a4450"), 6, false)
 			t.build = 2; t.height_offset = 0; t.face_style = 4; t.outfit_style = 2
 			t.bottom_style = 1; t.shoe_style = 1; t.accessory = &"slammer_necklace"
-			return b if false else t
+			return t
 		&"ineng":
 			var i: CharacterLook = CharacterLook.make(Color("c68658"), Color("1c1624"), Color("c83a38"), Color("343848"), 7, false)
 			i.build = 1; i.height_offset = 2; i.face_style = 7; i.outfit_style = 3
