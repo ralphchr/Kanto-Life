@@ -1,0 +1,609 @@
+extends Control
+## Bunot-Bunot screen, VISUAL ONLY. No rules, no state: the backend pushes plain values in
+## (set_pesos, set_prize_list, set_slots, play_reveal, ...) and listens to the three signals.
+## Layout is a fixed 1280x720 stage that is scaled to fit the window; board art is shown at 2x.
+
+signal slot_pressed(index: int)
+signal leave_pressed
+signal again_pressed
+
+const ART := preload("res://scripts/art/bunot_art.gd")
+const STAGE_SIZE: Vector2 = Vector2(1280, 720)
+const ZOOM: int = 2
+const SLOT_COUNT: int = 30
+const SLOT_PX: Vector2 = Vector2(64, 64)
+const CARD_POS: Vector2 = Vector2(100, 228)
+const CARD_SIZE: Vector2 = Vector2(600, 440)
+
+## Optional hook for sound: set to a Callable taking a sound id (StringName), e.g. &"bunot_unfold".
+var sound_cue: Callable = Callable()
+
+var _stage: Control
+var _slots: Array[TextureButton] = []
+var _slot_removed: Array[bool] = []
+var _pesos_label: Label
+var _prize_box: VBoxContainer
+var _left_label: Label
+var _hand: TextureRect
+var _hand_tween: Tween
+var _toast: PanelContainer
+var _toast_label: Label
+var _toast_tween: Tween
+var _dim: ColorRect
+var _flash: ColorRect
+var _card: Panel
+var _band: Panel
+var _band_label: Label
+var _name_label: Label
+var _sub_label: Label
+var _again_btn: Button
+var _leave_btn: Button
+var _slip: TextureRect
+var _prize_rect: TextureRect
+var _fx: Control
+var _ribbon: TextureRect
+var _busy: bool = false
+
+
+func _ready() -> void:
+	KantoTheme.apply(self)
+	var letterbox: ColorRect = ColorRect.new()
+	letterbox.color = Color("1a1020")
+	letterbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(letterbox)
+	_stage = Control.new()
+	_stage.size = STAGE_SIZE
+	add_child(_stage)
+	_stage.add_child(_tex_rect(ART.board_background(), STAGE_SIZE))
+	_build_slots()
+	_build_header()
+	_build_side_panel()
+	_build_hint()
+	_build_hand()
+	_build_toast()
+	_build_reveal()
+	_build_ribbon()
+	resized.connect(_fit_stage)
+	_fit_stage()
+	set_slots([])
+
+
+# ---------------------------------------------------------------- public display API
+
+func set_pesos(n: int) -> void:
+	_pesos_label.text = "₱%d" % n
+
+
+## entries: Array of {prize_id: StringName, name: String, remaining: int}
+func set_prize_list(entries: Array) -> void:
+	for child: Node in _prize_box.get_children():
+		child.queue_free()
+	for entry: Variant in entries:
+		var e: Dictionary = entry
+		_prize_box.add_child(_prize_row(StringName(e.get("prize_id", &"nothing")), str(e.get("name", "")), int(e.get("remaining", 0))))
+
+
+## removed: Array of slot indexes (0..29) that are gone from the board.
+func set_slots(removed: Array) -> void:
+	var gone: Dictionary = {}
+	for i: Variant in removed:
+		gone[int(i)] = true
+	for i: int in range(SLOT_COUNT):
+		_set_slot_removed(i, gone.has(i))
+	_left_label.text = "%d papel pa sa board" % (SLOT_COUNT - gone.size())
+
+
+## Plays the whole reveal and returns when the result card is showing (awaitable, not required).
+func play_reveal(index: int, number: int, prize_id: StringName, prize_name: String) -> void:
+	_busy = true
+	_hide_hand()
+	var frames: Array[Texture2D] = ART.unfold_frames(_variant_for(index))
+	var from: Vector2 = _slot_center(index)
+	_set_slot_removed(index, true)
+	_prepare_card(prize_id, prize_name, number)
+	_dim.visible = true
+	_dim.modulate.a = 0.0
+	_card.visible = true
+	_card.scale = Vector2(0.6, 0.6)
+	_card.modulate.a = 0.0
+	var open: Tween = create_tween().set_parallel(true)
+	open.tween_property(_dim, "modulate:a", 1.0, 0.25)
+	open.tween_property(_card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	open.tween_property(_card, "modulate:a", 1.0, 0.2)
+	_slip.texture = frames[0]
+	_slip.visible = true
+	_slip.scale = Vector2.ONE
+	_slip.position = from - _slip.size / 2.0
+	_sound(&"bunot_pick")
+	var fly: Tween = create_tween().set_parallel(true)
+	fly.tween_property(_slip, "position", _card_point(Vector2(300, 190)) - _slip.size / 2.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	fly.tween_property(_slip, "scale", Vector2(2, 2), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await fly.finished
+	_sound(&"bunot_unfold")
+	for f: int in range(1, frames.size()):
+		_slip.texture = frames[f]
+		await get_tree().create_timer(0.1).timeout
+	_slip.texture = ART.paper_unfolded(number)
+	var pop: Tween = create_tween()
+	pop.tween_property(_slip, "scale", Vector2(2.25, 2.25), 0.08)
+	pop.tween_property(_slip, "scale", Vector2(2, 2), 0.1)
+	await pop.finished
+	_sound(&"bunot_drumroll")
+	var base_x: float = _slip.position.x
+	var shake: Tween = create_tween()
+	for _i: int in range(7):
+		shake.tween_property(_slip, "position:x", base_x + 5.0, 0.04)
+		shake.tween_property(_slip, "position:x", base_x - 5.0, 0.04)
+	shake.tween_property(_slip, "position:x", base_x, 0.04)
+	await shake.finished
+	await get_tree().create_timer(0.25).timeout
+	var slide: Tween = create_tween()
+	slide.tween_property(_slip, "position", _card_point(Vector2(160, 190)) - _slip.size / 2.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await slide.finished
+	await _show_prize(prize_id)
+	var shown: Array[CanvasItem] = [_band, _name_label, _sub_label, _again_btn, _leave_btn]
+	var fade: Tween = create_tween().set_parallel(true)
+	for node: CanvasItem in shown:
+		node.modulate.a = 0.0
+		node.visible = true
+		fade.tween_property(node, "modulate:a", 1.0, 0.25)
+	await fade.finished
+
+
+func show_new_board() -> void:
+	_end_reveal()
+	_sound(&"bunot_shuffle")
+	for i: int in range(SLOT_COUNT):
+		var slot: TextureButton = _slots[i]
+		slot.pivot_offset = SLOT_PX / 2.0
+		slot.scale = Vector2.ZERO
+		var t: Tween = create_tween()
+		t.tween_property(slot, "scale", Vector2.ONE, 0.18).set_delay(0.03 * float(i % 10) + 0.03 * float(i / 6)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_ribbon.visible = true
+	_ribbon.position = Vector2(-640, 300)
+	var r: Tween = create_tween()
+	r.tween_property(_ribbon, "position:x", 100.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	r.tween_interval(1.0)
+	r.tween_property(_ribbon, "position:x", 1300.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await r.finished
+	_ribbon.visible = false
+
+
+func show_error(text: String) -> void:
+	_toast_label.text = text
+	_toast.visible = true
+	_toast.modulate.a = 1.0
+	_toast.position = Vector2((STAGE_SIZE.x - _toast.size.x) / 2.0, 78)
+	if _toast_tween != null:
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(2.2)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.3)
+	_toast_tween.tween_callback(func() -> void: _toast.visible = false)
+
+
+## Fake sequence for review: fills the screen, then reveals a loss, a coin, a rare and a legendary.
+func demo() -> void:
+	set_pesos(50)
+	demo_fill()
+	await show_new_board()
+	var script: Array = [
+		[3, 17, &"nothing", "Sayang!"], [12, 5, &"peso5", "₱5"],
+		[20, 26, &"rare_pog", "Rare Pog"], [7, 30, &"legendary_pog", "Legendary Pog"]]
+	var removed: Array = []
+	var pesos: int = 50
+	for step: Array in script:
+		await get_tree().create_timer(0.6).timeout
+		pesos -= 5
+		set_pesos(pesos)
+		await play_reveal(step[0], step[1], step[2], step[3])
+		await get_tree().create_timer(1.6).timeout
+		removed.append(step[0])
+		_end_reveal()
+		set_slots(removed)
+
+
+## Plain demo data: the full 30-paper board and the prize counts from the brief.
+func demo_fill() -> void:
+	set_prize_list([
+		{"prize_id": &"nothing", "name": "Sayang!", "remaining": 10},
+		{"prize_id": &"candy", "name": "Candy", "remaining": 8},
+		{"prize_id": &"peso5", "name": "₱5", "remaining": 5},
+		{"prize_id": &"blind_pack", "name": "Blind Pack", "remaining": 4},
+		{"prize_id": &"rare_pog", "name": "Rare Pog", "remaining": 2},
+		{"prize_id": &"legendary_pog", "name": "Legendary Pog", "remaining": 1}])
+	set_slots([])
+
+
+# ---------------------------------------------------------------- building
+
+func _build_slots() -> void:
+	for i: int in range(SLOT_COUNT):
+		var b: TextureButton = TextureButton.new()
+		b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_SCALE
+		b.size = SLOT_PX
+		b.custom_minimum_size = SLOT_PX
+		b.position = Vector2(ART.slot_origin(i) * ZOOM)
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		b.pressed.connect(_on_slot_pressed.bind(i))
+		b.mouse_entered.connect(_on_slot_hover.bind(i, true))
+		b.mouse_exited.connect(_on_slot_hover.bind(i, false))
+		_stage.add_child(b)
+		_slots.append(b)
+		_slot_removed.append(false)
+
+
+func _build_header() -> void:
+	var pesos: PanelContainer = PanelContainer.new()
+	pesos.theme_type_variation = &"Dark"
+	pesos.position = Vector2(18, 6)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.add_child(PixelIcons.rect("coin", 3))
+	_pesos_label = Label.new()
+	_pesos_label.text = "₱0"
+	_pesos_label.theme_type_variation = &"OnDark"
+	_pesos_label.add_theme_font_size_override("font_size", 36)
+	_pesos_label.custom_minimum_size = Vector2(110, 0)
+	row.add_child(_pesos_label)
+	pesos.add_child(row)
+	_stage.add_child(pesos)
+	var price: PanelContainer = PanelContainer.new()
+	price.theme_type_variation = &"Dark"
+	price.position = Vector2(470, 6)
+	var prow: HBoxContainer = HBoxContainer.new()
+	prow.add_theme_constant_override("separation", 10)
+	prow.add_child(_tex_rect(ART.ticket_p5(), Vector2(96, 48)))
+	var plabel: Label = Label.new()
+	plabel.text = "bawat bunot"
+	plabel.theme_type_variation = &"OnDark"
+	plabel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	prow.add_child(plabel)
+	price.add_child(prow)
+	_stage.add_child(price)
+	var leave: Button = Button.new()
+	leave.theme_type_variation = &"TealButton"
+	leave.text = "Alis"
+	leave.icon = PixelIcons.icon("left", 2)
+	leave.position = Vector2(1120, 8)
+	leave.custom_minimum_size = Vector2(142, 52)
+	leave.pressed.connect(func() -> void: leave_pressed.emit())
+	_stage.add_child(leave)
+
+
+func _build_side_panel() -> void:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.position = Vector2(796, 92)
+	_stage.add_child(panel)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	panel.add_child(col)
+	var title: Label = Label.new()
+	title.text = "MGA PREMYO"
+	title.theme_type_variation = &"Heading"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	_prize_box = VBoxContainer.new()
+	_prize_box.add_theme_constant_override("separation", 4)
+	_prize_box.custom_minimum_size = Vector2(440, 0)
+	col.add_child(_prize_box)
+
+
+func _build_hint() -> void:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.theme_type_variation = &"Inset"
+	panel.position = Vector2(796, 628)
+	panel.custom_minimum_size = Vector2(468, 56)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	var hint: Label = Label.new()
+	hint.text = "Pumili ng papel at i-click para bumunot! (₱5)"
+	hint.theme_type_variation = &"Hint"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(hint)
+	_left_label = Label.new()
+	_left_label.theme_type_variation = &"Hint"
+	_left_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_left_label)
+	panel.add_child(col)
+	_stage.add_child(panel)
+
+
+func _build_hand() -> void:
+	_hand = _tex_rect(ART.pointer_cursor(), Vector2(32, 32))
+	_hand.visible = false
+	_stage.add_child(_hand)
+
+
+func _build_toast() -> void:
+	_toast = PanelContainer.new()
+	_toast.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.BAD, 3, 8))
+	_toast_label = Label.new()
+	_toast_label.theme_type_variation = &"OnDark"
+	_toast_label.add_theme_font_size_override("font_size", 28)
+	_toast.add_child(_toast_label)
+	_toast.visible = false
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.add_child(_toast)
+
+
+func _build_reveal() -> void:
+	_dim = ColorRect.new()
+	_dim.color = Color(0.1, 0.05, 0.12, 0.6)
+	_dim.size = STAGE_SIZE
+	_dim.visible = false
+	_stage.add_child(_dim)
+	_card = Panel.new()
+	_card.position = CARD_POS
+	_card.size = CARD_SIZE
+	_card.pivot_offset = CARD_SIZE / 2.0
+	_card.visible = false
+	_stage.add_child(_card)
+	_band = Panel.new()
+	_band.position = Vector2(24, 20)
+	_band.size = Vector2(CARD_SIZE.x - 48, 60)
+	_card.add_child(_band)
+	_band_label = Label.new()
+	_band_label.theme_type_variation = &"OnBar"
+	_band_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_band_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_band_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_band.add_child(_band_label)
+	_name_label = Label.new()
+	_name_label.theme_type_variation = &"Title"
+	_name_label.position = Vector2(0, 298)
+	_name_label.size = Vector2(CARD_SIZE.x, 44)
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card.add_child(_name_label)
+	_sub_label = Label.new()
+	_sub_label.theme_type_variation = &"Hint"
+	_sub_label.position = Vector2(0, 342)
+	_sub_label.size = Vector2(CARD_SIZE.x, 30)
+	_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card.add_child(_sub_label)
+	_again_btn = Button.new()
+	_again_btn.text = "Bunot ulit (₱5)"
+	_again_btn.position = Vector2(50, 380)
+	_again_btn.size = Vector2(240, 48)
+	_again_btn.pressed.connect(_on_again)
+	_card.add_child(_again_btn)
+	_leave_btn = Button.new()
+	_leave_btn.theme_type_variation = &"TealButton"
+	_leave_btn.text = "Alis"
+	_leave_btn.position = Vector2(310, 380)
+	_leave_btn.size = Vector2(240, 48)
+	_leave_btn.pressed.connect(func() -> void: leave_pressed.emit())
+	_card.add_child(_leave_btn)
+	_slip = _tex_rect(ART.paper_unfolded(1), Vector2(96, 96))
+	_slip.pivot_offset = Vector2(48, 48)
+	_slip.visible = false
+	_stage.add_child(_slip)
+	_prize_rect = _tex_rect(ART.prize_icon_large(&"nothing"), Vector2(192, 192))
+	_prize_rect.pivot_offset = Vector2(96, 96)
+	_prize_rect.visible = false
+	_stage.add_child(_prize_rect)
+	_fx = Control.new()
+	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.add_child(_fx)
+	_flash = ColorRect.new()
+	_flash.color = Color(1, 0.95, 0.7, 1)
+	_flash.size = STAGE_SIZE
+	_flash.modulate.a = 0.0
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.add_child(_flash)
+
+
+func _build_ribbon() -> void:
+	_ribbon = _tex_rect(ART.new_board_ribbon(), Vector2(600, 120))
+	_ribbon.visible = false
+	_stage.add_child(_ribbon)
+
+
+# ---------------------------------------------------------------- reveal helpers
+
+func _prepare_card(prize_id: StringName, prize_name: String, number: int) -> void:
+	var fill: Color = KantoTheme.BAD
+	var text: String = "SAYANG!"
+	if prize_id == &"legendary_pog":
+		fill = KantoTheme.GOLD.darkened(0.2)
+		text = "LEGENDARY!!"
+	elif prize_id == &"rare_pog":
+		fill = KantoTheme.RARITY_COLORS[2]
+		text = "RARE PANALO!"
+	elif prize_id != &"nothing":
+		fill = KantoTheme.GOOD
+		text = "PANALO!"
+	_band.add_theme_stylebox_override("panel", KantoTheme.box(fill, 3, 4))
+	_band_label.text = text
+	_name_label.text = prize_name
+	_sub_label.text = "Numero %d ang nabunot mo" % number
+	_prize_rect.texture = ART.prize_icon_large(prize_id)
+	_prize_rect.visible = false
+	var hidden: Array[CanvasItem] = [_band, _name_label, _sub_label, _again_btn, _leave_btn]
+	for node: CanvasItem in hidden:
+		node.visible = false
+
+
+func _show_prize(prize_id: StringName) -> void:
+	var at: Vector2 = _card_point(Vector2(440, 190))
+	_prize_rect.position = at - Vector2(96, 96)
+	_prize_rect.scale = Vector2.ZERO
+	_prize_rect.rotation = 0.0
+	_prize_rect.visible = true
+	var pop: Tween = create_tween()
+	pop.tween_property(_prize_rect, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	match prize_id:
+		&"nothing":
+			_sound(&"bunot_sayang")
+			_play_strip(ART.sayang_puff_frames(), at, 4, 7.0, 1)
+			pop.tween_property(_prize_rect, "rotation", 0.12, 0.06)
+			pop.tween_property(_prize_rect, "rotation", -0.12, 0.1)
+			pop.tween_property(_prize_rect, "rotation", 0.0, 0.06)
+		&"legendary_pog":
+			_sound(&"bunot_win_legendary")
+			_flash.modulate.a = 0.9
+			create_tween().tween_property(_flash, "modulate:a", 0.0, 0.5)
+			_play_strip(ART.glow_ring_frames(), at, 5, 8.0, 3)
+			_play_strip(ART.confetti_burst_frames(), at, 5, 10.0, 1)
+			_play_strip(ART.sparkle_burst_frames(), at, 4, 9.0, 2)
+		&"rare_pog":
+			_sound(&"bunot_win_big")
+			_play_strip(ART.confetti_burst_frames(), at, 4, 10.0, 1)
+			_play_strip(ART.sparkle_burst_frames(), at, 4, 10.0, 1)
+		_:
+			_sound(&"bunot_win_small")
+			_play_strip(ART.sparkle_burst_frames(), at, 4, 10.0, 1)
+	await pop.finished
+	await get_tree().create_timer(0.5).timeout
+
+
+## Plays frames centred on `at` at integer `zoom`, `loops` times, then frees itself. Not awaited.
+func _play_strip(frames: Array[Texture2D], at: Vector2, zoom: int, fps: float, loops: int) -> void:
+	var rect: TextureRect = _tex_rect(frames[0], frames[0].get_size() * float(zoom))
+	rect.position = at - rect.size / 2.0
+	_fx.add_child(rect)
+	var t: Tween = create_tween()
+	for _l: int in range(loops):
+		for f: int in range(frames.size()):
+			t.tween_callback(rect.set_texture.bind(frames[f]))
+			t.tween_interval(1.0 / fps)
+	t.tween_callback(rect.queue_free)
+
+
+func _end_reveal() -> void:
+	_busy = false
+	_dim.visible = false
+	_card.visible = false
+	_slip.visible = false
+	_prize_rect.visible = false
+	for child: Node in _fx.get_children():
+		child.queue_free()
+
+
+func _on_again() -> void:
+	_end_reveal()
+	again_pressed.emit()
+
+
+func _sound(id: StringName) -> void:
+	if sound_cue.is_valid():
+		sound_cue.call(id)
+
+
+# ---------------------------------------------------------------- slots and rows
+
+func _variant_for(index: int) -> int:
+	return (index + index / 6) % 4
+
+
+func _slot_center(index: int) -> Vector2:
+	return Vector2(ART.slot_origin(index) * ZOOM) + SLOT_PX / 2.0
+
+
+func _card_point(local: Vector2) -> Vector2:
+	return CARD_POS + local
+
+
+func _set_slot_removed(index: int, removed: bool) -> void:
+	var b: TextureButton = _slots[index]
+	_slot_removed[index] = removed
+	b.scale = Vector2.ONE
+	if removed:
+		var peg: Texture2D = ART.paper_removed()
+		b.texture_normal = peg
+		b.texture_hover = peg
+		b.texture_pressed = peg
+		b.texture_disabled = peg
+		b.disabled = true
+		b.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	else:
+		var v: int = _variant_for(index)
+		b.texture_normal = ART.paper_folded(v)
+		b.texture_hover = ART.paper_selected(v)
+		b.texture_pressed = ART.paper_selected(v)
+		b.texture_disabled = ART.paper_folded(v)
+		b.disabled = false
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+func _on_slot_pressed(index: int) -> void:
+	if _busy or _slot_removed[index]:
+		return
+	slot_pressed.emit(index)
+
+
+func _on_slot_hover(index: int, inside: bool) -> void:
+	_hide_hand()
+	if not inside or _busy or _slot_removed[index]:
+		return
+	_hand.visible = true
+	var home: Vector2 = _slot_center(index) + Vector2(-16, 24)
+	_hand.position = home
+	_hand_tween = create_tween().set_loops()
+	_hand_tween.tween_property(_hand, "position:y", home.y + 6.0, 0.25)
+	_hand_tween.tween_property(_hand, "position:y", home.y, 0.25)
+
+
+func _hide_hand() -> void:
+	if _hand_tween != null:
+		_hand_tween.kill()
+	_hand.visible = false
+
+
+func _prize_row(prize_id: StringName, prize_name: String, remaining: int) -> Control:
+	var state: int = 0
+	if remaining <= 0:
+		state = 3
+	elif prize_id == &"legendary_pog":
+		state = 2
+	elif prize_id == &"rare_pog":
+		state = 1
+	var row: PanelContainer = PanelContainer.new()
+	var box: StyleBoxTexture = StyleBoxTexture.new()
+	box.texture = ART.prize_row_bg(state)
+	box.set_texture_margin_all(8)
+	box.content_margin_left = 12
+	box.content_margin_right = 16
+	box.content_margin_top = 4
+	box.content_margin_bottom = 6
+	row.add_theme_stylebox_override("panel", box)
+	var h: HBoxContainer = HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	var icon: TextureRect = _tex_rect(ART.prize_icon(prize_id), Vector2(64, 64))
+	icon.modulate = Color(1, 1, 1, 0.5) if remaining <= 0 else Color.WHITE
+	h.add_child(icon)
+	var name_label: Label = Label.new()
+	name_label.text = prize_name
+	name_label.theme_type_variation = &"Heading"
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(name_label)
+	var count: Label = Label.new()
+	count.text = "x%d" % remaining
+	count.theme_type_variation = &"Title"
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(count)
+	if remaining <= 0:
+		for l: Label in [name_label, count]:
+			l.add_theme_color_override("font_color", KantoTheme.BROWN.lightened(0.3))
+	row.add_child(h)
+	return row
+
+
+func _tex_rect(tex: Texture2D, px_size: Vector2) -> TextureRect:
+	var r: TextureRect = TextureRect.new()
+	r.texture = tex
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.custom_minimum_size = px_size
+	r.size = px_size
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+func _fit_stage() -> void:
+	var s: float = minf(size.x / STAGE_SIZE.x, size.y / STAGE_SIZE.y)
+	_stage.scale = Vector2(s, s)
+	_stage.position = (size - STAGE_SIZE * s) / 2.0
