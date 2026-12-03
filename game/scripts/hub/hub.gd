@@ -128,7 +128,8 @@ func _apply_soundscape(night: bool) -> void:
 
 
 func _play_hub_music() -> void:
-	SoundBank.play_music(&"bgm_hub_night" if _is_night else &"bgm_hub_day", self)
+	# Fades from whatever is playing (day, night, Pogs) and just starts if nothing is.
+	SoundBank.crossfade_music(&"bgm_hub_night" if _is_night else &"bgm_hub_day", self)
 
 
 func _open_pogs_match() -> void:

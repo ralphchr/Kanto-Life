@@ -103,7 +103,7 @@ static func crossfade_music(id: StringName, parent: Node, seconds: float = 3.0) 
 	_music = player
 	_music_id = id
 	_xfade_tween = player.create_tween()
-	_xfade_tween.tween_method(_crossfade_step.bind(old, player), 0.0, 1.0, fade)
+	_xfade_tween.tween_method(_crossfade_step, 0.0, 1.0, fade)
 	_xfade_tween.tween_callback(_finish_crossfade)
 	return player
 
@@ -139,9 +139,13 @@ static func _set_duck(db: float) -> void:
 	_refresh(_old_music)
 
 
-static func _crossfade_step(t: float, old: AudioStreamPlayer, player: AudioStreamPlayer) -> void:
-	_set_gain(cos(t * PI * 0.5), old)  # equal power: the two gains always satisfy a^2 + b^2 = 1
-	_set_gain(sin(t * PI * 0.5), player)
+## Looks the two players up each step instead of binding them: either can be freed mid-fade (for example when
+## the Pogs overlay that owns the old track closes), and a freed object bound into the tween breaks the callback.
+static func _crossfade_step(t: float) -> void:
+	if is_instance_valid(_old_music):
+		_set_gain(cos(t * PI * 0.5), _old_music)  # equal power: the two gains always satisfy a^2 + b^2 = 1
+	if is_instance_valid(_music):
+		_set_gain(sin(t * PI * 0.5), _music)
 
 
 static func _finish_crossfade() -> void:

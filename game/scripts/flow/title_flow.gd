@@ -29,7 +29,7 @@ func _ready() -> void:
 	_title.connect("quit_pressed", func() -> void: get_tree().quit())
 	add_child(_title)
 	_title.call("set_can_continue", false)
-	SoundBank.play_music(&"bgm_hub_day", self)
+	SoundBank.play_music(&"bgm_title", self)
 
 
 ## One sound per press: buttons confirm, closing a panel cancels (the Balik button reports both).
