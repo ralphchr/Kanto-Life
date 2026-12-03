@@ -2,8 +2,8 @@ class_name HubPlayer
 extends CharacterBody3D
 ## Walks the kanto street on the XZ plane with animated PixelSprites billboard.
 
-## Top walking speed, units/s: about 1.3 body heights per second for the 1.57 unit kid.
-@export var speed: float = 2.1
+## Top walking speed, units/s: about 1.7 body heights per second for the 1.57 unit kid (a brisk walk).
+@export var speed: float = 2.625
 ## Walkable area: position = (min x, min z), size = (width, depth), in world units.
 @export var bounds: Rect2 = Rect2(-17.0, -2.4, 36.0, 5.8)
 
