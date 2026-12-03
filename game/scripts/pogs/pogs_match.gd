@@ -67,6 +67,7 @@ func _ready() -> void:
 	KantoTheme.apply(self)
 	_sfx_player = AudioStreamPlayer.new()
 	add_child(_sfx_player)
+	SoundBank.play_music(&"bgm_pogs", self)
 	_build_ui()
 	if not ClassDB.class_exists(&"PogsSession"):
 		_hint_label.text = "PogsSession C++ class not registered. Build GDExtension first."
@@ -340,6 +341,10 @@ func _build_result(parent: Control) -> void:
 
 # ---------------------------------------------------------------- helpers
 
+func _sound(id: StringName) -> void:
+	SoundBank.play_sfx(id, self)
+
+
 func _opp_name() -> String:
 	return OPPONENT_NAMES[clampi(_opponent_index, 0, OPPONENT_NAMES.size() - 1)]
 
@@ -441,16 +446,18 @@ func _enter_stake_phase() -> void:
 func _on_confirm_stake_pressed() -> void:
 	if _phase != Phase.STAKE:
 		return
-	SfxSynth.play(_sfx_player, &"ui_confirm")
 	_stake_n = int(_stake_spin.value)
 	var check: Dictionary = _session.call("check_stake", _stake_n)
 	if not bool(check.get("ok", false)):
+		_sound(&"ui_confirm")
 		_stake_error.text = String(check.get("reason", "Invalid stake"))
 		_pop(_stake_error)
 		return
 	if not bool(_session.call("start_match", _stake_n)):
+		_sound(&"ui_confirm")
 		_stake_error.text = "Could not start match."
 		return
+	_sound(&"pogs_shuffle")
 	_enter_rps_phase()
 
 
@@ -472,6 +479,8 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 	if _phase != Phase.BATO_BATO_PIK:
 		return
 	var res: Dictionary = _session.call("play_bato_bato_pik", hand_index)
+	_sound(&"pogs_rps_pick")
+	get_tree().create_timer(0.15).timeout.connect(_sound.bind(&"pogs_rps_reveal"))  # after the pick, not on top
 	var outcome: int = int(res.get("result", 0))
 	var line: String = "Ikaw: %s   vs   %s: %s" % [
 		HAND_NAMES[int(res.get("player_hand", 0))], _opp_name(), HAND_NAMES[int(res.get("opponent_hand", 0))]]
@@ -547,16 +556,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_slam_button_pressed() -> void:
 	if _phase == Phase.PLAYER_AIM:
-		SfxSynth.play(_sfx_player, &"ui_confirm")
+		_sound(&"pogs_aim_lock")
 		_locked_aim = clampf(1.0 - absf(_norm(_aim_t) - 0.5) * 2.0, 0.0, 1.0)
 		_enter_player_power()
 	elif _phase == Phase.PLAYER_POWER:
-		SfxSynth.play(_sfx_player, &"slam")
+		_sound(&"pogs_power_lock")
 		var dist: float = absf(_norm(_power_t) - _sweet_spot_center)
 		var half_w: float = _sweet_spot_width * 0.5
 		var power_acc: float = 1.0 if dist <= half_w else clampf(1.0 - (dist - half_w) * 2.0, 0.0, 1.0)
 		_phase = Phase.FLIP_ANIM
 		var out: Dictionary = _session.call("player_slam", _locked_aim, power_acc)
+		await get_tree().create_timer(0.12).timeout
+		SfxSynth.play(_sfx_player, &"slam")
 		_play_flip_animation(out, true)
 
 
@@ -582,6 +593,7 @@ func _play_flip_animation(outcome: Dictionary, was_player: bool) -> void:
 	_clear(_flip_row)
 	var flipped: PackedInt32Array = outcome.get("flipped_ids", PackedInt32Array())
 	_hint_label.text = "%s flipped %d pog(s)!" % ["Ikaw" if was_player else _opp_name(), flipped.size()]
+	await get_tree().create_timer(0.2).timeout  # let the slam be heard before flip/win_pog replaces it
 	if flipped.size() > 0:
 		SfxSynth.play(_sfx_player, &"win_pog" if was_player else &"flip")
 		var tween: Tween = create_tween().set_parallel(true)
@@ -611,12 +623,16 @@ func _enter_result_phase() -> void:
 	var net: int = p_won.size() - _stake_n  # each side put in _stake_n pogs
 	var fill: Color = KantoTheme.GOLD
 	var word: String = "Tabla!"
+	var jingle: StringName = &"pogs_match_tie"
 	if p_won.size() > o_won.size():
 		fill = KantoTheme.GOOD
 		word = "Panalo!"
+		jingle = &"pogs_match_win"
 	elif p_won.size() < o_won.size():
 		fill = KantoTheme.BAD
 		word = "Talo!"
+		jingle = &"pogs_match_lose"
+	_sound(jingle)
 	_banner.add_theme_stylebox_override("panel", KantoTheme.box(fill, 3, 8))
 	_banner_label.text = word
 	_net_label.text = "Net: %s%d pog(s)   (you won %d, %s won %d)" % [

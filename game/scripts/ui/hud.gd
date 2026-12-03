@@ -19,7 +19,9 @@ func _ready() -> void:
 	_time_icon.texture = PixelIcons.icon("sun", 3)
 	var btn: Button = %AlbumBtn
 	btn.icon = PixelIcons.icon("album", 2)
-	btn.pressed.connect(func() -> void: album_pressed.emit())
+	btn.pressed.connect(func() -> void:
+		SoundBank.play_sfx(&"ui_click", self)
+		album_pressed.emit())
 	var keys: HBoxContainer = %Keys
 	for pair: Array in [["WASD", "move"], ["E", "talk"], ["Esc", "pause"]]:
 		keys.add_child(PixelIcons.key_cap(String(pair[0])))
