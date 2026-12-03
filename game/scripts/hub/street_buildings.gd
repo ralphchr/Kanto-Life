@@ -21,9 +21,9 @@ func build(bahay_x: float, store_x: float, shed_x: float, bench_x: float) -> voi
 	_backdrop()
 	# Neighbors (4) and the videoke house, between and beyond the spot buildings.
 	_house("House_1", -18.9, 4.0, Color("7fb3c8"), k.rusty, 2.8, true, -1.0)
-	_house("House_2", -1.5, 3.6, Color("9cc58e"), k.zinc, 2.7, false, 1.0)
+	_house("House_2", -1.5, 3.6, Color("9cc58e"), k.zinc, 2.7, true, 1.0)
 	_house("House_3", 7.0, 3.0, Color("e6d6a8"), k.rusty, 2.6, true, -1.0)
-	_house("House_5", 20.0, 2.6, Color("d99a8f"), k.zinc, 2.8, false, 1.0)
+	_house("House_5", 20.0, 2.6, Color("d99a8f"), k.zinc, 2.8, true, 1.0)
 	_bahay(bahay_x)
 	_store(store_x)
 	_karinderya(-10.0)
@@ -33,26 +33,26 @@ func build(bahay_x: float, store_x: float, shed_x: float, bench_x: float) -> voi
 	_videoke(16.0)
 
 
-## A tree: trunk and a few leaf blocks. Big enough to stand over a wall.
+## Tropical tree chosen deterministically from the street seed (coconut, mango, or bamboo).
 func tree(at: Vector3, size: float) -> void:
-	k.cylinder(0.2 * size, 2.4 * size, at + Vector3(0.0, 1.2 * size, 0.0), k.dark_wood)
-	for lump: int in range(5):
-		var offset: Vector3 = Vector3(k.rng.randf_range(-0.9, 0.9), 2.4 + lump * 0.3, k.rng.randf_range(-0.7, 0.7)) * size
-		var side: float = (1.9 - lump * 0.2) * size
-		k.box(Vector3(side, side * 0.75, side), at + offset, k.leaves, Vector3(0.0, k.rng.randf_range(0.0, 45.0), 0.0))
+	var kind: int = k.rng.randi_range(0, 2)
+	match kind:
+		0:
+			TreeKit.coconut_palm(k, at, size)
+		1:
+			TreeKit.mango_tree(k, at, size)
+		_:
+			TreeKit.bamboo_clump(k, at, size)
 
 
 func bush(at: Vector3, size: float) -> void:
-	for lump: int in range(4):
-		var offset: Vector3 = Vector3(k.rng.randf_range(-0.6, 0.6), 0.3 + lump * 0.22, k.rng.randf_range(-0.3, 0.3)) * size
-		var side: float = (1.0 - lump * 0.14) * size
-		k.box(Vector3(side, side * 0.7, side), at + offset, k.leaves, Vector3(0.0, k.rng.randf_range(0.0, 45.0), 0.0))
+	TreeKit.banana_plant(k, at, size * 0.85)
 
 
 # ---------------------------------------------------------------- ground and ends
 
 func _ground() -> void:
-	k.begin_group("Ground")
+	var ground_group: Node3D = k.begin_group("Ground")
 	var grass: StandardMaterial3D = BlockKit.tiled(PixelTextures.grass())
 	var dirt: StandardMaterial3D = BlockKit.tiled(PixelTextures.dirt())
 	var sidewalk: StandardMaterial3D = BlockKit.tiled(PixelTextures.sidewalk())
@@ -73,6 +73,9 @@ func _ground() -> void:
 	for at: Vector2 in [Vector2(-17.5, 0.2), Vector2(-16.5, 0.2), Vector2(-4.5, 3.4), Vector2(-3.5, 3.4),
 			Vector2(0.5, 0.0), Vector2(8.5, 1.1), Vector2(9.5, 1.1), Vector2(18.5, 3.9)]:
 		k.box(Vector3(1.0, 0.01, 1.0), Vector3(at.x, 0.004, at.y), cracked)
+	for child: Node in ground_group.get_children():
+		if child is GeometryInstance3D:
+			(child as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	k.end_group()
 
 
@@ -112,8 +115,8 @@ func _backdrop() -> void:
 		k.box(Vector3(4.4, height, 2.8), Vector3(x, height / 2.0, z), paints[index % paints.size()])
 		k.box(Vector3(5.0, 0.1, 3.5), Vector3(x, height + 0.3, z), roofs[index % 2], Vector3(14.0, 0.0, 0.0))
 		tree(Vector3(x + 3.0, 0.0, -8.0 - k.rng.randf_range(0.0, 1.0)), 0.9 + k.rng.randf() * 0.4)
-	# The foliage wall that fills the top of the picture behind everything.
-	k.box(Vector3(130.0, 12.0, 1.0), Vector3(0.0, 5.0, -17.0), BlockKit.tiled(PixelTextures.leaves(), Color(0.62, 0.72, 0.62)))
+	# Pixel-art foliage silhouettes behind the street.
+	TreeKit.backdrop_foliage(k)
 	k.end_group()
 
 
