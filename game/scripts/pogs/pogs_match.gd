@@ -9,6 +9,7 @@ enum Phase { STAKE, BATO_BATO_PIK, REVEAL, PLAYER_AIM, PLAYER_POWER, FLIP_ANIM, 
 const OPPONENT_NAMES: Array[String] = ["Buboy", "Tisoy", "Ineng"]
 const HAND_NAMES: Array[String] = ["Bato", "Gunting", "Papel"]
 const AIM_ZONE: float = 0.2  # width of the green good zone (fraction of the bar)
+const POG_STAGE_SCENE: PackedScene = preload("res://scenes/pogs/pog_stage.tscn")
 
 var _session: Object = null
 var _game_state: Object = null
@@ -19,6 +20,7 @@ var _stake_n: int = 1
 var _aim_t: float = 0.0
 var _power_t: float = 0.0
 var _locked_aim: float = 0.0
+var _locked_aim_offset: Vector2 = Vector2.ZERO
 var _sweet_spot_center: float = 0.5
 var _sweet_spot_width: float = 0.2
 var _sfx_player: AudioStreamPlayer = null
@@ -27,8 +29,8 @@ var _title_label: Label
 var _hint_label: Label
 var _stack_label: Label
 var _stack_head: HBoxContainer
-var _stack_row: HFlowContainer
-var _flip_row: HBoxContainer
+var _stage_frame: PanelContainer
+var _stage: PogStage
 var _tray_you_label: Label
 var _tray_you: HFlowContainer
 var _tray_opp_label: Label
@@ -183,14 +185,11 @@ func _build_ui() -> void:
 	_stack_label = _label("Stack", 24)
 	stack_head.add_child(_stack_label)
 	center.add_child(stack_head)
-	_stack_row = HFlowContainer.new()
-	_stack_row.alignment = FlowContainer.ALIGNMENT_CENTER
-	_stack_row.custom_minimum_size = Vector2(0, 64)
-	center.add_child(_stack_row)
-	_flip_row = HBoxContainer.new()
-	_flip_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_flip_row.custom_minimum_size = Vector2(0, 76)
-	center.add_child(_flip_row)
+	_stage_frame = PanelContainer.new()
+	_stage_frame.add_theme_stylebox_override("panel", KantoTheme.flat(KantoTheme.INK, KantoTheme.INK, 2, 2))
+	_stage = POG_STAGE_SCENE.instantiate() as PogStage
+	_stage_frame.add_child(_stage)
+	center.add_child(_stage_frame)
 	_build_stake(center)
 	_build_rps(center)
 	_build_slam(center)
@@ -395,8 +394,9 @@ func _fill_chips(box: Control, ids: PackedInt32Array, px: int) -> void:
 func _show_only_panel(active: Control) -> void:
 	for p: Control in [_stake_panel, _rps_panel, _slam_panel, _result_panel]:
 		p.visible = (p == active)
-	for stage: Control in [_stack_head, _stack_row, _flip_row]:
-		stage.visible = (active != _stake_panel)  # nothing on the table until a match starts
+	var show_stage: bool = (active != _stake_panel and active != _result_panel)
+	_stack_head.visible = show_stage
+	_stage_frame.visible = show_stage
 	_pop(active)
 
 
@@ -438,7 +438,7 @@ func _enter_stake_phase() -> void:
 	_stake_spin.max_value = hi
 	_stake_spin.value = lo
 	_stake_error.text = ""
-	_clear(_flip_row)
+	_stage.set_aim_preview(Vector2.ZERO, false)
 	_show_only_panel(_stake_panel)
 	_refresh_stack_display()
 
@@ -533,13 +533,21 @@ func _norm(t: float) -> float:
 func _process(delta: float) -> void:
 	if _phase == Phase.PLAYER_AIM:
 		_aim_t += delta * 2.2
-		_aim_cursor.position.x = _norm(_aim_t) * maxf(1.0, _aim_track.size.x - _aim_cursor.size.x)
+		var n: float = _norm(_aim_t)
+		_aim_cursor.position.x = n * maxf(1.0, _aim_track.size.x - _aim_cursor.size.x)
+		_stage.set_aim_preview(Vector2((n - 0.5) * 2.0, sin(_aim_t * 0.7) * 0.45), true)
 	elif _phase == Phase.PLAYER_POWER:
 		_power_t += delta * 2.6
 		_power_needle.position.x = _norm(_power_t) * maxf(1.0, _power_track.size.x - _power_needle.size.x)
+		_stage.set_aim_preview(_locked_aim_offset, true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if (_phase == Phase.FLIP_ANIM or _phase == Phase.OPPONENT_TURN) \
+			and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
+		_stage.set_fast_forward(true)
+		get_viewport().set_input_as_handled()
+		return
 	if _phase == Phase.STAKE and event.is_action_pressed("ui_accept"):
 		_on_confirm_stake_pressed()
 		get_viewport().set_input_as_handled()
@@ -557,22 +565,25 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_slam_button_pressed() -> void:
 	if _phase == Phase.PLAYER_AIM:
 		_sound(&"pogs_aim_lock")
-		_locked_aim = clampf(1.0 - absf(_norm(_aim_t) - 0.5) * 2.0, 0.0, 1.0)
+		var n: float = _norm(_aim_t)
+		_locked_aim = clampf(1.0 - absf(n - 0.5) * 2.0, 0.0, 1.0)
+		_locked_aim_offset = Vector2((n - 0.5) * 2.0, sin(_aim_t * 0.7) * 0.45)
 		_enter_player_power()
 	elif _phase == Phase.PLAYER_POWER:
 		_sound(&"pogs_power_lock")
+		_stage.set_aim_preview(Vector2.ZERO, false)
 		var dist: float = absf(_norm(_power_t) - _sweet_spot_center)
 		var half_w: float = _sweet_spot_width * 0.5
 		var power_acc: float = 1.0 if dist <= half_w else clampf(1.0 - (dist - half_w) * 2.0, 0.0, 1.0)
 		_phase = Phase.FLIP_ANIM
+		var stack_before: PackedInt32Array = _session.call("get_stack_ids")
 		var out: Dictionary = _session.call("player_slam", _locked_aim, power_acc)
-		await get_tree().create_timer(0.12).timeout
-		SfxSynth.play(_sfx_player, &"slam")
-		_play_flip_animation(out, true)
+		_play_flip_animation(stack_before, out, _locked_aim, power_acc, &"default", true)
 
 
 func _enter_opponent_turn() -> void:
 	_phase = Phase.OPPONENT_TURN
+	_stage.set_aim_preview(Vector2.ZERO, false)
 	_hint_label.text = "Si %s ang magpapabagsak..." % _opp_name()
 	_aim_value.text = "AIM: -"
 	_power_needle.visible = false
@@ -580,32 +591,24 @@ func _enter_opponent_turn() -> void:
 	_slam_button.disabled = true
 	_show_only_panel(_slam_panel)
 	_layout_bars()
-	await get_tree().create_timer(0.6).timeout
-	SfxSynth.play(_sfx_player, &"slam")
+	await get_tree().create_timer(0.35).timeout
+	var stack_before: PackedInt32Array = _session.call("get_stack_ids")
 	var out: Dictionary = _session.call("opponent_slam")
+	var opp_aim: float = float(out.get("aim", 0.5))
+	var opp_power: float = float(out.get("power", 0.5))
 	_aim_value.text = "%s: aim %d%%, power %d%%" % [
-		_opp_name(), roundi(float(out.get("aim", 0.0)) * 100.0), roundi(float(out.get("power", 0.0)) * 100.0)]
-	_play_flip_animation(out, false)
+		_opp_name(), roundi(opp_aim * 100.0), roundi(opp_power * 100.0)]
+	var opp_slammer: StringName = &"gilid" if _opponent_index == 2 else &"default"
+	_play_flip_animation(stack_before, out, opp_aim, opp_power, opp_slammer, false)
 
 
-func _play_flip_animation(outcome: Dictionary, was_player: bool) -> void:
+func _play_flip_animation(stack_before: PackedInt32Array, outcome: Dictionary,
+		aim_acc: float, power_acc: float, slammer_kind: StringName, was_player: bool) -> void:
 	_phase = Phase.FLIP_ANIM
-	_clear(_flip_row)
 	var flipped: PackedInt32Array = outcome.get("flipped_ids", PackedInt32Array())
 	_hint_label.text = "%s flipped %d pog(s)!" % ["Ikaw" if was_player else _opp_name(), flipped.size()]
-	await get_tree().create_timer(0.2).timeout  # let the slam be heard before flip/win_pog replaces it
-	if flipped.size() > 0:
-		SfxSynth.play(_sfx_player, &"win_pog" if was_player else &"flip")
-		var tween: Tween = create_tween().set_parallel(true)
-		for id_val: int in flipped:
-			var chip: PanelContainer = _chip(id_val, 64)
-			_flip_row.add_child(chip)
-			# Squash on the x-axis to represent the pog flipping face-up.
-			tween.tween_property(chip, "scale:x", 0.05, 0.14)
-			tween.chain().tween_property(chip, "scale:x", 1.0, 0.14)
-		await tween.finished
-	else:
-		await get_tree().create_timer(0.4).timeout
+	_stage.play_slam(stack_before, flipped, aim_acc, power_acc, slammer_kind, was_player, _session)
+	await _stage.outcome_finished
 	_refresh_stack_display()
 	if bool(outcome.get("is_over", false)):
 		_enter_result_phase()
@@ -638,7 +641,6 @@ func _enter_result_phase() -> void:
 	_net_label.text = "Net: %s%d pog(s)   (you won %d, %s won %d)" % [
 		"+" if net > 0 else "", net, p_won.size(), _opp_name(), o_won.size()]
 	_fill_chips(_result_row, p_won, 64)
-	_clear(_flip_row)
 	_hint_label.text = "Tapos na ang laro."
 	_show_only_panel(_result_panel)
 	_banner.modulate.a = 0.0
@@ -663,16 +665,8 @@ func _refresh_stack_display() -> void:
 	var p_won: PackedInt32Array = summary.get("player_won", PackedInt32Array())
 	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
 	_stack_label.text = "Stack: %d pog(s) face-down" % stack_ids.size()
-	_clear(_stack_row)
-	var back: Texture2D = PogFaces.back_texture()
-	for i: int in range(stack_ids.size()):
-		var t := TextureRect.new()
-		t.custom_minimum_size = Vector2(64, 64)
-		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		t.texture = back
-		_stack_row.add_child(t)
+	if _phase != Phase.FLIP_ANIM:
+		_stage.show_stack(stack_ids, _session)
 	_tray_you_label.text = "Ikaw: %d" % p_won.size()
 	_tray_opp_label.text = "%s: %d" % [_opp_name(), o_won.size()]
 	_fill_chips(_tray_you, p_won, 32)
