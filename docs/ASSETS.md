@@ -15,6 +15,10 @@ To look at a gallery, open its scene in Godot and press **F6**.
 | Title screen | [assets/ui-kit.md](assets/ui-kit.md) | `scenes/title/title.tscn` | open the scene itself |
 | Intro and ending | [assets/ui-kit.md](assets/ui-kit.md) | `scenes/story/story_scene.tscn` | `scenes/assets/story_gallery.tscn` |
 
+## Next art pass
+
+[prompts/pixel-art-upgrade.md](prompts/pixel-art-upgrade.md): better shading everywhere and a unique design for every character.
+
 ## Wired into the game
 
 The game starts at `scenes/flow/title_flow.tscn` (title, then the intro, then the hub). Transitions, music and sounds are
