@@ -34,11 +34,32 @@ var _credits_panel: Control
 var _time: float = 0.0
 var _jeep_x: float = 40.0
 var _can_continue: bool = false
+var _opener: Control = null
+var _logo: TextureRect
+var _logo_mat: ShaderMaterial
+var _tag_holder: Control
+var _tag: PanelContainer
+var _buttons: Array[KitMenuButton] = []
+var _pm: Vector2 = Vector2.ZERO  # smoothed mouse offset, -1..1
+
+const SHINE_SHADER: String = """
+shader_type canvas_item;
+uniform float sweep = 2.0;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float d = (UV.x - UV.y * 0.35) - sweep;
+	float band = step(abs(d), 0.03) + step(abs(d - 0.07), 0.01);
+	COLOR = vec4(mix(c.rgb, vec3(1.0, 0.97, 0.85), clamp(band, 0.0, 1.0) * 0.55), c.a);
+}
+"""
+const SHINE_EVERY: float = 4.5
+const SHINE_TIME: float = 0.9
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	KitTheme.apply(self)
+	UiSettings.load_and_apply()
 	clip_contents = true
 	_build_backdrop()
 	_build_menu()
@@ -55,6 +76,7 @@ func set_can_continue(can: bool) -> void:
 	if _continue != null:
 		_continue.disabled = not can
 		_continue.focus_mode = Control.FOCUS_ALL if can else Control.FOCUS_NONE
+		_wrap_buttons()
 
 
 func show_how_to_play() -> void:
@@ -69,7 +91,8 @@ func hide_panels() -> void:
 	_how_panel.hide()
 	_credits_panel.hide()
 	_menu.show()
-	_start.grab_focus()
+	# focus goes back to the button that opened the panel, so keyboard play never loses its place
+	(_opener if _opener != null and not _opener.disabled else _start).grab_focus()
 
 
 func _open(panel: Control) -> void:
@@ -78,10 +101,24 @@ func _open(panel: Control) -> void:
 	_menu.hide()
 	panel.show()
 	sfx.emit(&"ui_open")
+	var dlg: Control = panel.get_child(1).get_child(0)  # the Dialog panel inside the CenterContainer
+	dlg.pivot_offset = dlg.get_combined_minimum_size() * 0.5
+	dlg.scale = Vector2(0.92, 0.92)
+	dlg.modulate.a = 0.0
+	var tw: Tween = create_tween().set_parallel(true)
+	tw.tween_property(dlg, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(dlg, "modulate:a", 1.0, 0.12)
 	(panel.find_child("Close", true, false) as Button).grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# if focus was lost somehow, the first arrow or accept key brings it back instead of doing nothing
+	if get_viewport().gui_get_focus_owner() == null and _menu.visible and (event.is_action_pressed("ui_left") \
+			or event.is_action_pressed("ui_right") or event.is_action_pressed("ui_up") \
+			or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_accept")):
+		_start.grab_focus()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("ui_cancel") and (_how_panel.visible or _credits_panel.visible):
 		get_viewport().set_input_as_handled()
 		sfx.emit(&"ui_close")
@@ -152,8 +189,9 @@ func _fit_stage() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	var mouse: float = clampf(get_local_mouse_position().x / maxf(size.x, 1.0) * 2.0 - 1.0, -1.0, 1.0)
-	var drift: float = sin(_time * 0.17) * 2.0 + mouse * 2.5
+	var mouse_target: float = clampf(get_local_mouse_position().x / maxf(size.x, 1.0) * 2.0 - 1.0, -1.0, 1.0)
+	_pm.x = lerpf(_pm.x, mouse_target, 1.0 - exp(-delta * 4.0))  # eased, so the backdrop glides after the mouse
+	var drift: float = sin(_time * 0.17) * 2.0 + _pm.x * 4.5
 	for i: int in range(_layers.size()):
 		_layers[i].position.x = -MARGIN_X - clampf(drift * _factors[i], -MARGIN_X, MARGIN_X)
 	var scroll: float = fmod(_time * 4.0, float(TitleArt.SIZE.x))
@@ -164,6 +202,11 @@ func _process(delta: float) -> void:
 		_jeep_x = -220.0
 	_jeep.position = Vector2(roundf(_jeep_x), 258.0 + (1.0 if fmod(_time, 0.3) < 0.15 else 0.0))
 	_sun_glow.modulate.a = 0.55 + sin(_time * 1.3) * 0.25
+	# logo shine: a pale diagonal bar sweeps across for 0.9 s every 4.5 s
+	var st: float = fmod(_time, SHINE_EVERY) / SHINE_TIME
+	_logo_mat.set_shader_parameter("sweep", lerpf(-0.3, 1.3, st) if st < 1.0 else 2.0)
+	# tagline bob: 2 px up and down, in whole pixels so the text stays crisp
+	_tag.position = Vector2(roundf((_tag_holder.size.x - _tag.size.x) * 0.5), 4.0 + roundf(sin(_time * 2.2) * 2.0))
 
 
 # ---------------------------------------------------------------- menu
@@ -183,17 +226,28 @@ func _build_menu() -> void:
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size = logo.texture.get_size() * 3.0
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader: Shader = Shader.new()
+	shader.code = SHINE_SHADER
+	_logo_mat = ShaderMaterial.new()
+	_logo_mat.shader = shader
+	logo.material = _logo_mat
+	_logo = logo
 	_menu.add_child(logo)
 
 	var tag: PanelContainer = PanelContainer.new()
 	tag.theme_type_variation = &"Toast"
-	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_tag = tag
 	var tag_label: Label = Label.new()
 	tag_label.text = "  Isang tag-init sa kanto  "
 	tag_label.theme_type_variation = &"OnDark"
 	tag_label.add_theme_color_override("font_color", KantoTheme.GOLD)
 	tag.add_child(tag_label)
-	_menu.add_child(tag)
+	# the tagline lives in a holder so its bob is not undone by the container layout
+	_tag_holder = Control.new()
+	_tag_holder.custom_minimum_size = Vector2(0, 52)
+	_tag_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tag_holder.add_child(tag)
+	_menu.add_child(_tag_holder)
 
 	var gap: Control = Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -214,10 +268,12 @@ func _build_menu() -> void:
 		credits_pressed.emit())
 	var quit: KitMenuButton = _menu_button("Quit", &"dark", func() -> void: quit_pressed.emit())
 	var buttons: Array[KitMenuButton] = [_start, _continue, how, cred, quit]
-	var widths: Array[int] = [220, 220, 220, 180, 150]
+	_buttons = buttons
+	var widths: Array[int] = [220, 220, 250, 190, 150]
 	for i: int in range(buttons.size()):
 		buttons[i].custom_minimum_size = Vector2(widths[i], 60)
 		row.add_child(buttons[i])
+	_wrap_buttons()
 
 
 func _menu_button(text: String, tone: StringName, on_press: Callable) -> KitMenuButton:
@@ -226,8 +282,29 @@ func _menu_button(text: String, tone: StringName, on_press: Callable) -> KitMenu
 	b.tone = tone
 	b.custom_minimum_size = Vector2(340, 56)
 	b.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
-	b.pressed.connect(on_press)
+	b.pressed.connect(func() -> void:
+		if b.name != &"Close":
+			_opener = b
+		on_press.call())
+	b.mouse_entered.connect(func() -> void:
+		if not b.disabled and b.is_visible_in_tree():
+			b.grab_focus())  # one highlighted button at a time, mouse and keyboard agree
 	return b
+
+
+## Left/right (and up/down) walk the row and wrap at both ends; the disabled Continue is skipped.
+func _wrap_buttons() -> void:
+	var live: Array[KitMenuButton] = []
+	for b: KitMenuButton in _buttons:
+		if not b.disabled:
+			live.append(b)
+	for i: int in range(live.size()):
+		var prev: NodePath = live[i].get_path_to(live[(i - 1 + live.size()) % live.size()])
+		var next: NodePath = live[i].get_path_to(live[(i + 1) % live.size()])
+		live[i].focus_neighbor_left = prev
+		live[i].focus_neighbor_top = prev
+		live[i].focus_neighbor_right = next
+		live[i].focus_neighbor_bottom = next
 
 
 # ---------------------------------------------------------------- panels
@@ -266,6 +343,8 @@ func _panel_shell(title: String) -> Array:
 	close.name = "Close"
 	close.custom_minimum_size = Vector2(220, 52)
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for side: StringName in [&"focus_neighbor_left", &"focus_neighbor_right", &"focus_neighbor_top", &"focus_neighbor_bottom"]:
+		close.set(side, NodePath("."))  # the only button: arrows keep focus on it
 	box.add_child(close)
 	add_child(root)
 	root.hide()

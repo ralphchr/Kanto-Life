@@ -24,17 +24,18 @@ The rest are created with `.new()`.
 
 | Class | API | Min size |
 |---|---|---|
-| `KitMenuButton` (Button) | `tone` (&"orange", &"teal", &"dark"), `icon_name`; `pressed`, `sfx` | 320x64 |
+| `KitMenuButton` (Button) | `tone` (&"orange", &"teal", &"dark"), `icon_name`; `pressed`, `sfx`. Hover sound only when it first becomes hot (mouse or focus); focus ring + arrows + sparkle; Enter, Space and E press it | 320x64 |
 | `KitIconButton` (Button) | `icon_name` (a `PixelIcons` name); `sfx` | 56x56 |
 | `KitTabBar` (HBox) | `set_tabs(names: PackedStringArray, selected := 0)`, `select(i)`, `current`; `tab_changed(index)`, `sfx` | tabs 120x48 |
 | `KitToggle` (Button) | `label`, `button_pressed`, `disabled`; `toggled(on)`, `sfx` | 72x40 + label |
 | `KitSlider` (HSlider) | 0..1, step 0.05; `value_changed`, `sfx` | 240x36 |
 | `KitProgress` (Control) | `kind` ("teal", "gold", "red", "green", "striped", "segments"), `value` 0..1, `segments`, `text`; `set_value_animated(v, time := 0.4)` | 260x28 |
 | `KitDialog` (Control, starts hidden) | `open_dialog(title, text, ok_text := "OK", cancel_text := "")`; `confirmed`, `cancelled`, `closed`, `sfx`. Esc cancels. Runs while paused. | panel 480 wide |
-| `KitToast` (full-rect host) | `push(text, icon_name := "", seconds := 2.6, tone := &"normal")`; tones &"good", &"bad"; `sfx` | slots 64 high, top right |
-| `KitTooltip` (PanelContainer) | `show_tip(title, body, screen_pos)`, `hide_tip()`, `KitTooltip.attach(tip, target, title, body)` | body 180 wide |
+| `KitToast` (full-rect host) | `push(text, icon_name := "", seconds := 2.6, tone := &"normal")`; tones &"good", &"bad"; `sfx`. Queued: one toast at a time, never overlapping; a repeat of the last queued text is dropped; while others wait the hold is 1.4 s | top right |
+| `KitTooltip` (PanelContainer) | `show_tip(title, body, screen_pos)`, `hide_tip()`, `KitTooltip.attach(tip, target, title, body)` (shows after the pointer or focus rests 0.4 s) | body 180 wide |
 | `KitListRow` (toggle Button) | `setup(icon_name, title, subtitle := "", value := "")` returns itself; `button_pressed` = selected; `sfx` | 300x56 |
-| `KitInteractPrompt` (PanelContainer) | `set_prompt(key, text)`, `show_prompt()`, `hide_prompt()` | fits text |
+| `KitInteractPrompt` (PanelContainer) | `set_prompt(key, text)` (empty key = text only), `show_prompt()` / `hide_prompt()` pop in and out | fits text |
+| `KitPromptProxy` (Label) | `set_script` onto the hub's `$UI/Prompt` label, then `setup()`; the HUD does this by itself. The label stays the state holder and a bobbing key-cap pill is drawn bottom center | |
 | `KitSpeechBubble` (SubViewport) | add to the tree, `set_text(line)`, await `texture_ready`, use `get_texture()` on a `Sprite3D` (nearest filter) | text wraps at 260 |
 | `KitCursor` | static `install()`, `uninstall()` (nothing installs it for you) | 22x32 |
 | `KitSpinner` (Control) | `radius` | 64x64 |
@@ -52,9 +53,12 @@ await fx.play_out(&"flash")
 ```
 
 - `midpoint`: fully covered. `finished`: end of `play_in` (after the splash) and end of `play_out`.
-- `play_full(kind, splash := "")`, `is_busy()`, `covered`, `splash_hold` (1.1 s), `iris_center` (-1,-1 = center).
+- `play_full(kind, splash := "")`, `is_busy()`, `covered`, `splash_hold` (0.9 s), `iris_center` (-1,-1 = center).
 - `preview(kind, p, splash := "")`: one still frame, for tests.
 - `play_in`/`play_out` do not queue; check `is_busy()` first.
+- Timing: in-game kinds (flash, iris, stripes) cover in 0.15 s and uncover in 0.14 s (flash adds a 60 ms flicker);
+  `&"fade"`, used by `ScreenFlow.change_scene`, is 0.3 s in plus 0.3 s out (0.6 s). The splash ribbon slides in from the left
+  with a cubic ease-out (0.26 s).
 - Splash texts from the brief: "Hinamon ka ni Buboy!", "Gabi na!", "Bagong araw!".
 
 ## Title: `scenes/title/title.tscn`
@@ -93,3 +97,25 @@ await fx.play_out(&"flash")
 | `transition_whoosh` | cover and uncover sweeps |
 | `story_text_blip` | every third typed character |
 | `story_sting_intro` / `story_sting_ending` | `show_scene` |
+
+
+## HUD, pause menu, settings (polish pass)
+
+- `scenes/ui/hud.tscn`: `update_summary(s)` as before (`day`, `is_night`, `time_of_day`, `pesos`, `bag_count`, `album_count`). Numbers count
+  to the new value in 0.45 s, pulse green (gain) or red (loss) and float "+P5" / "-P12" / "+1 pog"; the clock is a day bar (afternoon gold,
+  sunset orange, night violet) with a sun or moon marker; the album has a gold bar and a star that pops. `show_toast(text, icon, tone)` queues
+  a toast ("Nakuha mo: Rare pog!"); a new album pog toasts by itself. The HUD also restyles the hub's `Prompt` label (see `KitPromptProxy`) and
+  hides its key row when "Show controls" is off.
+- `scenes/ui/pause_menu.tscn`: `open()`, `close()`, `is_open()`. One panel with three views: Main (Resume, Settings, Controls, Quit with a confirm
+  dialog), Settings (Master, Music, SFX, Ambient sliders and a "Show controls" toggle) and Controls. Esc goes back one view, then closes.
+  Up/Down wrap, focus returns to the button that opened a view.
+- `UiSettings` (`scripts/ui/ui_settings.gd`): `load_and_apply()`, `get_volume(key)`, `set_volume(key, v)`, `save()`, `show_controls`.
+  Keys `&"master"`, `&"music"`, `&"sfx"` (also drives the UI bus), `&"ambient"`. Stored in `user://settings.cfg` (ConfigFile): the only
+  persistence in the game, and it is settings, not game state. Loaded by the title flow, the title and the pause menu; applied through `AudioBuses`.
+- Title: logo shine sweeps every 4.5 s, tagline bobs 2 px, backdrop parallax eases after the mouse, the focused button has a pulsing ring,
+  Left/Right/Up/Down wrap (Continue is skipped while disabled), Enter, Space and E select, Esc closes a panel and focus returns to its opener.
+
+## Display scaling
+
+The project is designed at 1280x720 and checked at 1152x648. For clean scaling at 1920x1080 add to `project.godot` `[display]`
+(not applied by this pass, `project.godot` is off limits): `window/stretch/mode="canvas_items"` and `window/stretch/aspect="keep"`.
