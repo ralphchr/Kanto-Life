@@ -26,6 +26,7 @@ var _sfx_player: AudioStreamPlayer = null
 var _title_label: Label
 var _hint_label: Label
 var _stack_label: Label
+var _stack_head: HBoxContainer
 var _stack_row: HFlowContainer
 var _flip_row: HBoxContainer
 var _tray_you_label: Label
@@ -99,20 +100,13 @@ func _setup_standalone(opp_idx: int) -> void:
 
 # ---------------------------------------------------------------- UI building
 
-func _flat(fill: Color, border: Color, bw: int, pad: int) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = fill
-	s.border_color = border
-	s.set_border_width_all(bw)
-	s.set_content_margin_all(pad)
-	return s
-
-
-func _label(text: String, size: int = 20) -> Label:
+func _label(text: String, size: int = 24) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", size)
+	if size >= 24:
+		l.add_theme_font_override("font", KantoTheme.font_bold())
 	return l
 
 
@@ -133,14 +127,14 @@ func _button(text: String, handler: Callable, min_size: Vector2 = Vector2(0, 48)
 
 
 func _build_ui() -> void:
-	var bg := ColorRect.new()
-	bg.color = KantoTheme.INK
+	var bg := Panel.new()
+	bg.add_theme_stylebox_override("panel", KantoTheme.checker_bg())
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 20)
+		margin.add_theme_constant_override("margin_" + side, 16)
 	add_child(margin)
 	var main := PanelContainer.new()
 	margin.add_child(main)
@@ -148,56 +142,84 @@ func _build_ui() -> void:
 	main.add_child(root)
 
 	var bar := PanelContainer.new()
-	bar.add_theme_stylebox_override("panel", _flat(KantoTheme.ORANGE, KantoTheme.INK, 3, 6))
-	_title_label = _label("Pogs", 32)
-	bar.add_child(_title_label)
+	bar.theme_type_variation = &"Banner"
+	var bar_row := HBoxContainer.new()
+	bar_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar_row.add_theme_constant_override("separation", 12)
+	bar.add_child(bar_row)
+	bar_row.add_child(PixelIcons.rect("pog", 4))
+	_title_label = _label("Pogs", 40)
+	_title_label.theme_type_variation = &"OnBar"
+	bar_row.add_child(_title_label)
+	bar_row.add_child(PixelIcons.rect("pog", 4))
 	root.add_child(bar)
-	_hint_label = _label("", 20)
-	root.add_child(_hint_label)
+	var hint_box := PanelContainer.new()
+	hint_box.theme_type_variation = &"Inset"
+	_hint_label = _label("", 24)
+	hint_box.add_child(_hint_label)
+	root.add_child(hint_box)
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 10)
 	root.add_child(body)
 
-	var you_box: Array = _tray("Ikaw")
+	var you_box: Array = _tray("Ikaw", KantoTheme.TEAL)
 	body.add_child(you_box[0])
 	_tray_you_label = you_box[1]
 	_tray_you = you_box[2]
 
 	var center := _vbox(6)
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	center.custom_minimum_size = Vector2(640, 0)
+	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_child(center)
-	_stack_label = _label("Stack", 18)
-	center.add_child(_stack_label)
+	var stack_head := HBoxContainer.new()
+	_stack_head = stack_head
+	stack_head.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack_head.add_theme_constant_override("separation", 8)
+	stack_head.add_child(PixelIcons.rect("bag", 2))
+	_stack_label = _label("Stack", 24)
+	stack_head.add_child(_stack_label)
+	center.add_child(stack_head)
 	_stack_row = HFlowContainer.new()
 	_stack_row.alignment = FlowContainer.ALIGNMENT_CENTER
-	_stack_row.custom_minimum_size = Vector2(0, 44)
+	_stack_row.custom_minimum_size = Vector2(0, 64)
 	center.add_child(_stack_row)
 	_flip_row = HBoxContainer.new()
 	_flip_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_flip_row.custom_minimum_size = Vector2(0, 62)
+	_flip_row.custom_minimum_size = Vector2(0, 76)
 	center.add_child(_flip_row)
 	_build_stake(center)
 	_build_rps(center)
 	_build_slam(center)
 	_build_result(center)
 
-	var opp_box: Array = _tray("Kalaban")
+	var opp_box: Array = _tray("Kalaban", KantoTheme.ORANGE)
 	body.add_child(opp_box[0])
 	_tray_opp_label = opp_box[1]
 	_tray_opp = opp_box[2]
 
 
 ## Returns [panel, header label, flow container] for a "won pogs" tray.
-func _tray(title: String) -> Array:
+func _tray(title: String, accent: Color) -> Array:
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(190, 0)
-	p.add_theme_stylebox_override("panel", _flat(KantoTheme.PAPER_DARK, KantoTheme.INK, 3, 8))
-	var v := _vbox(6)
+	p.custom_minimum_size = Vector2(196, 0)
+	p.theme_type_variation = &"Inset"
+	var v := _vbox(8)
 	p.add_child(v)
-	var l := _label(title, 20)
-	v.add_child(l)
+	var head := PanelContainer.new()
+	head.add_theme_stylebox_override("panel", KantoTheme.box(accent, 3, 4))
+	var head_row := HBoxContainer.new()
+	head_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	head_row.add_theme_constant_override("separation", 6)
+	head_row.add_child(PixelIcons.rect("pog", 2))
+	var l := _label(title, 24)
+	l.theme_type_variation = &"OnBar"
+	l.add_theme_font_size_override("font_size", 24)
+	head_row.add_child(l)
+	head.add_child(head_row)
+	v.add_child(head)
 	var f := HFlowContainer.new()
 	f.add_theme_constant_override("h_separation", 4)
 	f.add_theme_constant_override("v_separation", 4)
@@ -214,26 +236,28 @@ func _build_stake(parent: Control) -> void:
 	_opp_option.item_selected.connect(_setup_standalone)
 	_stake_panel.add_child(_opp_option)
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _flat(KantoTheme.PAPER_DARK, KantoTheme.INK, 3, 10))
+	card.theme_type_variation = &"Inset"
 	_stake_panel.add_child(card)
 	var cv := _vbox(4)
 	card.add_child(cv)
-	_card_label = _label("", 20)
+	_card_label = _label("", 24)
 	cv.add_child(_card_label)
-	_bag_label = _label("", 18)
+	_bag_label = _label("", 24)
 	cv.add_child(_bag_label)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_stake_panel.add_child(row)
-	row.add_child(_label("Stake (pogs per side): ", 20))
+	row.add_child(PixelIcons.rect("pog", 2))
+	row.add_child(_label(" Stake (pogs per side): ", 24))
 	_stake_spin = SpinBox.new()
 	_stake_spin.min_value = 1
 	_stake_spin.max_value = 5
 	_stake_spin.get_line_edit().text_submitted.connect(func(_t: String) -> void: _on_confirm_stake_pressed())
 	row.add_child(_stake_spin)
 	_confirm_btn = _button("Taya! [Enter]", _on_confirm_stake_pressed)
+	_confirm_btn.icon = PixelIcons.icon("coin", 2)
 	_stake_panel.add_child(_confirm_btn)
-	_stake_error = _label("", 20)
+	_stake_error = _label("", 24)
 	_stake_error.add_theme_color_override("font_color", KantoTheme.BAD)
 	_stake_panel.add_child(_stake_error)
 
@@ -241,7 +265,7 @@ func _build_stake(parent: Control) -> void:
 func _build_rps(parent: Control) -> void:
 	_rps_panel = _vbox(10)
 	parent.add_child(_rps_panel)
-	_reveal_label = _label("", 24)
+	_reveal_label = _label("", 32)
 	_reveal_label.custom_minimum_size = Vector2(0, 36)
 	_rps_panel.add_child(_reveal_label)
 	var row := HBoxContainer.new()
@@ -250,7 +274,9 @@ func _build_rps(parent: Control) -> void:
 	_rps_panel.add_child(row)
 	for i: int in range(3):
 		var b := _button("%s\n[%d]" % [HAND_NAMES[i], i + 1], _on_rps_hand_pressed.bind(i), Vector2(170, 110))
-		b.add_theme_font_size_override("font_size", 28)
+		b.theme_type_variation = &"TealButton"
+		b.add_theme_font_size_override("font_size", 32)
+		b.add_theme_font_override("font", KantoTheme.font_bold())
 		row.add_child(b)
 		_hand_buttons.append(b)
 
@@ -258,7 +284,7 @@ func _build_rps(parent: Control) -> void:
 func _make_track() -> Panel:
 	var t := Panel.new()
 	t.custom_minimum_size = Vector2(0, 30)
-	t.add_theme_stylebox_override("panel", _flat(KantoTheme.PAPER_DARK, KantoTheme.INK, 3, 0))
+	t.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.PAPER_DARK, 0, 0, true))
 	t.resized.connect(_layout_bars)
 	return t
 
@@ -266,7 +292,7 @@ func _make_track() -> Panel:
 func _build_slam(parent: Control) -> void:
 	_slam_panel = _vbox(6)
 	parent.add_child(_slam_panel)
-	_aim_value = _label("AIM: lock the cursor in the green zone", 18)
+	_aim_value = _label("AIM: lock the cursor in the green zone", 24)
 	_slam_panel.add_child(_aim_value)
 	_aim_track = _make_track()
 	_slam_panel.add_child(_aim_track)
@@ -277,7 +303,7 @@ func _build_slam(parent: Control) -> void:
 	_aim_cursor.color = KantoTheme.INK
 	_aim_cursor.size = Vector2(8, 30)
 	_aim_track.add_child(_aim_cursor)
-	_slam_panel.add_child(_label("POWER: stop the needle inside the gold sweet spot", 18))
+	_slam_panel.add_child(_label("POWER: stop the needle inside the gold sweet spot", 24))
 	_power_track = _make_track()
 	_slam_panel.add_child(_power_track)
 	_sweet_spot_rect = ColorRect.new()
@@ -295,11 +321,11 @@ func _build_result(parent: Control) -> void:
 	_result_panel = _vbox(8)
 	parent.add_child(_result_panel)
 	_banner = PanelContainer.new()
-	_banner_label = _label("", 44)
+	_banner_label = _label("", 56)
 	_banner_label.add_theme_color_override("font_color", KantoTheme.INK)
 	_banner.add_child(_banner_label)
 	_result_panel.add_child(_banner)
-	_net_label = _label("", 22)
+	_net_label = _label("", 24)
 	_result_panel.add_child(_net_label)
 	_result_row = HFlowContainer.new()
 	_result_row.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -342,7 +368,7 @@ func _chip(id: int, px: int) -> PanelContainer:
 	var r: int = clampi(int(info.get("rarity_index", 0)), 0, 3)
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_STOP
-	pc.add_theme_stylebox_override("panel", _flat(KantoTheme.PAPER, KantoTheme.RARITY_COLORS[r], 3, 2))
+	pc.add_theme_stylebox_override("panel", KantoTheme.flat(KantoTheme.PAPER, KantoTheme.RARITY_COLORS[r], 3, 2))
 	pc.tooltip_text = "#%d %s (%s)" % [id, String(info.get("name", "")), String(info.get("rarity", ""))]
 	var t := TextureRect.new()
 	t.custom_minimum_size = Vector2(px, px)
@@ -364,7 +390,7 @@ func _fill_chips(box: Control, ids: PackedInt32Array, px: int) -> void:
 func _show_only_panel(active: Control) -> void:
 	for p: Control in [_stake_panel, _rps_panel, _slam_panel, _result_panel]:
 		p.visible = (p == active)
-	for stage: Control in [_stack_label, _stack_row, _flip_row]:
+	for stage: Control in [_stack_head, _stack_row, _flip_row]:
 		stage.visible = (active != _stake_panel)  # nothing on the table until a match starts
 	_pop(active)
 
@@ -456,7 +482,7 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 	_phase = Phase.REVEAL
 	_set_hands_enabled(false)
 	var first: bool = outcome == 1
-	_reveal_label.add_theme_color_override("font_color", KantoTheme.GOOD if first else KantoTheme.BAD)
+	_reveal_label.add_theme_color_override("font_color", KantoTheme.GOOD.darkened(0.3) if first else KantoTheme.BAD.darkened(0.25))
 	_reveal_label.text = line + ("  -  Ikaw muna!" if first else "  -  Kalaban muna!")
 	_pop(_reveal_label)
 	await get_tree().create_timer(1.0).timeout
@@ -560,7 +586,7 @@ func _play_flip_animation(outcome: Dictionary, was_player: bool) -> void:
 		SfxSynth.play(_sfx_player, &"win_pog" if was_player else &"flip")
 		var tween: Tween = create_tween().set_parallel(true)
 		for id_val: int in flipped:
-			var chip: PanelContainer = _chip(id_val, 48)
+			var chip: PanelContainer = _chip(id_val, 64)
 			_flip_row.add_child(chip)
 			# Squash on the x-axis to represent the pog flipping face-up.
 			tween.tween_property(chip, "scale:x", 0.05, 0.14)
@@ -591,11 +617,11 @@ func _enter_result_phase() -> void:
 	elif p_won.size() < o_won.size():
 		fill = KantoTheme.BAD
 		word = "Talo!"
-	_banner.add_theme_stylebox_override("panel", _flat(fill, KantoTheme.INK, 4, 8))
+	_banner.add_theme_stylebox_override("panel", KantoTheme.box(fill, 3, 8))
 	_banner_label.text = word
 	_net_label.text = "Net: %s%d pog(s)   (you won %d, %s won %d)" % [
 		"+" if net > 0 else "", net, p_won.size(), _opp_name(), o_won.size()]
-	_fill_chips(_result_row, p_won, 44)
+	_fill_chips(_result_row, p_won, 64)
 	_clear(_flip_row)
 	_hint_label.text = "Tapos na ang laro."
 	_show_only_panel(_result_panel)
@@ -625,7 +651,7 @@ func _refresh_stack_display() -> void:
 	var back: Texture2D = PogFaces.back_texture()
 	for i: int in range(stack_ids.size()):
 		var t := TextureRect.new()
-		t.custom_minimum_size = Vector2(40, 40)
+		t.custom_minimum_size = Vector2(64, 64)
 		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

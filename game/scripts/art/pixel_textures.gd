@@ -2,6 +2,7 @@ class_name PixelTextures
 extends RefCounted
 ## Code-generated neighborhood pixel textures (16 px = 1 m, shared limited palette).
 ## Adapted from Laro, Pogs! with Kanto Life material helpers.
+## Mipmaps are generated so BlockKit's NEAREST_WITH_MIPMAPS materials stay crisp at a distance.
 
 const TILE: int = 16
 
@@ -118,6 +119,238 @@ static func capiz_window() -> ImageTexture:
 	return _finish(image)
 
 
+## The same road with a crack running across it, so neighbouring tiles join up.
+static func road_cracked() -> ImageTexture:
+	var image: Image = _road()
+	var rows: Array[int] = [8, 8, 9, 9, 9, 10, 9, 8, 7, 7, 6, 7, 7, 8, 8, 8]
+	for x: int in range(TILE):
+		image.set_pixel(x, rows[x], CONCRETE.darkened(0.28))
+	return _finish(image)
+
+
+## Packed dirt with pebbles.
+static func dirt() -> ImageTexture:
+	var image: Image = _speckled(SOIL, 0.07, 31)
+	_scatter(image, SOIL.lightened(0.2), 7, 32)
+	_scatter(image, SOIL.darkened(0.25), 7, 33)
+	return _finish(image)
+
+
+## Dense leaves for trees and bushes.
+static func leaves() -> ImageTexture:
+	var image: Image = _speckled(LEAF.darkened(0.15), 0.1, 111)
+	var rng: RandomNumberGenerator = _rng(112)
+	for _leaf: int in range(16):
+		var at: Vector2i = Vector2i(rng.randi_range(0, 13), rng.randi_range(0, 14))
+		_rect(image, Rect2i(at, Vector2i(3, 1)), LEAF.lightened(rng.randf_range(0.05, 0.3)))
+		image.set_pixelv(at + Vector2i(1, 1), LEAF.darkened(0.35))
+	return _finish(image)
+
+
+## Open drain (kanal): a dark, damp concrete channel with a lip and a little moss. 16x16 tile.
+static func drain() -> ImageTexture:
+	var image: Image = _speckled(Color("3a3640"), 0.12, 131)
+	_rect(image, Rect2i(0, 0, TILE, 2), CONCRETE.darkened(0.15))
+	_rect(image, Rect2i(0, 2, TILE, 1), Color("1e1a22"))
+	_scatter(image, LEAF.darkened(0.3), 5, 132)
+	return _finish(image)
+
+
+## Dashed centre line, transparent around it. 32x16 = 2 m, dash 1 m long.
+static func road_dash() -> ImageTexture:
+	var image: Image = _blank(32, TILE)
+	_rect(image, Rect2i(2, 7, 14, 2), YELLOW)
+	_rect(image, Rect2i(2, 7, 14, 1), YELLOW.lightened(0.25))
+	return _finish(image)
+
+
+## Iron window grille on a transparent background.
+static func window_grille() -> ImageTexture:
+	var image: Image = _blank(TILE, TILE)
+	for x: int in range(1, TILE, 4):
+		_rect(image, Rect2i(x, 0, 1, TILE), IRON)
+	for y: int in [0, 8, 15]:
+		_rect(image, Rect2i(0, y, TILE, 1), IRON)
+	return _finish(image)
+
+
+## What shows behind the sari-sari store grille: shelves of jars and hanging sachets. 32x16.
+static func store_shelves() -> ImageTexture:
+	var image: Image = _blank(32, TILE)
+	image.fill(Color("3a2418"))
+	var rng: RandomNumberGenerator = _rng(95)
+	var goods: Array[Color] = [RED, YELLOW, BLUE, PINK, GREEN, CREAM]
+	for x: int in range(1, 31, 2):
+		_rect(image, Rect2i(x, 0, 1, rng.randi_range(2, 4)), goods[rng.randi_range(0, 5)])
+	for shelf: int in [9, 15]:
+		_rect(image, Rect2i(0, shelf, 32, 1), WOOD)
+		for x: int in range(1, 29, 4):
+			var color: Color = goods[rng.randi_range(0, 5)]
+			var height: int = rng.randi_range(3, 4)
+			_rect(image, Rect2i(x, shelf - height, 3, height), color)
+			_rect(image, Rect2i(x, shelf - height, 3, 1), color.lightened(0.45))
+	return _finish(image)
+
+
+## A painted sign: border, background, a line of text at `scale`, and an optional small 1x line.
+static func sign_plate(text: String, back: Color, ink: Color, border: Color, scale: int = 1, small: String = "") -> ImageTexture:
+	var wide: int = PixelFont.width(text) * scale + 8
+	var high: int = PixelFont.GLYPH_HEIGHT * scale + 6
+	if small != "":
+		wide = maxi(wide, PixelFont.width(small) + 8)
+		high += PixelFont.GLYPH_HEIGHT + 2
+	var image: Image = _blank(wide, high)
+	image.fill(border)
+	_rect(image, Rect2i(1, 1, wide - 2, high - 2), back)
+	var left: int = (wide - PixelFont.width(text) * scale) / 2
+	PixelFont.draw_scaled(image, text, Vector2i(left, 3), ink, scale)
+	if small != "":
+		var small_left: int = (wide - PixelFont.width(small)) / 2
+		PixelFont.draw(image, small, Vector2i(small_left, 3 + PixelFont.GLYPH_HEIGHT * scale + 2), ink)
+	return _finish(image)
+
+
+## Striped store awning, vertical stripes 4 px wide; 16x16 tile.
+static func awning_stripes(stripe: Color, cloth: Color) -> ImageTexture:
+	var image: Image = _blank(TILE, TILE)
+	for x: int in range(TILE):
+		_rect(image, Rect2i(x, 0, 1, TILE), stripe if (x / 4) % 2 == 0 else cloth)
+	_rect(image, Rect2i(0, 15, TILE, 1), INK.lightened(0.2))
+	return _finish(image)
+
+
+static func _poster(paper: Color, border: Color) -> Image:
+	var image: Image = _blank(32, 32)
+	image.fill(border)
+	_rect(image, Rect2i(1, 1, 30, 30), paper)
+	return image
+
+
+## Poster for an invented soft drink. 32x32.
+static func soda_poster() -> ImageTexture:
+	var image: Image = _poster(YELLOW, BLUE)
+	PixelFont.draw_centered(image, "SINAG", 4, RED)
+	PixelFont.draw_centered(image, "SODA", 11, BLUE)
+	_rect(image, Rect2i(15, 18, 2, 3), GREEN.darkened(0.2))
+	_rect(image, Rect2i(13, 21, 6, 8), GREEN)
+	_rect(image, Rect2i(13, 23, 6, 3), CREAM)
+	return _finish(image)
+
+
+## The wall warning every barangay has. 32x32.
+static func bawal_sign() -> ImageTexture:
+	var image: Image = _poster(CHALK, RED)
+	PixelFont.draw_centered(image, "BAWAL", 5, RED)
+	PixelFont.draw_centered(image, "UMIHI", 13, RED)
+	PixelFont.draw_centered(image, "DITO!", 21, INK)
+	return _finish(image)
+
+
+## Poster for the barangay fiesta, with little flags. 32x32.
+static func fiesta_poster() -> ImageTexture:
+	var image: Image = _poster(PINK, CREAM)
+	var flags: Array[Color] = [YELLOW, BLUE, GREEN, RED]
+	for index: int in range(6):
+		var x: int = 3 + index * 5
+		_rect(image, Rect2i(x, 3, 3, 2), flags[index % 4])
+		image.set_pixel(x + 1, 5, flags[index % 4])
+	PixelFont.draw_centered(image, "PIYESTA", 10, INK)
+	PixelFont.draw_centered(image, "NA!", 17, Color.WHITE)
+	PixelFont.draw_centered(image, "1998", 24, INK)
+	return _finish(image)
+
+
+## The painted side panel of the jeepney. 64x16.
+static func jeepney_side() -> ImageTexture:
+	var image: Image = _speckled(ZINC.lightened(0.25), 0.02, 101, 64, TILE)
+	_rect(image, Rect2i(0, 1, 64, 3), RED)
+	_rect(image, Rect2i(0, 4, 64, 1), YELLOW)
+	_rect(image, Rect2i(0, 12, 64, 2), BLUE)
+	_rect(image, Rect2i(0, 14, 64, 2), IRON)
+	for step: int in range(5):
+		_rect(image, Rect2i(step * 3, 5 + step, 2, 7 - step), GREEN)
+		_rect(image, Rect2i(62 - step * 3, 5 + step, 2, 7 - step), GREEN)
+	PixelFont.draw_centered(image, "SINTA", 6, RED.darkened(0.2))
+	return _finish(image)
+
+
+## The Patintero court in chalk, on the BRIEF section 7 grid: 13 rows x 7 columns of 8 px cells.
+## Rows run along x. Frame, defender lines on rows 3, 6 and 9, and the centre-column line.
+## Worn: a few chalk pixels are missing. 104x56.
+static func chalk_patintero() -> ImageTexture:
+	var image: Image = _blank(104, 56)
+	_frame(image, Rect2i(0, 0, 104, 56), CHALK)
+	_frame(image, Rect2i(1, 1, 102, 54), CHALK)
+	for row: int in [3, 6, 9]:
+		_rect(image, Rect2i(row * 8 + 3, 0, 2, 56), CHALK)
+	_rect(image, Rect2i(0, 27, 104, 2), CHALK)
+	var rng: RandomNumberGenerator = _rng(151)
+	for _wear: int in range(60):
+		image.set_pixel(rng.randi_range(0, 103), rng.randi_range(0, 55), Color(0, 0, 0, 0))
+	return _finish(image)
+
+
+## Chalk piko grid, hopped from left to right: single, single, double, single, double, single. 64x32.
+static func piko_grid() -> ImageTexture:
+	var image: Image = _blank(64, 32)
+	var number: int = 1
+	for column: int in range(6):
+		var left: int = 1 + column * 10
+		var tops: Array[int] = [11]
+		if column == 2 or column == 4:
+			tops = [6, 16]
+		for top: int in tops:
+			_frame(image, Rect2i(left, top, 11, 11), CHALK)
+			PixelFont.draw(image, str(number), Vector2i(left + 4, top + 3), CHALK)
+			number += 1
+	return _finish(image)
+
+
+## A plant growing in an old tin can, on a transparent background.
+static func plant_in_can(can: Color) -> ImageTexture:
+	var image: Image = _blank(TILE, TILE)
+	var rng: RandomNumberGenerator = _rng(121)
+	for _leaf: int in range(9):
+		var at: Vector2i = Vector2i(rng.randi_range(4, 9), rng.randi_range(5, 9))
+		_rect(image, Rect2i(at, Vector2i(3, 2)), LEAF.lightened(rng.randf_range(-0.1, 0.3)))
+	for flower: Vector2i in [Vector2i(5, 6), Vector2i(9, 8)]:
+		image.set_pixelv(flower, RED)
+	_rect(image, Rect2i(5, 11, 6, 4), can)
+	_rect(image, Rect2i(5, 11, 6, 1), ZINC)
+	_rect(image, Rect2i(5, 13, 6, 1), can.lightened(0.3))
+	_rect(image, Rect2i(9, 12, 2, 3), can.darkened(0.25))
+	outline(image, INK)
+	return _finish(image)
+
+
+## A teks card lying on the ground, face up. 8x10, transparent corners.
+static func teks_card() -> ImageTexture:
+	var image: Image = _blank(8, 10)
+	_rect(image, Rect2i(1, 1, 6, 8), CREAM)
+	_rect(image, Rect2i(2, 2, 4, 4), RED)
+	_rect(image, Rect2i(3, 3, 2, 2), YELLOW)
+	outline(image, INK)
+	return _finish(image)
+
+
+## A little pile of teks cards. 16x8.
+static func teks_pile() -> ImageTexture:
+	var image: Image = _blank(16, 8)
+	var colors: Array[Color] = [BLUE, GREEN, PINK, YELLOW, RED]
+	for index: int in range(5):
+		_rect(image, Rect2i(2 + index * 2, 2 + (index % 2), 5, 4), colors[index])
+		_rect(image, Rect2i(2 + index * 2, 2 + (index % 2), 5, 1), colors[index].lightened(0.4))
+	outline(image, INK)
+	return _finish(image)
+
+
+static func _frame(image: Image, rect: Rect2i, color: Color) -> void:
+	_rect(image, Rect2i(rect.position, Vector2i(rect.size.x, 1)), color)
+	_rect(image, Rect2i(rect.position.x, rect.end.y - 1, rect.size.x, 1), color)
+	_rect(image, Rect2i(rect.position, Vector2i(1, rect.size.y)), color)
+	_rect(image, Rect2i(rect.end.x - 1, rect.position.y, 1, rect.size.y), color)
+
+
 static func outline(image: Image, color: Color) -> void:
 	var source: Image = image.duplicate() as Image
 	var bounds: Rect2i = Rect2i(Vector2i.ZERO, source.get_size())
@@ -180,4 +413,5 @@ static func _rect(image: Image, rect: Rect2i, color: Color) -> void:
 
 
 static func _finish(image: Image) -> ImageTexture:
+	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)

@@ -16,7 +16,7 @@ var _tween: Tween = null
 
 @onready var _counter_label: Label = %CounterLabel
 @onready var _progress: ProgressBar = %Progress
-@onready var _banner: Label = %Banner
+@onready var _banner: Control = %BannerBox
 @onready var _page_label: Label = %PageLabel
 @onready var _grid: GridContainer = %CardGrid
 @onready var _prev_btn: Button = %PrevBtn
@@ -25,11 +25,16 @@ var _tween: Tween = null
 
 func _ready() -> void:
 	KantoTheme.apply(self)
-	_banner.add_theme_color_override("font_color", KantoTheme.GOLD)
-	_banner.add_theme_color_override("font_outline_color", KantoTheme.INK)
-	_banner.add_theme_constant_override("outline_size", 8)
-	_progress.add_theme_stylebox_override("background", _box(KantoTheme.PAPER_DARK, KantoTheme.INK, 3))
-	_progress.add_theme_stylebox_override("fill", _box(KantoTheme.TEAL, KantoTheme.INK, 3))
+	(%TitleIcon as TextureRect).texture = PixelIcons.icon("album", 4)
+	_banner.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.GOLD, 3, 6))
+	_prev_btn.icon = PixelIcons.icon("left", 2)
+	_next_btn.icon = PixelIcons.icon("right", 2)
+	_next_btn.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var bg: ColorRect = $Bg
+	var checker: Panel = Panel.new()
+	checker.add_theme_stylebox_override("panel", KantoTheme.checker_bg())
+	checker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.add_child(checker)
 	_sfx_player = AudioStreamPlayer.new()
 	add_child(_sfx_player)
 	if not ClassDB.class_exists(&"PogsAlbumView"):
@@ -107,54 +112,60 @@ func _make_card(entry: Dictionary) -> PanelContainer:
 	var is_unlocked: bool = bool(entry.get("unlocked", false))
 	var id_num: int = int(entry.get("id", 0))
 	var rarity_idx: int = _rarity_to_index(String(entry.get("rarity", "")))
-	var border: Color = KantoTheme.RARITY_COLORS[rarity_idx] if is_unlocked else KantoTheme.INK.lightened(0.5)
+	var accent: Color = KantoTheme.RARITY_COLORS[rarity_idx] if is_unlocked else KantoTheme.BROWN.lightened(0.3)
 
 	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(150, 150)
+	card.custom_minimum_size = Vector2(150, 128)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", _box(KantoTheme.PAPER if is_unlocked else KantoTheme.PAPER_DARK, border, 5))
-	if not is_unlocked:
-		card.modulate = Color(1, 1, 1, 0.7)
+	card.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.PAPER if is_unlocked else KantoTheme.PAPER_DARK, 3, 8, not is_unlocked))
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 2)
-	card.add_child(vbox)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(row)
 
+	var frame: PanelContainer = PanelContainer.new()
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.add_theme_stylebox_override("panel", KantoTheme.flat(accent.lightened(0.55) if is_unlocked else KantoTheme.PAPER_DARK.darkened(0.15), accent, 4, 4))
+	row.add_child(frame)
 	var tex_rect: TextureRect = TextureRect.new()
-	tex_rect.custom_minimum_size = Vector2(64, 64)
-	tex_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tex_rect.custom_minimum_size = Vector2(128, 128)  # 4x the 32px pog art
 	tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tex_rect.texture = PogFaces.texture_for(id_num, rarity_idx) if is_unlocked else PogFaces.locked_texture()
-	vbox.add_child(tex_rect)
+	frame.add_child(tex_rect)
 
-	vbox.add_child(_label("#%02d" % id_num, KantoTheme.INK, 18))
+	var info: VBoxContainer = VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	info.add_theme_constant_override("separation", 6)
+	row.add_child(info)
+	var num: Label = _label("#%02d" % id_num, KantoTheme.BROWN)
+	num.theme_type_variation = &"Heading"
+	num.add_theme_color_override("font_color", KantoTheme.BROWN)
+	info.add_child(num)
 	if is_unlocked:
-		vbox.add_child(_label(String(entry.get("name", "")), KantoTheme.INK, 18))
-		vbox.add_child(_label(String(entry.get("rarity", "")), border.darkened(0.25), 16))
+		var nm: Label = _label(String(entry.get("name", "")), KantoTheme.INK)
+		nm.add_theme_font_override("font", KantoTheme.font_bold())
+		info.add_child(nm)
+		var tag: PanelContainer = PanelContainer.new()
+		tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		tag.add_theme_stylebox_override("panel", KantoTheme.box(accent, 0, 3))
+		tag.add_child(_label(String(entry.get("rarity", "")), KantoTheme.INK if rarity_idx != 2 else KantoTheme.CREAM))
+		info.add_child(tag)
 	else:
-		vbox.add_child(_label("?", KantoTheme.INK, 18))
+		info.add_child(_label("???", KantoTheme.BROWN))
+		info.add_child(PixelIcons.rect("lock", 3))
 	return card
 
 
-func _label(text: String, color: Color, font_size: int) -> Label:
+func _label(text: String, color: Color) -> Label:
 	var lbl: Label = Label.new()
 	lbl.text = text
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.add_theme_color_override("font_color", color)
-	lbl.add_theme_font_size_override("font_size", font_size)
 	return lbl
-
-
-func _box(fill: Color, border: Color, border_px: int) -> StyleBoxFlat:
-	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = fill
-	s.border_color = border
-	s.set_border_width_all(border_px)
-	s.set_content_margin_all(6)
-	return s
 
 
 func _rarity_to_index(rarity: String) -> int:

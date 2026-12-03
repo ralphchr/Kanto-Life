@@ -4,7 +4,7 @@ extends CharacterBody3D
 
 @export var speed: float = 5.0
 ## Walkable area: position = (min x, min z), size = (width, depth), in world units.
-@export var bounds: Rect2 = Rect2(-17.0, -2.5, 36.0, 8.5)
+@export var bounds: Rect2 = Rect2(-17.0, -2.4, 36.0, 5.8)
 
 var _anim_sprite: AnimatedSprite3D = null
 var _facing: String = "down"
