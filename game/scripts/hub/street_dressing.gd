@@ -12,6 +12,8 @@ const DAY_SPRITE: Color = Color(1.0, 0.93, 0.86)
 var _kit: StreetKit
 var _is_night_lit: bool = false
 var _night_known: bool = false
+var _ambient_life: AmbientLife = null
+var _ambient_audio: AmbientAudio = null
 
 
 func _ready() -> void:
@@ -23,9 +25,19 @@ func _ready() -> void:
 	buildings.build(_spot_x(spots, &"bahay"), _spot_x(spots, &"store"), _spot_x(spots, &"shed"), _spot_x(spots, &"bench"))
 	StreetProps.new(_kit).build(court.position)
 	_ambient_kids()
+	_spawn_tambay(_spot_x(spots, &"bench"))
+	StreetMerger.merge_static(self, [&"Aso", &"Pusa", &"Jeepney", &"AmbientKids", &"AmbientLife", &"AmbientAudio"])
+
+	_ambient_life = AmbientLife.new()
+	_ambient_life.name = "AmbientLife"
+	add_child(_ambient_life)
+	_ambient_life.setup(self)
+
+	_ambient_audio = AmbientAudio.new()
+	_ambient_audio.name = "AmbientAudio"
+	add_child(_ambient_audio)
+
 	set_sunset_or_night(false)
-	# The characters are set up a frame later (StreetCamera); tint them once they exist.
-	await get_tree().process_frame
 	await get_tree().process_frame
 	_tint_sprites()
 
@@ -40,7 +52,29 @@ func set_sunset_or_night(lights_on: bool) -> void:
 		light.visible = lights_on
 	for material: StandardMaterial3D in _kit.night_mats:
 		material.emission_enabled = lights_on
+	if _ambient_life != null:
+		_ambient_life.set_night(lights_on)
+	if _ambient_audio != null:
+		_ambient_audio.set_night(lights_on)
 	_tint_sprites()
+
+
+func _spawn_tambay(bench_x: float) -> void:
+	var npcs: Node = get_node_or_null("../Npcs")
+	if npcs == null:
+		return
+	var npc_script: Script = load("res://scripts/hub/npc_patrol.gd") as Script
+	if npc_script == null:
+		return
+	var tambay: Node3D = Node3D.new()
+	tambay.name = "TambayNpc"
+	tambay.set_script(npc_script)
+	tambay.set("npc_id", &"tambay")
+	var pos: Vector3 = Vector3(bench_x + 1.15, StreetKit.SIDEWALK_TOP, StreetKit.FACADE_Z + 0.55)
+	tambay.set("point_a", pos)
+	tambay.set("point_b", pos)
+	tambay.set("speed", 0.0)
+	npcs.add_child(tambay)
 
 
 func _tint_sprites() -> void:

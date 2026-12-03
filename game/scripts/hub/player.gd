@@ -11,15 +11,16 @@ var _facing: String = "down"
 
 
 func _ready() -> void:
+	if not is_in_group(&"player"):
+		add_to_group(&"player")
 	var placeholder: Node3D = get_node_or_null("Sprite") as Node3D
 	if placeholder != null:
 		placeholder.visible = false
 	_anim_sprite = AnimatedSprite3D.new()
-	_anim_sprite.pixel_size = 1.0 / 16.0
-	_anim_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_anim_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_anim_sprite.sprite_frames = PixelSprites.character_frames(PixelSprites.preset_look(&"player"))
-	_anim_sprite.position = Vector3(0.0, 0.75, 0.0)
+	BlockKit.stand_up(_anim_sprite, PixelSprites.KID_HEIGHT)
+	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT)
+	_anim_sprite.add_to_group(&"char_sprites")
 	add_child(_anim_sprite)
 	_anim_sprite.play(&"idle_down")
 

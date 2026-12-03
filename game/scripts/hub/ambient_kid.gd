@@ -95,4 +95,5 @@ func _process(delta: float) -> void:
 			else:
 				_prop.position = flick_to
 		Act.WAIT:
-			pass
+			if not _sprite.is_playing():
+				_sprite.play(&"idle_down")

@@ -16,16 +16,23 @@ func _ready() -> void:
 	position = point_a
 	_target = point_b
 	_sprite = AnimatedSprite3D.new()
-	_sprite.pixel_size = 1.0 / 16.0
-	_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_sprite.sprite_frames = PixelSprites.character_frames(PixelSprites.preset_look(npc_id))
-	_sprite.position = Vector3(0.0, 0.75, 0.0)
+	BlockKit.stand_up(_sprite, PixelSprites.KID_HEIGHT)
+	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT)
+	_sprite.add_to_group(&"char_sprites")
 	add_child(_sprite)
 	_sprite.play(&"idle_down")
 
+	var bubble: SpeechBubble = SpeechBubble.new()
+	bubble.npc_id = npc_id
+	add_child(bubble)
+
 
 func _process(delta: float) -> void:
+	if speed <= 0.0 or point_a.is_equal_approx(point_b):
+		if _sprite != null and _sprite.animation != &"idle_down":
+			_sprite.play(&"idle_down")
+		return
 	if _wait_timer > 0.0:
 		_wait_timer -= delta
 		if _sprite != null and _sprite.animation != &"idle_down":

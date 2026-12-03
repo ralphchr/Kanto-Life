@@ -336,9 +336,6 @@ func _foreground() -> void:
 		for rail_y: float in [0.35, 0.68]:
 			k.box(Vector3(2.9, 0.09, 0.06), Vector3(start + 1.4, rail_y, 6.46), k.wood)
 	for x: float in [-20.0, -11.0, -1.0, 11.0, 19.5]:
-		var size: float = k.rng.randf_range(0.9, 1.3)
-		for lump: int in range(4):
-			var offset: Vector3 = Vector3(k.rng.randf_range(-0.6, 0.6), 0.3 + lump * 0.2, k.rng.randf_range(-0.3, 0.3)) * size
-			var side: float = (1.0 - lump * 0.14) * size
-			k.box(Vector3(side, side * 0.7, side), Vector3(x, 0.0, 6.9) + offset, k.leaves, Vector3(0.0, k.rng.randf_range(0.0, 45.0), 0.0))
+		var size: float = k.rng.randf_range(0.75, 1.0)
+		TreeKit.banana_plant(k, Vector3(x, 0.0, 6.8), size)
 	k.end_group()

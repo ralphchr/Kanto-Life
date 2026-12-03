@@ -28,6 +28,8 @@ static func preset_look(id: StringName) -> CharacterLook:
 			return CharacterLook.make(Color("e2b28a"), Color("4a3222"), Color("3f8a62"), Color("4a4450"), 0, false)
 		&"ineng":
 			return CharacterLook.make(Color("be7e52"), Color("1a1020"), Color("e8809a"), Color("2f4a7a"), 1, false)
+		&"tambay":
+			return CharacterLook.make(Color("b6784a"), Color("1e1612"), Color("f4ecd8"), Color("3f8a62"), 3, true)
 		_:
 			return CharacterLook.make(Color("c68a5a"), Color("1e1612"), Color("c23a2e"), Color("2f5a9a"), 0, false)
 
