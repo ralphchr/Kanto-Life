@@ -4,12 +4,16 @@ extends Node3D
 @export var npc_id: StringName = &"buboy"
 @export var point_a: Vector3 = Vector3(-6.0, 0.0, 0.0)
 @export var point_b: Vector3 = Vector3(6.0, 0.0, 0.0)
-@export var speed: float = 1.6
+@export var speed: float = 1.3
 @export var pause_seconds: float = 0.8
 
 var _target: Vector3 = Vector3.ZERO
 var _wait_timer: float = 0.0
+## Ease in after a pause and ease out into the end point, units/s per second.
+const ACCEL: float = 6.0
+
 var _sprite: AnimatedSprite3D = null
+var _current: float = 0.0
 
 
 func _ready() -> void:
@@ -43,14 +47,17 @@ func _process(delta: float) -> void:
 
 	var to_target: Vector3 = _target - position
 	var dist: float = to_target.length()
-	if dist <= speed * delta:
+	_current = move_toward(_current, minf(speed, sqrt(2.0 * ACCEL * dist)), ACCEL * delta)
+	if dist <= maxf(_current * delta, 0.02):
 		position = _target
 		_target = point_a if _target.is_equal_approx(point_b) else point_b
 		_wait_timer = pause_seconds
+		_current = 0.0
 		return
 
-	position += to_target.normalized() * speed * delta
+	position += to_target.normalized() * _current * delta
 	if _sprite != null:
 		var anim: StringName = &"walk_right" if to_target.x >= 0.0 else &"walk_left"
 		if _sprite.animation != anim:
 			_sprite.play(anim)
+		_sprite.speed_scale = HubPlayer.walk_scale(_current)
