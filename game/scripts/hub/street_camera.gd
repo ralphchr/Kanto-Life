@@ -25,7 +25,6 @@ func _ready() -> void:
 	if target != null:
 		_focus_x = clampf(target.position.x, -LIMIT_X, LIMIT_X)
 	_apply()
-	_stand_characters_up.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -46,20 +45,3 @@ func _apply() -> void:
 	var pitch: float = deg_to_rad(PITCH_DEGREES)
 	rotation = Vector3(-pitch, 0.0, 0.0)
 	position = Vector3(_focus_x, FOCUS.y + sin(pitch) * DISTANCE, FOCUS.z + cos(pitch) * DISTANCE)
-
-
-## Sprites made by the player and NPC scripts get raised so their feet touch the ground at this
-## pitch, and each character gets a shadow. They join the group StreetDressing tints at night.
-func _stand_characters_up() -> void:
-	var characters: Array[Node] = []
-	if target != null:
-		characters.append(target)
-	var npcs: Node = get_parent().get_node_or_null("Npcs")
-	if npcs != null:
-		characters.append_array(npcs.get_children())
-	for character: Node in characters:
-		for child: Node in character.get_children():
-			if child is AnimatedSprite3D:
-				BlockKit.stand_up(child as AnimatedSprite3D, CHARACTER_HEIGHT_PX)
-				child.add_to_group(&"char_sprites")
-		BlockKit.add_shadow(character as Node3D, CHARACTER_HEIGHT_PX)

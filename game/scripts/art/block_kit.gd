@@ -106,8 +106,8 @@ static func hoop(parent: Node3D, post_at: Vector3) -> void:
 ## Sets a sprite up as a pixel-art cut-out standing on its parent's origin. It faces the camera
 ## squarely, so its pixels never skew, and is raised so its bottom edge lines up with the ground
 ## while its top leans back only half a height into whatever is behind.
-static func stand_up(sprite: SpriteBase3D, height_px: int) -> void:
-	sprite.pixel_size = PIXEL_SIZE
+static func stand_up(sprite: SpriteBase3D, height_px: int, px_size: float = PIXEL_SIZE) -> void:
+	sprite.pixel_size = px_size
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	# Cut out, not blended, so the sprite writes depth and depth of field treats it correctly.
@@ -116,14 +116,14 @@ static func stand_up(sprite: SpriteBase3D, height_px: int) -> void:
 	sprite.modulate = Color(1.0, 0.93, 0.86)
 	# A camera-facing quad throws a detached shadow; add_shadow() gives characters a proper one.
 	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	sprite.position.y = height_px * PIXEL_SIZE / 2.0 / cos(deg_to_rad(StreetCamera.PITCH_DEGREES))
+	sprite.position.y = height_px * px_size / 2.0 / cos(deg_to_rad(StreetCamera.PITCH_DEGREES))
 
 
 ## An unseen body that throws a character's long evening shadow from its feet.
-static func add_shadow(character: Node3D, height_px: int) -> void:
+static func add_shadow(character: Node3D, height_px: int, px_size: float = PIXEL_SIZE) -> void:
 	var mesh := CapsuleMesh.new()
 	mesh.radius = 0.22
-	mesh.height = height_px * PIXEL_SIZE * 0.85
+	mesh.height = height_px * px_size * 0.85
 	var body := MeshInstance3D.new()
 	body.mesh = mesh
 	body.position.y = mesh.height / 2.0

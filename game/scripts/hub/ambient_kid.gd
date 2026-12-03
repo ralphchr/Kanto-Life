@@ -28,7 +28,7 @@ var flick_to: Vector3 = Vector3(0.8, 0.1, 0.05)
 
 var _time: float = 0.0
 var _sprite: AnimatedSprite3D = AnimatedSprite3D.new()
-var _prop: Sprite3D = Sprite3D.new()
+var _prop: Sprite3D = null
 
 
 ## Length of the walk along the points, one way.
@@ -54,13 +54,14 @@ static func patrol_position(points: PackedVector3Array, distance: float) -> Vect
 
 
 func _ready() -> void:
-	BlockKit.stand_up(_sprite, PixelSprites.KID_HEIGHT)
-	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT)
+	BlockKit.stand_up(_sprite, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
+	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
 	_sprite.sprite_frames = PixelSprites.character_frames(look)
 	_sprite.animation = &"idle_down"
 	add_child(_sprite)
 	_sprite.add_to_group(&"char_sprites")
 	if prop_texture != null:
+		_prop = Sprite3D.new()
 		_prop.texture = prop_texture
 		_prop.pixel_size = PROP_PIXEL_SIZE
 		_prop.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -95,4 +96,5 @@ func _process(delta: float) -> void:
 			else:
 				_prop.position = flick_to
 		Act.WAIT:
-			pass
+			if not _sprite.is_playing():
+				_sprite.play(&"idle_down")
