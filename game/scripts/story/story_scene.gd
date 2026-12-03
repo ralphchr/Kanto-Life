@@ -267,7 +267,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var click: bool = event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
 		and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
-	if _box.visible and (click or event.is_action_pressed("ui_accept")):
+	if _box.visible and (click or event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
 		get_viewport().set_input_as_handled()
 		if _typing:
 			finish_caption()

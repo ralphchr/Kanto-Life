@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Kanto Life"
-run/main_scene="res://scenes/hub/hub.tscn"
+run/main_scene="res://scenes/flow/title_flow.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 
 [display]

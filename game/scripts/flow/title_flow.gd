@@ -1,0 +1,90 @@
+extends Control
+## Main scene: title screen -> intro story -> hub. The title and story views stay view-only.
+## There is no save system yet, so Continue stays disabled.
+
+const ScreenFlow = preload("res://scripts/flow/screen_flow.gd")
+const TITLE_SCENE: PackedScene = preload("res://scenes/title/title.tscn")
+const STORY_SCENE: PackedScene = preload("res://scenes/story/story_scene.tscn")
+const HUB_PATH: String = "res://scenes/hub/hub.tscn"
+const SPEAKER: String = "Ako"
+const LINES: Array[String] = [
+	"Bakasyon na! Isang buong tag-init sa kanto.",
+	"May ₱50 at 10 pogs ako. Sapat na iyon... sa ngayon.",
+	"Kukumpletuhin ko ang album, 30 pogs. Tara na!",
+]
+
+var _title: Control = null
+var _story: Control = null
+var _line: int = 0
+var _starting: bool = false
+var _leaving: bool = false
+var _cancelled: bool = false
+
+
+func _ready() -> void:
+	_title = TITLE_SCENE.instantiate() as Control
+	_title.connect("sfx", _on_title_sfx)
+	_title.connect("start_pressed", _on_start_pressed)
+	_title.connect("quit_pressed", func() -> void: get_tree().quit())
+	add_child(_title)
+	_title.call("set_can_continue", false)
+	SoundBank.play_music(&"bgm_hub_day", self)
+
+
+## One sound per press: buttons confirm, closing a panel cancels (the Balik button reports both).
+func _on_title_sfx(id: StringName) -> void:
+	match id:
+		&"ui_hover":
+			SoundBank.play_sfx(id, self)
+		&"ui_close":
+			_cancelled = true
+			set_deferred("_cancelled", false)
+			SoundBank.play_sfx(&"ui_cancel", self)
+		&"ui_click":
+			if not _cancelled:
+				SoundBank.play_sfx(&"ui_confirm", self)
+
+
+func _on_start_pressed() -> void:
+	if _starting:
+		return
+	_starting = true
+	var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
+	await fx.play_in(&"fade")
+	_title.queue_free()
+	SoundBank.stop_music()
+	_story = STORY_SCENE.instantiate() as Control
+	_story.connect("sfx", _on_story_sfx)
+	_story.connect("caption_finished", func() -> void: _story.call("advance_hint", true))
+	_story.connect("advance_pressed", _on_advance_pressed)
+	_story.connect("skip_pressed", _go_to_hub)
+	add_child(_story)
+	_story.mouse_filter = Control.MOUSE_FILTER_IGNORE  # otherwise it eats the click before it can advance
+	_story.call("show_scene", &"intro")  # paints the art (about 1 s) while the screen is covered
+	await get_tree().process_frame
+	await get_tree().process_frame
+	SoundBank.play_music(&"bgm_story_intro", self)
+	await fx.play_out(&"fade")
+	fx.queue_free()
+	_story.call("show_caption", LINES[0], SPEAKER)
+
+
+## The intro music is already the stinger, so the view's own sting would double it.
+func _on_story_sfx(id: StringName) -> void:
+	if id != &"story_sting_intro":
+		SoundBank.play_sfx(id, self)
+
+
+func _on_advance_pressed() -> void:
+	_line += 1
+	if _line < LINES.size():
+		_story.call("show_caption", LINES[_line], SPEAKER)
+	else:
+		_go_to_hub()
+
+
+func _go_to_hub() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	ScreenFlow.change_scene(get_tree(), HUB_PATH)
