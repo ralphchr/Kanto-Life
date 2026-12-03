@@ -1,0 +1,82 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/pogs/pog_stage.gd" id="1_stage"]
+
+[sub_resource type="Environment" id="Environment_pog"]
+background_mode = 1
+background_color = Color(0.24, 0.18, 0.15, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.95, 0.88, 0.78, 1)
+ambient_light_energy = 0.65
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_table"]
+roughness = 1.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_table"]
+material = SubResource("StandardMaterial3D_table")
+size = Vector2(14, 14)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_slammer"]
+albedo_color = Color(0.88, 0.66, 0.22, 1)
+metallic = 0.45
+roughness = 0.38
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_slammer"]
+material = SubResource("StandardMaterial3D_slammer")
+top_radius = 0.22
+bottom_radius = 0.22
+height = 0.06
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_aim"]
+shading_mode = 0
+albedo_color = Color(0.94, 0.72, 0.22, 1)
+
+[sub_resource type="TorusMesh" id="TorusMesh_aim"]
+material = SubResource("StandardMaterial3D_aim")
+inner_radius = 0.15
+outer_radius = 0.20
+rings = 24
+ring_segments = 6
+
+[node name="PogStage" type="SubViewportContainer"]
+custom_minimum_size = Vector2(640, 260)
+texture_filter = 1
+stretch = true
+stretch_shrink = 2
+script = ExtResource("1_stage")
+
+[node name="SubViewport" type="SubViewport" parent="."]
+own_world_3d = true
+handle_input_locally = false
+size = Vector2i(320, 130)
+render_target_update_mode = 4
+
+[node name="Stage3D" type="Node3D" parent="SubViewport"]
+
+[node name="Camera3D" type="Camera3D" parent="SubViewport/Stage3D"]
+transform = Transform3D(1, 0, 0, 0, 0.743145, 0.669131, 0, -0.669131, 0.743145, 0, 1.85, 1.95)
+current = true
+fov = 42.0
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="SubViewport/Stage3D"]
+transform = Transform3D(0.848048, 0.417177, -0.326699, 0, 0.615661, 0.788011, 0.529919, -0.667794, 0.522126, -1.5, 3, 1)
+light_color = Color(1, 0.9, 0.76, 1)
+light_energy = 1.35
+shadow_enabled = true
+directional_shadow_max_distance = 10.0
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="SubViewport/Stage3D"]
+environment = SubResource("Environment_pog")
+
+[node name="Table" type="MeshInstance3D" parent="SubViewport/Stage3D"]
+mesh = SubResource("PlaneMesh_table")
+
+[node name="Pogs" type="Node3D" parent="SubViewport/Stage3D"]
+
+[node name="Slammer" type="MeshInstance3D" parent="SubViewport/Stage3D"]
+visible = false
+mesh = SubResource("CylinderMesh_slammer")
+
+[node name="AimRing" type="MeshInstance3D" parent="SubViewport/Stage3D"]
+visible = false
+mesh = SubResource("TorusMesh_aim")
