@@ -18,8 +18,8 @@ func _ready() -> void:
 		placeholder.visible = false
 	_anim_sprite = AnimatedSprite3D.new()
 	_anim_sprite.sprite_frames = PixelSprites.character_frames(PixelSprites.preset_look(&"player"))
-	BlockKit.stand_up(_anim_sprite, PixelSprites.KID_HEIGHT)
-	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT)
+	BlockKit.stand_up(_anim_sprite, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
+	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
 	_anim_sprite.add_to_group(&"char_sprites")
 	add_child(_anim_sprite)
 	_anim_sprite.play(&"idle_down")

@@ -188,9 +188,9 @@ func _update_jeepney_fade(delta: float) -> void:
 	var player: Node3D = get_tree().get_first_node_in_group(&"player") as Node3D
 	if player != null:
 		chars.append(player)
-	var hub: Node = get_tree().current_scene
-	if hub != null:
-		var npcs: Node = hub.get_node_or_null("Npcs")
+	var street_root: Node = get_parent()
+	if street_root != null and street_root.get_parent() != null:
+		var npcs: Node = street_root.get_parent().get_node_or_null("Npcs")
 		if npcs != null:
 			chars.append_array(npcs.get_children())
 	for c: Node in chars:

@@ -11,11 +11,15 @@ static func merge_static(root: Node3D, exclude_groups: Array[StringName]) -> int
 	merged_container.name = "MergedStreet"
 	root.add_child(merged_container)
 
+	var before_count: int = 0
 	var removed_count: int = 0
+	var created_count: int = 0
 	for key: String in buckets.keys():
 		var bucket: Dictionary = buckets[key] as Dictionary
 		var list: Array = bucket["meshes"] as Array
+		before_count += list.size()
 		if list.size() < 2:
+			created_count += list.size()
 			continue
 		var st: SurfaceTool = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -31,6 +35,8 @@ static func merge_static(root: Node3D, exclude_groups: Array[StringName]) -> int
 		combined.material_override = bucket["mat"] as Material
 		combined.cast_shadow = int(bucket["shadow"]) as GeometryInstance3D.ShadowCastingSetting
 		merged_container.add_child(combined)
+		created_count += 1
+	print("StreetMerger: %d static meshes -> %d merged meshes (removed %d)" % [before_count, created_count, removed_count])
 	return removed_count
 
 

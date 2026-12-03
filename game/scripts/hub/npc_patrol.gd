@@ -15,10 +15,12 @@ var _sprite: AnimatedSprite3D = null
 func _ready() -> void:
 	position = point_a
 	_target = point_b
+	var look: CharacterLook = PixelSprites.preset_look(npc_id)
+	var height_px: int = PixelSprites.ADULT_HEIGHT if look.is_adult else PixelSprites.KID_HEIGHT
 	_sprite = AnimatedSprite3D.new()
-	_sprite.sprite_frames = PixelSprites.character_frames(PixelSprites.preset_look(npc_id))
-	BlockKit.stand_up(_sprite, PixelSprites.KID_HEIGHT)
-	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT)
+	_sprite.sprite_frames = PixelSprites.character_frames(look)
+	BlockKit.stand_up(_sprite, height_px, PixelSprites.PIXEL_SIZE)
+	BlockKit.add_shadow(self, height_px, PixelSprites.PIXEL_SIZE)
 	_sprite.add_to_group(&"char_sprites")
 	add_child(_sprite)
 	_sprite.play(&"idle_down")

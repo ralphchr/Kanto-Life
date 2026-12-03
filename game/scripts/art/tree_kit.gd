@@ -69,13 +69,13 @@ static func mango_tree(k: StreetKit, at: Vector3, scale: float = 1.0) -> void:
 ## Banana plant: green pseudostem + 5 drooping broad leaf quads.
 static func banana_plant(k: StreetKit, at: Vector3, scale: float = 1.0) -> void:
 	_ensure_materials()
-	k.cylinder(0.11 * scale, 1.3 * scale, at + Vector3(0.0, 0.65 * scale, 0.0), _mat_stem)
-	var top: Vector3 = at + Vector3(0.0, 1.3 * scale, 0.0)
+	k.cylinder(0.11 * scale, 1.1 * scale, at + Vector3(0.0, 0.55 * scale, 0.0), _mat_stem)
+	var top: Vector3 = at + Vector3(0.0, 1.1 * scale, 0.0)
 	for i: int in range(5):
 		var yaw: float = i * 72.0 + 18.0
 		var dir: Vector3 = Vector3(cos(deg_to_rad(yaw)), 0.0, sin(deg_to_rad(yaw)))
-		k.quad(Vector2(1.5 * scale, 0.75 * scale), top + dir * (0.65 * scale),
-			_mat_banana, Vector3(-25.0, -yaw + 90.0, 0.0))
+		k.quad(Vector2(1.35 * scale, 0.68 * scale), top + dir * (0.55 * scale),
+			_mat_banana, Vector3(-12.0, -yaw + 90.0, 0.0))
 
 
 ## Bamboo clump: 5 slender culms + wispy leaf sprays.

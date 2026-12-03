@@ -52,7 +52,7 @@ func bush(at: Vector3, size: float) -> void:
 # ---------------------------------------------------------------- ground and ends
 
 func _ground() -> void:
-	k.begin_group("Ground")
+	var ground_group: Node3D = k.begin_group("Ground")
 	var grass: StandardMaterial3D = BlockKit.tiled(PixelTextures.grass())
 	var dirt: StandardMaterial3D = BlockKit.tiled(PixelTextures.dirt())
 	var sidewalk: StandardMaterial3D = BlockKit.tiled(PixelTextures.sidewalk())
@@ -73,6 +73,9 @@ func _ground() -> void:
 	for at: Vector2 in [Vector2(-17.5, 0.2), Vector2(-16.5, 0.2), Vector2(-4.5, 3.4), Vector2(-3.5, 3.4),
 			Vector2(0.5, 0.0), Vector2(8.5, 1.1), Vector2(9.5, 1.1), Vector2(18.5, 3.9)]:
 		k.box(Vector3(1.0, 0.01, 1.0), Vector3(at.x, 0.004, at.y), cracked)
+	for child: Node in ground_group.get_children():
+		if child is GeometryInstance3D:
+			(child as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	k.end_group()
 
 
