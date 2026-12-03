@@ -145,23 +145,50 @@ Three variants each; `step_road` / `step_sidewalk` / `step_grass` are the plain 
 ### Original ids kept for the Pogs screens
 `pickup`, `buy` (plus `slam`, `flip`, `win_pog`, `ui_move`, `ui_confirm`, `ui_back` above).
 
-## Music (`game/assets/audio/music/`, 22.05 kHz mono)
+## Music (`game/assets/audio/music/`, 16 kHz mono, 16-bit WAV)
 
-| id | length | loops | mood |
-|---|---|---|---|
-| bgm_hub_day | 20.0 s | yes | relaxed afternoon, plucked strings |
-| bgm_hub_night | 20.0 s | yes | soft, a little melancholy |
-| bgm_minigame | 16.0 s | yes | upbeat (Patintero, Bunot-Bunot) |
-| bgm_store | 17.1 s | yes | jaunty |
-| bgm_pogs | 16.6 s | yes | tense but fun |
-| bgm_story_intro | 7.5 s | no | hopeful, bakasyon begins |
-| bgm_story_ending | 7.8 s | no | fiesta finale |
+Hand-written scores (`game/scripts/audio/music_score.gd`: melodies and chord charts as text) played by
+synthesized instruments (`music_voices.gd`: Karplus-Strong bandurria, guitar, ukulele and pizzicato; marimba, kalimba and
+bells as modal synthesis; warm bass, airy pad, kulintang-style gong, shaker, woodblock, soft kick and rim) and mixed by
+`music_synth.gd` (swing, seeded humanization of a few ms and a few percent, chorus, a small room reverb, loudness
+about -20 dBFS RMS, soft limiter so peaks stay under -2 dBFS). Rendering is deterministic.
+The loops are built circularly: whatever rings past the last bar (notes, reverb, chorus) is added onto the start, so the loop
+point is an overlap rather than a cut.
 
-After editing `music_synth.gd`, re-bake:
+| id | length | loops | key / bpm | bars | feel |
+|---|---|---|---|---|---|
+| bgm_hub_day | 73.8 s | yes | C major / 104, swing | 32 | sunny afternoon: bandurria + marimba call and response, strummed ukulele, walking bass, shaker |
+| bgm_hub_night | 73.8 s | yes | C major (Am centered) / 104 | 32 | same melody, thinned, soft bell + pad + slow nylon arpeggios, half-note bass, minor-tinged chords (Am7, Dm7, Fm) |
+| bgm_store | 60.0 s | yes | F major / 128, light swing | 32 | jaunty: kalimba lead, pizzicato chops, woodblock |
+| bgm_minigame | 60.0 s | yes | G major / 128 | 32 | upbeat and cheeky (Bunot-Bunot, Patintero): staccato marimba and bandurria, kick and rim |
+| bgm_pogs | 60.0 s | yes | A minor / 128 | 32 | tense but fun: riff, ticking woodblock that gets faster each section, sixteenth-note rising bridge |
+| bgm_title | 32.0 s | yes | C major / 120 | 16 | main-menu theme: the hub melody with the full band |
+| bgm_story_intro | 12.3 s | no | C major / 112 | 5 | hopeful: rising kalimba motif that resolves, bell, pad |
+| bgm_story_ending | 14.4 s | no | C major / 120 | 6 | fiesta: band builds layer by layer, gong, then a bell and crackle fireworks tail |
+
+Form of the 32-bar loops (bars from 1): **A** 1-8, **A'** 9-16 (ornamented, passing chords), **B** 17-24 (new tune, gong at bar 17,
+loudest), **A** 25-28, **bridge** 29-32 (turns back to bar 1). The pogs bridge is a rising crescendo. Each score function in
+`music_score.gd` has its own section map in a comment block.
+
+`bgm_title` is not played by anything yet: the title flow still starts `bgm_hub_day`. `bgm_hub_day` and `bgm_hub_night` have the same
+tempo, key, length and bar grid, so they crossfade in step:
+
+```gdscript
+SoundBank.crossfade_music(&"bgm_hub_night", self, 3.0)   # 2 to 4 s equal-power fade; the new track starts at the same point of the bar
+SoundBank.duck_music()                                  # music down 6 dB for 0.4 s, then back (story captions, stingers)
+SoundBank.duck_music(-9.0, 1.0)                         # custom depth and hold time
+```
+
+The size limit (12 MB for the whole folder) is why the rate is 16 kHz: 8 tracks of 60 to 74 s at 22 kHz would be about 17 MB.
+Total now: 12.37 MB (11.79 MiB).
+
+After editing the music scripts, re-bake (about 30 s per long track; the tracks can be baked in parallel by passing an id after `--`):
 
 ```sh
 godot --headless --path game --script res://scripts/tools/bake_music.gd
+godot --headless --path game --script res://scripts/tools/bake_music.gd -- bgm_pogs
 godot --headless --path game --import
 ```
 
-Keep the `.wav.import` files committed: they turn off compression and set the loop mode.
+Keep the `.wav.import` files committed: they turn off compression and set the loop mode (loops: loop forward; the importer
+default for a new file is IMA-ADPCM compression, so check `compress/mode=0` for any new track).
