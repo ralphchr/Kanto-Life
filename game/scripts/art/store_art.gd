@@ -527,13 +527,13 @@ static func customer_texture(variant: int) -> Texture2D:
 static func _customer_look(variant: int) -> CharacterLook:
 	match posmod(variant, CUSTOMER_VARIANTS):
 		0:
-			return CharacterLook.make(Color("c68a5a"), Color("1e1612"), Color("3fa0d8"), Color("c23a2e"), 2, false)
+			return PixelSprites.preset_look(&"customer_0")
 		1:
-			return CharacterLook.make(Color("e2b28a"), Color("3a2418"), Color("b86ad8"), Color("f0b838"), 1, false)
+			return PixelSprites.preset_look(&"customer_1")
 		2:
-			return CharacterLook.make(Color("a8683e"), Color("1a1020"), Color("e8e0c8"), Color("4a5a8a"), 0, true)
+			return PixelSprites.preset_look(&"customer_2")
 		_:
-			return CharacterLook.make(Color("d09a68"), Color("4a3222"), Color("e8605a"), Color("2f7a62"), 1, true)
+			return PixelSprites.preset_look(&"customer_3")
 
 
 # ================================================================ the window

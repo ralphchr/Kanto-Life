@@ -245,8 +245,8 @@ static func _long_shadow(img: Image, spr: Image, feet: Vector2i, kx: float, ky: 
 
 static func _neighbors(pose: int) -> Image:
 	var img: Image = _blank()
-	var lola: CharacterLook = CharacterLook.make(Color("b8784a"), Color("c8c0b8"), Color("7a5aa8"), Color("4a3a6a"), 1, true)
-	var tito: CharacterLook = CharacterLook.make(Color("a8704a"), Color("1e1612"), Color("f0f0e0"), Color("5a5a6a"), 0, true)
+	var lola: CharacterLook = PixelSprites.preset_look(&"lola")
+	var tito: CharacterLook = PixelSprites.preset_look(&"tito")
 	var warm: Color = Color(Color("ff9c4a"), 0.12)
 	var rimc: Color = Color(Color("fff0b0"), 0.8)
 	# look, x, y offset, wave phase
