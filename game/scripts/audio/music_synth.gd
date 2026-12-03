@@ -1,37 +1,18 @@
 class_name MusicSynth
 extends RefCounted
-## Tiny chiptune / rondalla-style synth that renders the game's music (22.05 kHz mono).
-## Loops are rendered with wrap-around (notes ringing past the end continue at the start),
-## so the end flows into the start with no seam. Run game/scripts/tools/bake_music.gd to write the WAVs.
-## A piece = a few layers (arpeggio, bass, stabs, melody, drums) written as short note strings.
-## Melody text: "E5.2 G5.1 r.1" = note name + "." + length in eighth notes; "r" is a rest. 8 eighths = 1 bar.
+## Renders the game's music (16 kHz mono) from the hand-written scores in MusicScore, using the instruments in
+## MusicVoices. Seeded, so every render is identical. The slow part is done once by game/scripts/tools/bake_music.gd,
+## which writes the WAVs; SoundBank only renders at run time if a WAV is missing.
+##
+## Loops are built circularly: a note (or reverb / chorus tail) that rings past the last bar is added onto the
+## start of the loop (an overlap-add, which is the overlap-crossfade of a loop point), so the end flows into the
+## start with no seam. Stingers get a few extra seconds for their tail instead.
 
-const R: int = 22050
-const LOOPS: Array[StringName] = [&"bgm_hub_day", &"bgm_hub_night", &"bgm_minigame", &"bgm_store", &"bgm_pogs"]
+const R: int = MusicVoices.RATE
+const LOOPS: Array[StringName] = [&"bgm_hub_day", &"bgm_hub_night", &"bgm_store", &"bgm_minigame", &"bgm_pogs", &"bgm_title"]
 const STINGERS: Array[StringName] = [&"bgm_story_intro", &"bgm_story_ending"]
-
-# voices
-const PLUCK: int = 0  # bright rondalla-like pluck
-const PULSE: int = 1  # chiptune square lead
-const TRI: int = 2  # triangle bass
-const PAD: int = 3  # soft sine pad
-const SOFT: int = 4  # mellow pluck
-const BELL: int = 5  # bell
-
-# chords: [bass, tone1, tone2, tone3] as MIDI numbers
-const C_: Array = [36, 60, 64, 67]
-const AM: Array = [33, 57, 60, 64]
-const F_: Array = [41, 57, 60, 65]
-const G_: Array = [43, 59, 62, 67]
-const EM: Array = [40, 59, 64, 67]
-const DM: Array = [38, 57, 62, 65]
-const D_: Array = [38, 57, 62, 66]
-const BB: Array = [34, 58, 62, 65]
-const E_: Array = [40, 56, 59, 64]
-const C2: Array = [36, 55, 60, 64]
-const G2: Array = [43, 55, 59, 62]
-
-static var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+const TARGET_RMS: float = 0.1  # -20 dBFS
+const REVERB_LEVEL: float = 1.1  # puts the room about 13 dB under the dry sound (measured: 0.45 was 21 dB under, too faint)
 
 
 static func ids() -> Array[StringName]:
@@ -44,313 +25,177 @@ static func is_loop(id: StringName) -> bool:
 	return LOOPS.has(id)
 
 
+## Tempo, key, bars and form of a piece: {bpm, bars, key, form, swing, tail, loop}. Empty for an unknown id.
+static func info(id: StringName) -> Dictionary:
+	return MusicScore.meta(id)
+
+
 static func render(id: StringName) -> AudioStreamWAV:
 	if not ids().has(id):
 		return null
-	_rng.seed = hash(String(id))
-	var bpm: float = 100.0
-	var bars: int = 8
-	var tail: float = 0.0  # stingers only: extra seconds after the last bar
-	match id:
-		&"bgm_hub_day":
-			bpm = 96.0
-		&"bgm_hub_night":
-			bpm = 72.0
-			bars = 6
-		&"bgm_minigame":
-			bpm = 120.0
-		&"bgm_store":
-			bpm = 112.0
-		&"bgm_pogs":
-			bpm = 116.0
-		&"bgm_story_intro":
-			bpm = 120.0
-			bars = 3
-			tail = 1.5
-		&"bgm_story_ending":
-			bpm = 112.0
-			bars = 3
-			tail = 1.4
-	var loop: bool = is_loop(id)
-	var e: float = 30.0 / bpm  # one eighth note in seconds
-	var b: PackedFloat32Array = PackedFloat32Array()
-	b.resize(int((bars * 8 * e + tail) * R))
-	match id:
-		&"bgm_hub_day":
-			_hub_day(b, loop, bpm)
-		&"bgm_hub_night":
-			_hub_night(b, loop, bpm)
-		&"bgm_minigame":
-			_minigame(b, loop, bpm)
-		&"bgm_store":
-			_store(b, loop, bpm)
-		&"bgm_pogs":
-			_pogs(b, loop, bpm)
-		&"bgm_story_intro":
-			_intro(b, bpm)
-		&"bgm_story_ending":
-			_ending(b, bpm)
-	return _finish(b, loop)
+	var m: Dictionary = MusicScore.meta(id)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash(String(id))
+	var events: Array = MusicScore.events(id, rng)
+	var loop: bool = bool(m["loop"])
+	var spb: float = 60.0 / float(m["bpm"])
+	var swing: float = float(m["swing"])
+	var main_len: int = int(round(int(m["bars"]) * 4.0 * spb * R))
+	var n: int = main_len if loop else main_len + int(float(m["tail"]) * R)
+	var dry: PackedFloat32Array = PackedFloat32Array()
+	var send: PackedFloat32Array = PackedFloat32Array()
+	var chor: PackedFloat32Array = PackedFloat32Array()
+	dry.resize(n)
+	send.resize(n)
+	chor.resize(n)
+	for ev: Array in events:
+		var inst: int = int(ev[0])
+		var b0: float = float(ev[1])
+		var t: float = _warp(b0, swing) * spb
+		var d: float = (_warp(b0 + float(ev[2]), swing) - _warp(b0, swing)) * spb
+		var jitter: float = 0.003 if inst >= MusicVoices.SHAKER else 0.007  # humanization: a few ms either way
+		t += rng.randf_range(-jitter, jitter)
+		var vel: float = float(ev[4]) * (1.0 + rng.randf_range(-0.08, 0.08))
+		var s: PackedFloat32Array = MusicVoices.note(inst, float(ev[3]), d, vel, rng)
+		var g: Array = MusicVoices.MIX[inst]
+		_place(dry, send, chor, s, t, float(g[0]), float(g[1]), float(g[2]), loop)
+	var wet: PackedFloat32Array = _reverb(send, loop)
+	var chorus: PackedFloat32Array = _chorus(chor, loop)
+	for i: int in range(n):
+		dry[i] += wet[i] * REVERB_LEVEL + chorus[i] * 0.5
+	return _finish(dry, loop)
 
 
-# ---------------------------------------------------------------- pieces
-
-static func _hub_day(b: PackedFloat32Array, w: bool, bpm: float) -> void:
-	var ch: Array = [C_, AM, F_, G_, C_, EM, F_, G_]
-	_arp(b, w, bpm, 0, ch, [0, 1, 2, 4, 2, 1, 2, 1], 1.0, SOFT, 0.12)
-	_bass(b, w, bpm, 0, ch, [Vector3i(0, 3, 0), Vector3i(4, 3, 1)], TRI, 0.3)
-	_mel(b, w, bpm, 0, "E5.3 G5.1 E5.2 D5.2 C5.3 E5.1 D5.2 C5.2 A5.3 G5.1 F5.2 E5.2 D5.4 G5.2 B4.2 " \
-		+ "E5.3 G5.1 C6.2 B5.2 G5.3 E5.1 G5.2 A5.2 A5.2 G5.2 F5.2 E5.2 D5.4 B4.2 D5.2", PLUCK, 0.3)
-	_drums(b, w, bpm, 0, 8, "o.......o.......", "", "..o...o...o...o.")
+## Swing: the second half of every beat is delayed (0.5 = straight, 0.667 = triplet feel). Piecewise linear.
+static func _warp(beat: float, swing: float) -> float:
+	var b: float = floorf(beat)
+	var f: float = beat - b
+	if f < 0.5:
+		return b + f * (swing / 0.5)
+	return b + swing + (f - 0.5) * ((1.0 - swing) / 0.5)
 
 
-static func _hub_night(b: PackedFloat32Array, w: bool, bpm: float) -> void:
-	var ch: Array = [AM, F_, C2, G2, AM, F_]
-	_arp(b, w, bpm, 0, ch, [0, 1, 2, 1, 2, 1, 2, 4], 1.0, SOFT, 0.14)
-	_bass(b, w, bpm, 0, ch, [Vector3i(0, 8, 0)], TRI, 0.25)
-	_stab(b, w, bpm, 0, ch, [0], 8.0, PAD, 0.07)
-	_mel(b, w, bpm, 0, "E5.4 r.1 D5.1 C5.2 C5.4 A4.2 r.2 E5.3 G5.1 E5.2 r.2 D5.4 B4.2 r.2 " \
-		+ "C5.2 E5.2 A5.4 G5.4 F5.2 E5.2", BELL, 0.18)
-	_drums(b, w, bpm, 0, 6, "", "", "..o...o...o...o.")
+static func _place(dry: PackedFloat32Array, send: PackedFloat32Array, chor: PackedFloat32Array, s: PackedFloat32Array, t0: float,
+		gd: float, gs: float, gc: float, loop: bool) -> void:
+	var n: int = dry.size()
+	var j: int = int(round(t0 * R))
+	if loop:
+		j = posmod(j, n)
+	else:
+		j = maxi(j, 0)
+	for k: int in range(s.size()):
+		var i: int = j + k
+		if i >= n:
+			if not loop:
+				return
+			i -= n
+		var v: float = s[k]
+		dry[i] += v * gd
+		send[i] += v * gs
+		chor[i] += v * gc
 
 
-static func _minigame(b: PackedFloat32Array, w: bool, bpm: float) -> void:
-	var ch: Array = [G_, D_, EM, C_, G_, D_, C_, D_]
-	_arp(b, w, bpm, 0, ch, [0, 1, 2, 1, 0, 1, 2, 1, 0, 1, 2, 1, 4, 2, 1, 2], 0.5, PULSE, 0.05)
-	_bass(b, w, bpm, 0, ch, [Vector3i(0, 1, 0), Vector3i(1, 1, 2), Vector3i(2, 1, 0), Vector3i(3, 1, 1),
-		Vector3i(4, 1, 0), Vector3i(5, 1, 2), Vector3i(6, 1, 0), Vector3i(7, 1, 1)], TRI, 0.32)
-	_mel(b, w, bpm, 0, "B5.1 D6.1 B5.1 G5.1 A5.2 B5.2 A5.1 F#5.1 A5.1 D6.1 C#6.2 A5.2 " \
-		+ "G5.1 B5.1 E6.1 B5.1 G5.2 B5.2 E5.1 G5.1 C6.1 G5.1 E6.2 D6.2 " \
-		+ "B5.1 D6.1 G6.2 F#6.1 D6.1 B5.2 A5.1 D6.1 F#6.2 E6.1 D6.1 C#6.2 " \
-		+ "E6.2 C6.2 G5.2 E5.2 F#5.2 A5.2 D6.4", PULSE, 0.16)
-	_drums(b, w, bpm, 0, 8, "x...x...x...x...", "....x.......x...", "x.x.x.x.x.x.x.x.")
+# Small room: four damped comb filters into two allpasses (Schroeder). Loops run two passes so the tail wraps.
+static func _reverb(send: PackedFloat32Array, loop: bool) -> PackedFloat32Array:
+	var n: int = send.size()
+	var out: PackedFloat32Array = PackedFloat32Array()
+	out.resize(n)
+	var lens: Array[int] = [475, 594, 658, 699]
+	var bufs: Array[PackedFloat32Array] = []
+	var pos: Array[int] = [0, 0, 0, 0]
+	var damp: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	for l: int in lens:
+		var b: PackedFloat32Array = PackedFloat32Array()
+		b.resize(l)
+		bufs.append(b)
+	var ap1: PackedFloat32Array = PackedFloat32Array()
+	ap1.resize(80)
+	var ap2: PackedFloat32Array = PackedFloat32Array()
+	ap2.resize(27)
+	var p1: int = 0
+	var p2: int = 0
+	var passes: int = 2 if loop else 1
+	for pass_i: int in range(passes):
+		for i: int in range(n):
+			var x: float = send[i] * 0.25
+			var sum: float = 0.0
+			for c: int in range(4):
+				var y: float = bufs[c][pos[c]]
+				damp[c] = y * 0.7 + damp[c] * 0.3
+				bufs[c][pos[c]] = x + damp[c] * 0.74
+				sum += y
+				pos[c] += 1
+				if pos[c] == lens[c]:
+					pos[c] = 0
+			var a1: float = ap1[p1]
+			var v1: float = sum + a1 * 0.5
+			ap1[p1] = v1
+			var r1: float = a1 - v1 * 0.5
+			p1 += 1
+			if p1 == 80:
+				p1 = 0
+			var a2: float = ap2[p2]
+			var v2: float = r1 + a2 * 0.5
+			ap2[p2] = v2
+			p2 += 1
+			if p2 == 27:
+				p2 = 0
+			if pass_i == passes - 1:
+				out[i] = a2 - v2 * 0.5
+	return out
 
 
-static func _store(b: PackedFloat32Array, w: bool, bpm: float) -> void:
-	var ch: Array = [F_, C_, DM, BB, F_, C_, BB, C_]
-	_bass(b, w, bpm, 0, ch, [Vector3i(0, 1, 0), Vector3i(2, 1, 1), Vector3i(4, 1, 0), Vector3i(6, 1, 1)], TRI, 0.32)
-	_stab(b, w, bpm, 0, ch, [2, 6], 1.0, PLUCK, 0.1)
-	_mel(b, w, bpm, 0, "A5.1 C6.1 A5.1 F5.1 G5.1 A5.1 C6.2 G5.1 E5.1 G5.1 C6.1 B5.2 G5.2 " \
-		+ "F5.1 A5.1 D6.1 A5.1 F5.1 A5.1 D6.2 D6.1 C6.1 Bb5.1 A5.1 Bb5.2 D6.2 " \
-		+ "A5.1 C6.1 F6.2 E6.1 C6.1 A5.2 G5.1 C6.1 E6.2 D6.1 C6.1 G5.2 " \
-		+ "D6.2 Bb5.2 D6.2 F6.2 E6.1 D6.1 C6.1 B5.1 C6.4", PULSE, 0.14)
-	_drums(b, w, bpm, 0, 8, "o.......o.......", "....o.......o...", "x.x.x.x.x.x.x.x.")
-
-
-static func _pogs(b: PackedFloat32Array, w: bool, bpm: float) -> void:
-	var ch: Array = [AM, AM, F_, G_, AM, AM, F_, E_]
-	var pulse: Array = []
-	for k: int in range(8):
-		pulse.append(Vector3i(k, 1, 2 if k % 4 == 2 else 0))
-	_bass(b, w, bpm, 0, ch, pulse, TRI, 0.3)
-	_stab(b, w, bpm, 0, ch, [3, 6], 1.0, PULSE, 0.08)
-	_mel(b, w, bpm, 0, "A5.1 r.1 A5.1 C6.1 E6.2 D6.1 C6.1 B5.1 r.1 B5.1 D6.1 C6.2 A5.2 " \
-		+ "A5.1 r.1 A5.1 C6.1 F6.2 E6.1 C6.1 D6.1 r.1 D6.1 G6.1 F6.2 D6.2 " \
-		+ "A5.1 r.1 A5.1 C6.1 E6.2 D6.1 C6.1 E6.1 r.1 E6.1 C6.1 A5.2 C6.2 " \
-		+ "C6.2 A5.2 F5.2 A5.2 G#5.1 B5.1 E6.2 D6.2 B5.2", PULSE, 0.15)
-	_drums(b, w, bpm, 0, 8, "x..x..x...x..x..", "....x.......x...", "x.x.x.x.x.x.x.xx")
-
-
-static func _intro(b: PackedFloat32Array, bpm: float) -> void:
-	_arp(b, false, bpm, 0, [C_, F_], [0, 1, 2, 4, 2, 4, 5, 4], 1.0, PLUCK, 0.18)
-	_bass(b, false, bpm, 0, [C_, F_], [Vector3i(0, 3, 0), Vector3i(4, 3, 1)], TRI, 0.3)
-	_stab(b, false, bpm, 2, [C_], [0], 8.0, PAD, 0.12)
-	_bass(b, false, bpm, 2, [C_], [Vector3i(0, 8, 0)], TRI, 0.3)
-	_mel(b, false, bpm, 0, "E5.2 G5.2 C6.4 A5.2 C6.2 F6.4 E6.8", BELL, 0.3)
-	_kick_at(b, false, 0.0, 0.6)
-
-
-static func _ending(b: PackedFloat32Array, bpm: float) -> void:
-	var ch: Array = [F_, G_]
-	var last: float = 2.0 * 8.0 * 30.0 / bpm
-	_arp(b, false, bpm, 0, ch, [0, 1, 2, 1, 2, 1, 2, 4], 1.0, PLUCK, 0.18)
-	_bass(b, false, bpm, 0, ch, [Vector3i(0, 1, 0), Vector3i(2, 1, 1), Vector3i(4, 1, 0), Vector3i(6, 1, 1)], TRI, 0.32)
-	_drums(b, false, bpm, 0, 2, "x...x...x...x...", "....x.......x...", "x.x.x.x.x.x.x.x.")
-	_mel(b, false, bpm, 0, "A5.2 C6.2 F6.2 E6.2 D6.2 G6.2 B5.2 D6.2 C6.8", PULSE, 0.14)
-	_mel(b, false, bpm, 0, "A5.2 C6.2 F6.2 E6.2 D6.2 G6.2 B5.2 D6.2 C6.8", BELL, 0.14)
-	_stab(b, false, bpm, 2, [C_], [0], 8.0, PAD, 0.14)
-	_bass(b, false, bpm, 2, [C_], [Vector3i(0, 8, 0)], TRI, 0.3)
-	_kick_at(b, false, last, 0.8)
-	_noise_at(b, false, last, 0.9, 0.35, 0.6)
-	for k: int in range(8):
-		_note(b, false, last + 0.25 + k * 0.1, 0.3, 84 + (k * 4) % 12, BELL, 0.07)
-
-
-# ---------------------------------------------------------------- layers
-
-static func _tones(c: Array) -> Array:
-	return [c[1], c[2], c[3], int(c[1]) + 12, int(c[2]) + 12, int(c[3]) + 12]
-
-
-## pat holds an index into the chord's tones (0..5) or -1 for a rest, one entry every `step` eighths.
-static func _arp(b: PackedFloat32Array, w: bool, bpm: float, b0: int, chords: Array, pat: Array, step: float, voice: int, amp: float) -> void:
-	var e: float = 30.0 / bpm
-	for k: int in range(chords.size()):
-		var tones: Array = _tones(chords[k])
-		for j: int in range(pat.size()):
-			if int(pat[j]) >= 0:
-				_note(b, w, ((b0 + k) * 8 + j * step) * e, step * e * 0.9, int(tones[int(pat[j])]), voice, amp)
-
-
-## pat entries are Vector3i(position in eighths, length in eighths, kind 0 root / 1 fifth / 2 octave).
-static func _bass(b: PackedFloat32Array, w: bool, bpm: float, b0: int, chords: Array, pat: Array, voice: int, amp: float) -> void:
-	var e: float = 30.0 / bpm
-	var kinds: Array = [0, 7, 12]
-	for k: int in range(chords.size()):
-		var root: int = int(chords[k][0])
-		for p: Vector3i in pat:
-			_note(b, w, ((b0 + k) * 8 + p.x) * e, p.y * e * 0.9, root + int(kinds[p.z]), voice, amp)
-
-
-static func _stab(b: PackedFloat32Array, w: bool, bpm: float, b0: int, chords: Array, pos: Array, len_e: float, voice: int, amp: float) -> void:
-	var e: float = 30.0 / bpm
-	for k: int in range(chords.size()):
-		for p: int in pos:
-			for t: int in range(1, 4):
-				_note(b, w, ((b0 + k) * 8 + p) * e, len_e * e * 0.9, int(chords[k][t]), voice, amp)
-
-
-static func _mel(b: PackedFloat32Array, w: bool, bpm: float, b0: int, text: String, voice: int, amp: float) -> void:
-	var e: float = 30.0 / bpm
-	var pos: float = b0 * 8.0
-	for tok: String in text.split(" ", false):
-		var parts: PackedStringArray = tok.split(".")
-		var len_e: float = float(parts[1])
-		if parts[0] != "r":
-			_note(b, w, pos * e, len_e * e * 0.95, _midi(parts[0]), voice, amp)
-		pos += len_e
-
-
-## 16-character step strings (sixteenths): x = hit, o = soft hit, . = nothing; repeated for each bar.
-static func _drums(b: PackedFloat32Array, w: bool, bpm: float, b0: int, bars: int, kick: String, snare: String, hat: String) -> void:
-	var s: float = 15.0 / bpm  # one sixteenth
-	for bar: int in range(bars):
-		for j: int in range(16):
-			var t: float = ((b0 + bar) * 16 + j) * s
-			if kick.length() == 16 and kick[j] != ".":
-				_kick_at(b, w, t, 0.8 if kick[j] == "x" else 0.4)
-			if snare.length() == 16 and snare[j] != ".":
-				_snare_at(b, w, t, 0.45 if snare[j] == "x" else 0.25)
-			if hat.length() == 16 and hat[j] != ".":
-				_noise_at(b, w, t, 0.05, 0.14 if hat[j] == "x" else 0.07, 0.5)
-
-
-# ---------------------------------------------------------------- voices
-
-static func _midi(name: String) -> int:
-	var table: Dictionary = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-	var semis: int = int(table[name[0]])
-	var i: int = 1
-	if name[i] == "#":
-		semis += 1
-		i += 1
-	elif name[i] == "b":
-		semis -= 1
-		i += 1
-	return 12 * (int(name.substr(i)) + 1) + semis
-
-
-static func _idx(b: PackedFloat32Array, w: bool, i: int) -> int:
-	if w:
-		return i % b.size()
-	return i if i < b.size() else -1
-
-
-static func _note(b: PackedFloat32Array, w: bool, t0: float, dur: float, midi: int, voice: int, amp: float) -> void:
-	var f: float = 440.0 * pow(2.0, float(midi - 69) / 12.0)
-	var tail: float = 0.08
-	match voice:
-		PLUCK:
-			tail = 0.6
-		SOFT:
-			tail = 0.8
-		BELL:
-			tail = 1.0
-		PAD:
-			tail = 0.3
-	var i0: int = int(t0 * R)
-	for i: int in range(int((dur + tail) * R)):
-		var idx: int = _idx(b, w, i0 + i)
-		if idx < 0:
-			break
+# Chorus: two slowly wobbling delay taps (the wobble completes whole cycles per loop, so the loop stays seamless).
+static func _chorus(src: PackedFloat32Array, loop: bool) -> PackedFloat32Array:
+	var n: int = src.size()
+	var out: PackedFloat32Array = PackedFloat32Array()
+	out.resize(n)
+	var secs: float = float(n) / R
+	var r1: float = maxf(1.0, round(0.45 * secs)) / secs
+	var r2: float = maxf(1.0, round(0.31 * secs)) / secs
+	for i: int in range(n):
 		var t: float = float(i) / R
-		var s: float = 0.0
-		var env: float = 1.0
-		match voice:
-			PLUCK:
-				s = sin(TAU * f * t) + 0.5 * sin(TAU * 2.0 * f * t) * exp(-t / 0.1) + 0.25 * sin(TAU * 3.0 * f * t) * exp(-t / 0.05)
-				env = exp(-t / 0.3)
-			PULSE:
-				s = 0.6 if fposmod(f * t, 1.0) < 0.5 else -0.6
-				env = 0.6 + 0.4 * exp(-t / 0.12)
-			TRI:
-				s = 4.0 * absf(fposmod(f * t, 1.0) - 0.5) - 1.0
-				env = 0.7 + 0.3 * exp(-t / 0.15)
-			PAD:
-				s = sin(TAU * f * t) + 0.3 * sin(TAU * 2.0 * f * t)
-				env = minf(t / 0.05, 1.0)
-			SOFT:
-				s = sin(TAU * f * t) + 0.3 * sin(TAU * 2.0 * f * t) * exp(-t / 0.15)
-				env = exp(-t / 0.45)
-			BELL:
-				s = sin(TAU * f * t) + 0.35 * sin(TAU * f * 2.76 * t) * exp(-t / 0.3) + 0.15 * sin(TAU * f * 5.4 * t) * exp(-t / 0.1)
-				env = exp(-t / 0.6)
-		env *= minf(t * 400.0, 1.0)
-		if t > dur:
-			env *= maxf(0.0, 1.0 - (t - dur) / tail)
-		b[idx] += s * env * amp
+		var d1: float = (0.014 + 0.004 * sin(TAU * r1 * t)) * R
+		var d2: float = (0.020 + 0.004 * sin(TAU * r2 * t + 2.0)) * R
+		out[i] = _tap(src, float(i) - d1, loop) + _tap(src, float(i) - d2, loop)
+	return out
 
 
-static func _kick_at(b: PackedFloat32Array, w: bool, t0: float, amp: float) -> void:
-	var i0: int = int(t0 * R)
-	var ph: float = 0.0
-	for i: int in range(int(0.2 * R)):
-		var idx: int = _idx(b, w, i0 + i)
-		if idx < 0:
-			break
-		var t: float = float(i) / R
-		ph += (45.0 + 90.0 * exp(-t / 0.03)) / R
-		b[idx] += sin(TAU * ph) * exp(-t / 0.07) * amp * minf(t * 400.0, 1.0) * 0.5
+static func _tap(src: PackedFloat32Array, pos: float, loop: bool) -> float:
+	var n: int = src.size()
+	var i0: int = int(floorf(pos))
+	var f: float = pos - i0
+	var a: int = i0
+	var b: int = i0 + 1
+	if loop:
+		a = posmod(a, n)
+		b = posmod(b, n)
+	else:
+		if a < 0:
+			return 0.0
+		b = mini(b, n - 1)
+	return src[a] * (1.0 - f) + src[b] * f
 
 
-static func _snare_at(b: PackedFloat32Array, w: bool, t0: float, amp: float) -> void:
-	_noise_at(b, w, t0, 0.14, amp * 0.5, 0.7, 0.05)
-	var i0: int = int(t0 * R)
-	for i: int in range(int(0.1 * R)):
-		var idx: int = _idx(b, w, i0 + i)
-		if idx < 0:
-			break
-		var t: float = float(i) / R
-		b[idx] += sin(TAU * 190.0 * t) * exp(-t / 0.04) * amp * minf(t * 400.0, 1.0) * 0.5
-
-
-## Short burst of noise (hat / snare body / crash): the highs only, decaying with time constant `tau`.
-static func _noise_at(b: PackedFloat32Array, w: bool, t0: float, dur: float, amp: float, bright: float, tau: float = 0.02) -> void:
-	var i0: int = int(t0 * R)
-	var y: float = 0.0
-	for i: int in range(int(dur * R)):
-		var idx: int = _idx(b, w, i0 + i)
-		if idx < 0:
-			break
-		var t: float = float(i) / R
-		var x: float = _rng.randf() * 2.0 - 1.0
-		y += bright * (x - y)
-		b[idx] += (x - y) * exp(-t / tau) * amp * minf(t * 400.0, 1.0)
-
-
+# Normalizes to about -20 dBFS RMS, softly limits the peaks (never above about -1 dBFS), writes 16-bit.
 static func _finish(b: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
 	var n: int = b.size()
-	var loudest: float = 0.0001
-	for s: float in b:
-		loudest = maxf(loudest, absf(s))
-	var fade_out: float = 0.03 * R
+	var fade_in: int = int(0.004 * R)
+	var fade_out: int = int(0.06 * R)
+	if not loop:
+		for i: int in range(n):
+			b[i] *= minf(float(i) / fade_in, 1.0) * minf(float(n - 1 - i) / fade_out, 1.0)
+	var gain: float = 1.0
+	for round_i: int in range(3):  # the limiter lowers the RMS a little, so settle in a few rounds
+		var sq: float = 0.0
+		for i: int in range(n):
+			var y: float = _limit(b[i] * gain)
+			sq += y * y
+		gain *= TARGET_RMS / maxf(sqrt(sq / n), 0.00001)
 	var data: PackedByteArray = PackedByteArray()
 	data.resize(n * 2)
 	for i: int in range(n):
-		var g: float = 0.7 / loudest
-		if not loop:
-			g *= minf(float(i) / 40.0, 1.0) * minf(float(n - 1 - i) / fade_out, 1.0)
-		data.encode_s16(i * 2, roundi(b[i] * g * 32767.0))
+		data.encode_s16(i * 2, roundi(_limit(b[i] * gain) * 32767.0))
 	var wav: AudioStreamWAV = AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = R
@@ -360,3 +205,10 @@ static func _finish(b: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
 		wav.loop_begin = 0
 		wav.loop_end = n
 	return wav
+
+
+static func _limit(x: float) -> float:
+	var a: float = absf(x)
+	if a < 0.6:
+		return x
+	return signf(x) * (0.6 + 0.29 * tanh((a - 0.6) / 0.29))

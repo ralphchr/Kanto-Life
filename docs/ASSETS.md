@@ -20,6 +20,8 @@ To look at a gallery, open its scene in Godot and press **F6**.
 
 [prompts/pixel-art-upgrade.md](prompts/pixel-art-upgrade.md): better shading everywhere and a unique design for every character.
 
+[prompts/polish-audio-motion-ui.md](prompts/polish-audio-motion-ui.md): better sound effects and music, shadows, clouds, natural walking and the main UI.
+
 ## Wired into the game
 
 The game starts at `scenes/flow/title_flow.tscn` (title, then the intro, then the hub). Transitions, music and sounds are

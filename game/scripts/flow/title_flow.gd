@@ -22,13 +22,14 @@ var _cancelled: bool = false
 
 
 func _ready() -> void:
+	UiSettings.load_and_apply()  # saved volumes apply before the first sound
 	_title = TITLE_SCENE.instantiate() as Control
 	_title.connect("sfx", _on_title_sfx)
 	_title.connect("start_pressed", _on_start_pressed)
 	_title.connect("quit_pressed", func() -> void: get_tree().quit())
 	add_child(_title)
 	_title.call("set_can_continue", false)
-	SoundBank.play_music(&"bgm_hub_day", self)
+	SoundBank.play_music(&"bgm_title", self)
 
 
 ## One sound per press: buttons confirm, closing a panel cancels (the Balik button reports both).

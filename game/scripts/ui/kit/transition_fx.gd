@@ -21,7 +21,7 @@ const BLOCK: int = 8
 const BARS: int = 12
 
 ## Seconds the splash banner stays up after the screen is covered.
-@export var splash_hold: float = 1.1
+@export var splash_hold: float = 0.9
 ## Where the iris closes to, in screen pixels. (-1, -1) means the center.
 @export var iris_center: Vector2 = Vector2(-1.0, -1.0)
 
@@ -153,10 +153,10 @@ func play_in(kind: StringName, splash_text: String = "") -> void:
 		for i: int in range(4):
 			_painter.flash_step = i
 			_painter.queue_redraw()
-			await get_tree().create_timer(0.07).timeout
+			await get_tree().create_timer(0.015).timeout
 		_painter.flash_step = -1
 	sfx.emit(&"transition_whoosh")
-	await _run(0.0, 1.0, 0.55 if kind != &"fade" else 0.4)
+	await _run(0.0, 1.0, 0.15 if kind != &"fade" else 0.3)  # in-game about 0.35 s round trip, scene change 0.6 s
 	covered = true
 	midpoint.emit()
 	if splash_text != "":
@@ -174,7 +174,7 @@ func play_out(kind: StringName) -> void:
 	_banner.hide()
 	sfx.emit(&"transition_whoosh")
 	_painter.p = 1.0
-	await _run(1.0, 0.0, 0.45 if kind != &"fade" else 0.4)
+	await _run(1.0, 0.0, 0.14 if kind != &"fade" else 0.3)
 	covered = false
 	_busy = false
 	finished.emit()
@@ -211,10 +211,11 @@ func _show_splash(text: String) -> void:
 	_set_splash(text)
 	_banner.modulate.a = 0.0
 	await get_tree().process_frame
-	_banner.pivot_offset = _banner.size * 0.5
-	_banner.scale = Vector2(0.4, 0.4)
+	# the ribbon slides in from the left with an ease-out, then settles
+	var home: float = _banner.position.x
+	_banner.position.x = home - 360.0
 	var tw: Tween = create_tween().set_parallel(true)
-	tw.tween_property(_banner, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_banner, "modulate:a", 1.0, 0.1)
+	tw.tween_property(_banner, "position:x", home, 0.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_banner, "modulate:a", 1.0, 0.12)
 	await tw.finished
 	await get_tree().create_timer(splash_hold).timeout
