@@ -391,19 +391,22 @@ func _build_credits() -> Control:
 	var body: VBoxContainer = shell[1]
 	body.custom_minimum_size = Vector2(620, 0)
 	for pair: Array in [
-		["Kanto Life", "A DSA class project by a team of four."],
+		["Group Name", "RCB Collectibles"],
+		["Core, Art, and Sound", "Made with all our creativity, our nostalgia, and the wish to be kids again, just one more summer on the kanto."],
 		["Font", "Jersey 10 by The Soft Type Project (SIL Open Font License)."],
-		["Art and sound", "Adapted from Laro, Pogs!"],
-		["Engine", "Godot 4."],
+		["Engine", "Godot 4, GDExtension"],
 	]:
 		var head: Label = Label.new()
 		head.text = pair[0]
 		head.theme_type_variation = &"Heading"
+		head.add_theme_font_size_override("font_size", 36)
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		body.add_child(head)
 		var l: Label = Label.new()
 		l.text = pair[1]
 		l.theme_type_variation = &"Hint"
+		l.add_theme_font_size_override("font_size", 28)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		body.add_child(l)
 	return shell[0]
