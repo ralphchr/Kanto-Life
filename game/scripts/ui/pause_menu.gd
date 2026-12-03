@@ -20,9 +20,15 @@ func _ready() -> void:
 		l.text = String(pair[1])
 		row.add_child(l)
 		keys.add_child(row)
-	_resume_btn.pressed.connect(close)
-	(%ControlsBtn as Button).pressed.connect(func() -> void: _controls_text.visible = not _controls_text.visible)
-	(%QuitBtn as Button).pressed.connect(func() -> void: get_tree().quit())
+	_resume_btn.pressed.connect(close)  # close() plays its own sound
+	(%ControlsBtn as Button).pressed.connect(func() -> void:
+		SoundBank.play_sfx(&"ui_click", self)
+		_controls_text.visible = not _controls_text.visible)
+	(%QuitBtn as Button).pressed.connect(func() -> void:
+		SoundBank.play_sfx(&"ui_click", self)
+		get_tree().quit())
+	for b: Button in [_resume_btn, %ControlsBtn, %QuitBtn]:
+		b.mouse_entered.connect(func() -> void: SoundBank.play_sfx(&"ui_hover", self))
 
 
 func is_open() -> bool:
@@ -34,11 +40,13 @@ func open() -> void:
 	show()
 	get_tree().paused = true
 	_resume_btn.grab_focus()
+	SoundBank.play_sfx(&"ui_open", self)
 
 
 func close() -> void:
 	hide()
 	get_tree().paused = false
+	SoundBank.play_sfx(&"ui_close", self)
 
 
 # Only runs while open; when closed, hub.gd (not paused) decides whether Esc opens us.

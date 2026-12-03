@@ -15,10 +15,16 @@ To look at a gallery, open its scene in Godot and press **F6**.
 | Title screen | [assets/ui-kit.md](assets/ui-kit.md) | `scenes/title/title.tscn` | open the scene itself |
 | Intro and ending | [assets/ui-kit.md](assets/ui-kit.md) | `scenes/story/story_scene.tscn` | `scenes/assets/story_gallery.tscn` |
 
+## Wired into the game
+
+The game starts at `scenes/flow/title_flow.tscn` (title, then the intro, then the hub). Transitions, music and sounds are
+connected for the title, intro, hub, pause menu, Pogs and album. Use `scripts/flow/screen_flow.gd` for a new transition.
+
 ## Not wired yet
 
-- **Sounds:** the new screens play nothing on their own. Connect their signals (or `sfx(id)` on the kit, title, story and transitions) to `SoundBank`.
-- **Title screen:** it is not the main scene yet (`project.godot` still starts at the hub).
+- **Store, Bunot-Bunot and Patintero:** the backend, opening these screens from the hub spots, and their sounds
+  (connect their signals to `SoundBank` with the ids in each API note).
+- **Continue:** disabled on the title screen until a save system exists.
+- **Ending scene:** nothing plays it when the album reaches 30/30.
 - **Custom cursor:** `KitCursor.install()` is not called anywhere.
-- **Store, Bunot-Bunot and Patintero:** the backend, and opening these screens from the hub spots.
 - **Story scenes:** generating the art takes about a second, so show them under a transition.

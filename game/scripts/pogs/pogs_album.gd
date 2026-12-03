@@ -11,7 +11,6 @@ const FADE_SECONDS: float = 0.12
 var _album: Object = null
 var _game_state: Object = null
 var _page_index: int = 0
-var _sfx_player: AudioStreamPlayer = null
 var _tween: Tween = null
 
 @onready var _counter_label: Label = %CounterLabel
@@ -35,8 +34,6 @@ func _ready() -> void:
 	checker.add_theme_stylebox_override("panel", KantoTheme.checker_bg())
 	checker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.add_child(checker)
-	_sfx_player = AudioStreamPlayer.new()
-	add_child(_sfx_player)
 	if not ClassDB.class_exists(&"PogsAlbumView"):
 		_counter_label.text = "PogsAlbumView C++ class not registered. Build GDExtension first."
 		_prev_btn.disabled = true
@@ -76,7 +73,7 @@ func _change_page(delta: int) -> void:
 	var target: int = clampi(_page_index + delta, 0, TOTAL_PAGES - 1)
 	if target == _page_index or _album == null:
 		return
-	SfxSynth.play(_sfx_player, &"ui_move")
+	SoundBank.play_sfx(&"ui_page", self)
 	_page_index = target
 	_render_page()
 	if _tween != null:
@@ -189,5 +186,9 @@ func _on_next_pressed() -> void:
 
 
 func _on_close_pressed() -> void:
-	SfxSynth.play(_sfx_player, &"ui_back")
+	close()
+
+
+func close() -> void:
+	SoundBank.play_sfx(&"ui_close", get_tree().root)  # outlives this screen
 	closed.emit()

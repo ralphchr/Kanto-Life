@@ -3,6 +3,7 @@ extends Node3D
 
 signal activity_requested(spot_id: StringName)
 
+const ScreenFlow = preload("res://scripts/flow/screen_flow.gd")
 const POGS_MATCH_SCENE: PackedScene = preload("res://scenes/pogs/pogs_match.tscn")
 const POGS_ALBUM_SCENE: PackedScene = preload("res://scenes/pogs/pogs_album.tscn")
 
@@ -11,14 +12,14 @@ const POGS_ALBUM_SCENE: PackedScene = preload("res://scenes/pogs/pogs_album.tscn
 @onready var _day_lighting: Node = $DayLighting
 @onready var _hud: Control = %Hud
 @onready var _pause_menu: Control = %PauseMenu
-@onready var _flash_rect: ColorRect = %FlashRect
-@onready var _splash_label: Label = %SplashLabel
 @onready var _overlay_root: Control = %OverlayRoot
 
 var _current_spot: Spot = null
 var _game_state: Object = null
 var _in_activity: bool = false
 var _active_overlay: Control = null
+var _is_night: bool = false
+var _ambience: AudioStreamPlayer = null
 
 
 func _ready() -> void:
@@ -29,16 +30,11 @@ func _ready() -> void:
 		spot.player_entered.connect(_on_spot_entered)
 		spot.player_left.connect(_on_spot_left)
 	KantoTheme.apply(_prompt)
-	KantoTheme.apply(_splash_label)
 	_prompt.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.PAPER, 3, 12))
 	_prompt.add_theme_font_override("font", KantoTheme.font_bold())
-	_splash_label.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.GOLD, 4, 16))
-	_splash_label.add_theme_font_override("font", KantoTheme.font_bold())
-	_splash_label.add_theme_font_size_override("font_size", 40)
 	_hud.connect("album_pressed", _on_album_button_pressed)
 	_prompt.hide()
-	_flash_rect.hide()
-	_splash_label.hide()
+	_apply_soundscape(false)
 	_refresh_hud()
 
 
@@ -54,7 +50,10 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and _active_overlay != null:
-		_close_overlay()
+		if _active_overlay.has_method("close"):
+			_active_overlay.call("close")  # the album plays its own close sound
+		else:
+			_close_overlay()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel") and not _in_activity:
@@ -68,42 +67,68 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _handle_spot(spot_id: StringName) -> void:
+	if _in_activity:
+		return
 	if spot_id == &"bahay":
-		if _game_state != null:
-			_game_state.call("sleep_to_dawn")
-			_day_lighting.call("apply_time_of_day", 0.0)
-			_refresh_hud()
-		_prompt.text = "Good morning! Bagong araw sa kanto."
-		_prompt.show()
+		_sleep()
 		return
 
 	if _game_state != null and bool(_game_state.call("is_night")):
+		SoundBank.play_sfx(&"ui_error", self)
 		_prompt.text = "Gabi na! Uwi na sa Bahay para matulog."
 		_prompt.show()
 		return
 
+	SoundBank.play_sfx(&"ui_confirm", self)
 	if spot_id == &"shed":
-		await _play_pokemon_transition("Hinamon ka ni Buboy!")
+		_begin_activity()
+		var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
+		await fx.play_in(&"flash", "Hinamon ka ni Buboy!")
 		_open_pogs_match()
+		await fx.play_out(&"flash")
+		fx.queue_free()
 
 
-func _play_pokemon_transition(splash_text: String) -> void:
+func _sleep() -> void:
+	_begin_activity()
+	SoundBank.play_sfx(&"sleep_chime", self)
+	var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
+	await fx.play_in(&"fade", "Bagong araw!")
+	if _game_state != null:
+		_game_state.call("sleep_to_dawn")
+		_day_lighting.call("apply_time_of_day", 0.0)
+		_refresh_hud()
+	_prompt.text = "Good morning! Bagong araw sa kanto."
+	_prompt.show()
+	SoundBank.play_sfx(&"dawn_chime", self)
+	await fx.play_out(&"fade")
+	fx.queue_free()
+	_end_activity()
+
+
+func _begin_activity() -> void:
 	_in_activity = true
 	_player.set_physics_process(false)
 	_prompt.hide()
-	_flash_rect.show()
-	_flash_rect.modulate.a = 0.0
-	var tween: Tween = create_tween()
-	for _i: int in range(2):
-		tween.tween_property(_flash_rect, "modulate:a", 0.85, 0.08)
-		tween.tween_property(_flash_rect, "modulate:a", 0.0, 0.08)
-	await tween.finished
-	_flash_rect.modulate.a = 0.92
-	_splash_label.text = splash_text
-	_splash_label.show()
-	await get_tree().create_timer(0.85).timeout
-	_splash_label.hide()
-	_flash_rect.hide()
+
+
+func _end_activity() -> void:
+	_in_activity = false
+	_player.set_physics_process(true)
+
+
+## Hub music and the quiet ambient loop for day or night.
+func _apply_soundscape(night: bool) -> void:
+	_is_night = night
+	_play_hub_music()
+	if _ambience != null:
+		_ambience.queue_free()
+	_ambience = SoundBank.play_sfx(&"amb_night" if night else &"amb_day", self)
+	_ambience.volume_db = -14.0
+
+
+func _play_hub_music() -> void:
+	SoundBank.play_music(&"bgm_hub_night" if _is_night else &"bgm_hub_day", self)
 
 
 func _open_pogs_match() -> void:
@@ -118,8 +143,7 @@ func _open_pogs_match() -> void:
 func _on_album_button_pressed() -> void:
 	if _in_activity:
 		return
-	_in_activity = true
-	_player.set_physics_process(false)
+	_begin_activity()
 	var album_ui: Control = POGS_ALBUM_SCENE.instantiate() as Control
 	if _game_state != null and album_ui.has_method("set_game_state"):
 		album_ui.call("set_game_state", _game_state)
@@ -129,12 +153,18 @@ func _on_album_button_pressed() -> void:
 
 
 func _close_overlay() -> void:
-	if _active_overlay != null:
-		_active_overlay.queue_free()
-		_active_overlay = null
-	_in_activity = false
-	_player.set_physics_process(true)
+	if _active_overlay == null:
+		return
+	var was_match: bool = _active_overlay.has_signal("match_finished")
+	_active_overlay.queue_free()
+	_active_overlay = null
+	_play_hub_music()  # no-op unless the overlay changed the music
 	_refresh_hud()
+	if was_match:
+		var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
+		await fx.play_out(&"flash")  # starts covered, then reveals the street
+		fx.queue_free()
+	_end_activity()
 
 
 func _refresh_hud() -> void:
@@ -142,12 +172,18 @@ func _refresh_hud() -> void:
 		return
 	var s: Dictionary = _game_state.call("get_hud_summary")
 	_hud.call("update_summary", s)
+	var night: bool = bool(s.get("is_night", false))
+	if night != _is_night:
+		if night:
+			SoundBank.play_sfx(&"night_fall", self)
+		_apply_soundscape(night)
 
 
 func _on_spot_entered(spot: Spot) -> void:
 	_current_spot = spot
 	_prompt.text = "[E]  %s" % spot.title
 	_prompt.show()
+	SoundBank.play_sfx(&"ui_open", self).volume_db = -10.0
 
 
 func _on_spot_left(spot: Spot) -> void:
