@@ -2,7 +2,12 @@ extends Control
 ## Character gallery: shows every preset character in 4 directions (idle + walk) at 1x and 4x,
 ## on cream and road backgrounds, plus a night-tinted row and silhouette toggle.
 
-const IDS: Array[StringName] = [&"player", &"buboy", &"tisoy", &"ineng", &"tambay"]
+const IDS: Array[StringName] = [
+	&"player", &"buboy", &"tisoy", &"ineng", &"tambay",
+	&"lola", &"tito", &"vendor",
+	&"customer_0", &"customer_1", &"customer_2", &"customer_3",
+	&"jogger", &"kite_kid",
+]
 const DIRS: Array[StringName] = [&"idle_down", &"idle_up", &"idle_left", &"idle_right", &"walk_down", &"walk_left"]
 
 @onready var _rows: VBoxContainer = %Rows
