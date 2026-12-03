@@ -1,6 +1,7 @@
 extends Control
 ## Visual-only title screen. Wire the five signals; call set_can_continue(true) when a save exists.
-## Backdrop is generated pixel art (TitleArt) in parallax layers; the logo comes from LogoArt.
+## Backdrop is generated pixel art (TitleArt) with moving clouds, people, vehicles and an aso;
+## the buttons sit on the left, the signboard logo (LogoArt) on the right.
 
 signal start_pressed
 signal continue_pressed
@@ -10,8 +11,25 @@ signal quit_pressed
 signal sfx(id: StringName)
 
 const ART_VIEW: Vector2 = Vector2(640, 360)
-const MARGIN_X: float = 8.0
+const UI_VIEW: Vector2 = Vector2(1280, 720)
+const TAGLINE: String = "Laro, tawanan, at kwentuhan!"
 const JEEP_SPEED: float = 38.0  # art px per second
+const TRIKE_SPEED: float = 30.0
+const DOG_SPEED: float = 20.0
+const CLOUD_SPEEDS: Array[float] = [4.0, 9.0]  # far layer, near layer
+
+## look, x, animation, feet y
+const STANDERS: Array = [
+	[&"ineng", 230, &"idle_up", 299],
+	[&"buboy", 452, &"idle_right", 300],
+	[&"tisoy", 474, &"idle_left", 300],
+]
+## look, starting x, speed (negative walks left)
+const WALKERS: Array = [
+	[&"lola", 420.0, -9.0],
+	[&"jogger", 60.0, 34.0],
+	[&"customer_1", 600.0, -17.0],
+]
 
 const ACTIVITIES: Array = [
 	["pog", "Pogs (waiting shed)", "Pumusta, bato-bato-pik, i-slam. Sa'yo ang tumihaya."],
@@ -21,26 +39,29 @@ const ACTIVITIES: Array = [
 ]
 
 var _stage: Control
-var _layers: Array[TextureRect] = []
-var _factors: Array[float] = []
-var _clouds: Array[TextureRect] = []
+var _clouds: Array[TextureRect] = []  # two copies per layer, so each layer wraps
+var _walkers: Array[AnimatedSprite2D] = []
+var _walker_x: Array[float] = []
 var _jeep: TextureRect
+var _trike: TextureRect
+var _dog: AnimatedSprite2D
 var _sun_glow: TextureRect
-var _menu: VBoxContainer
+var _menu: Control
 var _start: KitMenuButton
 var _continue: KitMenuButton
 var _how_panel: Control
 var _credits_panel: Control
 var _time: float = 0.0
-var _jeep_x: float = 40.0
+var _jeep_x: float = 250.0
+var _trike_x: float = 520.0
+var _dog_x: float = 360.0
+var _dog_dir: float = 1.0
 var _can_continue: bool = false
 var _opener: Control = null
-var _logo: TextureRect
 var _logo_mat: ShaderMaterial
 var _tag_holder: Control
 var _tag: PanelContainer
 var _buttons: Array[KitMenuButton] = []
-var _pm: Vector2 = Vector2.ZERO  # smoothed mouse offset, -1..1
 
 const SHINE_SHADER: String = """
 shader_type canvas_item;
@@ -131,76 +152,94 @@ func _build_backdrop() -> void:
 	_stage = Control.new()
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_stage)
-	_add_layer(TitleArt.sky(), 0.0)
-	_sun_glow = _picture(_glow_image())
+	_add_picture(TitleArt.sky())
+	_sun_glow = _add_picture(_glow_image())
 	var add_mat: CanvasItemMaterial = CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_sun_glow.material = add_mat
-	_sun_glow.position = Vector2(TitleArt.SUN) - _sun_glow.size * 0.5 - Vector2(MARGIN_X, 0)
-	_stage.add_child(_sun_glow)
-	var clouds: ImageTexture = ImageTexture.create_from_image(TitleArt.clouds())
-	for i: int in range(2):
-		var c: TextureRect = _rect(clouds)
-		_stage.add_child(c)
-		_clouds.append(c)
-	_add_layer(TitleArt.far(), 0.35)
-	_add_layer(TitleArt.street(), 0.8)
-	_add_layer(TitleArt.wires(), 1.0)
-	var jeep: Image = SceneKit.jeepney(Color("d9534f"), Color("f2c14e"), "KANTO LOVE")
-	SceneKit.grade(jeep, Color(Color("3a1c4a"), 0.3))
-	SceneKit.rim(jeep, Color(Color("ffc070"), 0.8))
-	_jeep = _picture(jeep)
-	_stage.add_child(_jeep)
-	_add_layer(TitleArt.front(), 1.6)
+	_sun_glow.position = Vector2(TitleArt.SUN) - _sun_glow.size * 0.5
+	var band: Vector2i = Vector2i(TitleArt.VIEW.x, 190)
+	for layer: Image in [
+		CloudKit.layer(band, CloudKit.Kind.CUMULUS, 6, 5, CloudKit.Tone.DAY, 80, 180, 48),
+		CloudKit.layer(band, CloudKit.Kind.CUMULUS, 4, 3, CloudKit.Tone.DAY, 40, 120, 96),
+	]:
+		for i: int in range(2):
+			_clouds.append(_add_picture(layer))
+	_add_picture(TitleArt.far())
+	_add_picture(TitleArt.street())  # the street never shifts: the houses stay put
+	for s: Array in STANDERS:
+		_add_person(s[0], s[2], Vector2(s[1], s[3]))
+	for w: Array in WALKERS:
+		var walker: AnimatedSprite2D = _add_person(w[0], &"walk_left" if w[2] < 0.0 else &"walk_right", Vector2(w[1], 304))
+		walker.speed_scale = clampf(absf(w[2]) / 18.0, 0.6, 1.6)
+		_walkers.append(walker)
+		_walker_x.append(w[1])
+	_add_picture(TitleArt.wires())
+	# far lane drives left, near lane drives right; the aso trots along the near edge, in front of both
+	_trike = _add_picture(TitleArt.tricycle())
+	var jeep: Image = SceneKit.jeepney(Color("d9453a"), Color("f2c14e"), "KANTO LOVE")
+	SceneKit.rim(jeep, Color(Color("fff6cc"), 0.8))
+	_jeep = _add_picture(jeep)
+	_dog = _add_dog()
+	_move_street(0.0)
 
 
 func _glow_image() -> Image:
 	var img: Image = Image.create_empty(240, 160, false, Image.FORMAT_RGBA8)
-	PixelPaint.glow(img, 120, 80, 118, Color("ff9a40", 0.5), 0.7, 0.65, 8)
+	PixelPaint.glow(img, 120, 80, 118, Color("fff0a0", 0.35), 0.7, 0.65, 8)
 	return img
 
 
-func _picture(img: Image) -> TextureRect:
-	return _rect(ImageTexture.create_from_image(img))
-
-
-func _rect(tex: Texture2D) -> TextureRect:
+func _add_picture(img: Image) -> TextureRect:
 	var r: TextureRect = TextureRect.new()
-	r.texture = tex
-	r.size = tex.get_size()
+	r.texture = ImageTexture.create_from_image(img)
+	r.size = r.texture.get_size()
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.add_child(r)
 	return r
 
 
-func _add_layer(img: Image, factor: float) -> void:
-	var r: TextureRect = _picture(img)
-	r.position = Vector2(-MARGIN_X, 0)
-	_stage.add_child(r)
-	_layers.append(r)
-	_factors.append(factor)
+## An animated sprite whose position is its feet.
+func _add_sprite(frames: SpriteFrames, anim: StringName, feet: Vector2) -> AnimatedSprite2D:
+	var sprite: AnimatedSprite2D = AnimatedSprite2D.new()
+	sprite.sprite_frames = frames
+	var frame_size: Vector2 = frames.get_frame_texture(anim, 0).get_size()
+	sprite.centered = false
+	sprite.offset = Vector2(-floorf(frame_size.x / 2.0), -frame_size.y)
+	sprite.position = feet
+	_stage.add_child(sprite)
+	sprite.play(anim)
+	return sprite
 
 
-## Scales the 640x360 art to cover the window and keeps it centered.
+func _add_person(look: StringName, anim: StringName, feet: Vector2) -> AnimatedSprite2D:
+	return _add_sprite(PixelSprites.character_frames(PixelSprites.preset_look(look)), anim, feet)
+
+
+func _add_dog() -> AnimatedSprite2D:
+	var frames: SpriteFrames = SpriteFrames.new()
+	frames.set_animation_speed(&"default", 8.0)
+	for i: int in range(4):
+		frames.add_frame(&"default", ImageTexture.create_from_image(TitleArt.dog(i)))
+	return _add_sprite(frames, &"default", Vector2(_dog_x, 359))
+
+
+## Scales the 640x360 art to cover the window; the 1280x720 menu is scaled to fit inside it.
 func _fit_stage() -> void:
 	var s: float = maxf(size.x / ART_VIEW.x, size.y / ART_VIEW.y)
 	_stage.scale = Vector2(s, s)
 	_stage.position = ((size - ART_VIEW * s) * 0.5).round()
+	var u: float = minf(size.x / UI_VIEW.x, size.y / UI_VIEW.y)
+	_menu.scale = Vector2(u, u)
+	_menu.position = ((size - UI_VIEW * u) * 0.5).round()
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	var mouse_target: float = clampf(get_local_mouse_position().x / maxf(size.x, 1.0) * 2.0 - 1.0, -1.0, 1.0)
-	_pm.x = lerpf(_pm.x, mouse_target, 1.0 - exp(-delta * 4.0))  # eased, so the backdrop glides after the mouse
-	var drift: float = sin(_time * 0.17) * 2.0 + _pm.x * 4.5
-	for i: int in range(_layers.size()):
-		_layers[i].position.x = -MARGIN_X - clampf(drift * _factors[i], -MARGIN_X, MARGIN_X)
-	var scroll: float = fmod(_time * 4.0, float(TitleArt.SIZE.x))
 	for i: int in range(_clouds.size()):
-		_clouds[i].position.x = scroll - TitleArt.SIZE.x * i
-	_jeep_x += delta * JEEP_SPEED
-	if _jeep_x > ART_VIEW.x + 40.0:
-		_jeep_x = -220.0
-	_jeep.position = Vector2(roundf(_jeep_x), 258.0 + (1.0 if fmod(_time, 0.3) < 0.15 else 0.0))
+		var scroll: float = fmod(_time * CLOUD_SPEEDS[i / 2], ART_VIEW.x)
+		_clouds[i].position.x = roundf(scroll) - ART_VIEW.x * (i % 2)
+	_move_street(delta)
 	_sun_glow.modulate.a = 0.55 + sin(_time * 1.3) * 0.25
 	# logo shine: a pale diagonal bar sweeps across for 0.9 s every 4.5 s
 	var st: float = fmod(_time, SHINE_EVERY) / SHINE_TIME
@@ -209,55 +248,73 @@ func _process(delta: float) -> void:
 	_tag.position = Vector2(roundf((_tag_holder.size.x - _tag.size.x) * 0.5), 4.0 + roundf(sin(_time * 2.2) * 2.0))
 
 
+## Walkers, vehicles and the dog. Whoever leaves one side comes back on the other.
+func _move_street(delta: float) -> void:
+	for i: int in range(_walkers.size()):
+		_walker_x[i] = wrapf(_walker_x[i] + WALKERS[i][2] * delta, -30.0, ART_VIEW.x + 30.0)
+		_walkers[i].position.x = roundf(_walker_x[i])
+	var bump: float = 1.0 if fmod(_time, 0.3) < 0.15 else 0.0
+	_jeep_x = wrapf(_jeep_x + JEEP_SPEED * delta, -220.0, ART_VIEW.x + 40.0)
+	_jeep.position = Vector2(roundf(_jeep_x), 296.0 + bump)
+	_trike_x = wrapf(_trike_x - TRIKE_SPEED * delta, -90.0, ART_VIEW.x + 160.0)
+	_trike.position = Vector2(roundf(_trike_x), 285.0 + (1.0 - bump))
+	# the aso turns around at either end instead of wrapping
+	_dog_x += DOG_SPEED * _dog_dir * delta
+	if _dog_x > 610.0 or _dog_x < 30.0:
+		_dog_x = clampf(_dog_x, 30.0, 610.0)
+		_dog_dir = -_dog_dir
+	_dog.flip_h = _dog_dir < 0.0
+	_dog.position.x = roundf(_dog_x)
+
+
 # ---------------------------------------------------------------- menu
 
 func _build_menu() -> void:
-	_menu = VBoxContainer.new()
-	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_menu.offset_top = 18
-	_menu.offset_bottom = -18
-	_menu.add_theme_constant_override("separation", 8)
+	_menu = Control.new()
+	_menu.size = UI_VIEW
 	_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_menu)
 
+	var painter: LogoArt = LogoArt.new()
+	_menu.add_child(painter)
 	var logo: TextureRect = TextureRect.new()
-	logo.texture = LogoArt.texture()
+	logo.texture = painter.get_texture()
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.custom_minimum_size = logo.texture.get_size() * 3.0
+	logo.position = Vector2(578, 36)
+	logo.size = Vector2(LogoArt.SIZE) * 2.0
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var shader: Shader = Shader.new()
 	shader.code = SHINE_SHADER
 	_logo_mat = ShaderMaterial.new()
 	_logo_mat.shader = shader
 	logo.material = _logo_mat
-	_logo = logo
 	_menu.add_child(logo)
 
-	var tag: PanelContainer = PanelContainer.new()
-	tag.theme_type_variation = &"Toast"
-	_tag = tag
+	var pixel: FontVariation = FontVariation.new()
+	pixel.base_font = LogoArt.pixel_font("res://assets/fonts/PixelifySans.ttf")
+	pixel.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600}
+
+	_tag = PanelContainer.new()
+	_tag.add_theme_stylebox_override("panel", KantoTheme.box(Color("23807c"), 3, 8))
 	var tag_label: Label = Label.new()
-	tag_label.text = "  Isang tag-init sa kanto  "
-	tag_label.theme_type_variation = &"OnDark"
-	tag_label.add_theme_color_override("font_color", KantoTheme.GOLD)
-	tag.add_child(tag_label)
-	# the tagline lives in a holder so its bob is not undone by the container layout
+	tag_label.text = "  %s  " % TAGLINE
+	tag_label.add_theme_font_override("font", pixel)
+	tag_label.add_theme_font_size_override("font_size", 32)
+	tag_label.add_theme_color_override("font_color", KantoTheme.CREAM)
+	_tag.add_child(tag_label)
+	# the tagline lives in a holder so its bob is not undone by a container layout
 	_tag_holder = Control.new()
-	_tag_holder.custom_minimum_size = Vector2(0, 52)
+	_tag_holder.position = Vector2(608, 400)
+	_tag_holder.size = Vector2(600, 68)
 	_tag_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tag_holder.add_child(tag)
+	_tag_holder.add_child(_tag)
 	_menu.add_child(_tag_holder)
 
-	var gap: Control = Control.new()
-	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_menu.add_child(gap)
-
-	var row: HBoxContainer = HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	_menu.add_child(row)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.position = Vector2(72, 164)
+	column.add_theme_constant_override("separation", 20)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu.add_child(column)
 	_start = _menu_button("Start", &"orange", func() -> void: start_pressed.emit())
 	_continue = _menu_button("Continue", &"teal", func() -> void: continue_pressed.emit())
 	var how: KitMenuButton = _menu_button("How to Play", &"dark", func() -> void:
@@ -267,13 +324,27 @@ func _build_menu() -> void:
 		show_credits()
 		credits_pressed.emit())
 	var quit: KitMenuButton = _menu_button("Quit", &"dark", func() -> void: quit_pressed.emit())
-	var buttons: Array[KitMenuButton] = [_start, _continue, how, cred, quit]
-	_buttons = buttons
-	var widths: Array[int] = [220, 220, 250, 190, 150]
-	for i: int in range(buttons.size()):
-		buttons[i].custom_minimum_size = Vector2(widths[i], 60)
-		row.add_child(buttons[i])
+	_buttons = [_start, _continue, how, cred, quit]
+	for b: KitMenuButton in _buttons:
+		_signboard(b, pixel)
+		column.add_child(b)
 	_wrap_buttons()
+
+
+## Left-column look: a cream signboard that turns jeepney red when it has focus.
+func _signboard(b: KitMenuButton, font: Font) -> void:
+	b.custom_minimum_size = Vector2(330, 60)
+	b.add_theme_font_override("font", font)
+	b.add_theme_font_size_override("font_size", 36)
+	var red: Color = Color("d9453a")
+	b.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.CREAM, 3, 6))
+	for state: String in ["hover", "focus", "pressed"]:
+		b.add_theme_stylebox_override(state, KantoTheme.box(red.darkened(0.12) if state == "pressed" else red, 3, 6))
+	b.add_theme_stylebox_override("disabled", KantoTheme.box(Color("d8cdb4"), 1, 6))
+	b.add_theme_color_override("font_color", KantoTheme.INK)
+	for state: String in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(state, KantoTheme.CREAM)
+	b.add_theme_color_override("font_disabled_color", Color("8d7f6a"))
 
 
 func _menu_button(text: String, tone: StringName, on_press: Callable) -> KitMenuButton:
@@ -292,7 +363,7 @@ func _menu_button(text: String, tone: StringName, on_press: Callable) -> KitMenu
 	return b
 
 
-## Left/right (and up/down) walk the row and wrap at both ends; the disabled Continue is skipped.
+## Up/down (and left/right) walk the column and wrap at both ends; the disabled Continue is skipped.
 func _wrap_buttons() -> void:
 	var live: Array[KitMenuButton] = []
 	for b: KitMenuButton in _buttons:
@@ -392,7 +463,7 @@ func _build_credits() -> Control:
 	body.custom_minimum_size = Vector2(620, 0)
 	for pair: Array in [
 		["Kanto Life", "A DSA class project by a team of four."],
-		["Font", "Jersey 10 by The Soft Type Project (SIL Open Font License)."],
+		["Fonts", "Jersey 10, Bungee and Pixelify Sans (SIL Open Font License)."],
 		["Art and sound", "Adapted from Laro, Pogs!"],
 		["Engine", "Godot 4."],
 	]:

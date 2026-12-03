@@ -114,7 +114,7 @@ func _draw() -> void:
 	if disabled or not (forced_hot or _hot_now):
 		return
 	var nudge: float = 1.0 if forced_hot else _nudge
-	var col: Color = get_theme_color("font_color")
+	var col: Color = get_theme_color("font_focus_color")  # arrows match the label on a focused button
 	var tex: Texture2D = _arrow("right", col)
 	var off: float = (1.0 - nudge) * 10.0
 	var y: float = (size.y - tex.get_height()) * 0.5 - 2.0
