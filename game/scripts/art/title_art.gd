@@ -42,44 +42,31 @@ static func maf(v: float) -> float:
 	return maxf(v, 0.0)
 
 
-## Streaked sunset clouds. Wraps horizontally so the layer can scroll forever.
+## Sunset clouds (CloudKit puffs; a few long streaks between them). Wraps horizontally so the layer can scroll forever.
+## Each call hands back its own copy, because callers tint it.
+static var _clouds: Image = null
+
+
 static func clouds() -> Image:
+	if _clouds == null:
+		_clouds = _make_clouds()
+	return _clouds.duplicate() as Image
+
+
+static func _make_clouds() -> Image:
 	var img: Image = _blank()
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 21
-	var list: Array[Vector3i] = [Vector3i(60, 54, 50), Vector3i(250, 30, 34), Vector3i(400, 90, 60), Vector3i(580, 46, 42),
-		Vector3i(170, 128, 44), Vector3i(520, 146, 36), Vector3i(330, 162, 28)]
-	for c: Vector3i in list:
-		var puffs: Array[Vector3i] = []
-		for i: int in range(9):
-			var dx: int = int(lerpf(-c.z, c.z, i / 8.0)) + rng.randi_range(-4, 4)
-			var rx: int = rng.randi_range(c.z / 5, c.z / 3 + 3)
-			var swell: float = 1.0 - absf(dx) / float(c.z + 8) * 0.8
-			var ry: int = int((c.z / 5.0 + rng.randi_range(-2, c.z / 6)) * swell)
-			puffs.append(Vector3i(dx, rx, maxi(ry, 3)))
-		puffs.append(Vector3i(0, c.z + c.z / 3, 3))
-		var low: float = clampf((c.y - 20) / 150.0, 0.0, 1.0)
-		var lit: Color = Color("ff9a78").lerp(Color("ffd890"), low)
-		var body: Color = Color("6a3a78").lerp(Color("c25a6c"), low)
-		for pass_: int in range(3):
-			for wrap: int in [-SIZE.x, 0, SIZE.x]:
-				for p: Vector3i in puffs:
-					var cx: int = c.x + p.x + wrap
-					if cx < -p.y or cx > SIZE.x + p.y:
-						continue
-					var col: Color = lit if pass_ == 0 else (body if pass_ == 1 else body.lightened(0.14))
-					var oy: int = 0 if pass_ == 0 else (-3 if pass_ == 1 else -5)
-					var shrink: int = 0 if pass_ < 2 else 5
-					_cloud_blob(img, cx, c.y + oy, p.y - shrink, maxi(p.z - shrink / 2, 2), col)
+	# x, y (the base), half width
+	var list: Array[Vector3i] = [Vector3i(60, 60, 50), Vector3i(250, 38, 34), Vector3i(400, 100, 60), Vector3i(580, 54, 42),
+		Vector3i(170, 134, 44), Vector3i(520, 152, 36), Vector3i(330, 168, 28)]
+	for index: int in range(list.size()):
+		var c: Vector3i = list[index]
+		var w: int = c.z * 3 + 20
+		var kind: CloudKit.Kind = CloudKit.Kind.STRATUS if index % 3 == 2 else CloudKit.Kind.SUNSET
+		var h: int = maxi(12, int(w * (0.16 if kind == CloudKit.Kind.STRATUS else 0.42)))
+		var cloud: Image = CloudKit.sprite(kind, w, h, 21 + index, CloudKit.Tone.SUNSET)
+		for wrap: int in [-SIZE.x, 0, SIZE.x]:
+			img.blend_rect(cloud, Rect2i(0, 0, w, h), Vector2i(c.x - w / 2 + wrap, c.y - h + 4))
 	return img
-
-
-## Flat-bottomed puff (upper half of an ellipse plus a short skirt).
-static func _cloud_blob(img: Image, cx: int, cy: int, rx: int, ry: int, c: Color) -> void:
-	for y: int in range(-ry, 3):
-		var f: float = float(y) / ry if y < 0 else float(y) / 4.0
-		var half: int = int(rx * sqrt(maf(1.0 - f * f)))
-		PixelPaint.rect(img, cx - half, cy + y, half * 2, 1, c)
 
 
 ## Hazy far ridge, palm silhouettes and tiny distant roofs.

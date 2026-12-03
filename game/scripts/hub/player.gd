@@ -2,12 +2,26 @@ class_name HubPlayer
 extends CharacterBody3D
 ## Walks the kanto street on the XZ plane with animated PixelSprites billboard.
 
-@export var speed: float = 5.0
+## Top walking speed, units/s: about 1.7 body heights per second for the 1.57 unit kid (a brisk walk).
+@export var speed: float = 2.625
 ## Walkable area: position = (min x, min z), size = (width, depth), in world units.
 @export var bounds: Rect2 = Rect2(-17.0, -2.4, 36.0, 5.8)
 
+## Ground covered by one 4-frame walk cycle (two steps), units. The animation speed follows
+## ground speed through it, so the feet never skate.
+const STRIDE: float = 1.2
+const RAMP_UP: float = 0.1
+const RAMP_DOWN: float = 0.08
+## Below this ground speed the idle pose shows.
+const STOP_SPEED: float = 0.12
+
 var _anim_sprite: AnimatedSprite3D = null
 var _facing: String = "down"
+
+
+## AnimatedSprite3D speed_scale that matches a walk cycle to a ground speed.
+static func walk_scale(ground_speed: float) -> float:
+	return ground_speed / STRIDE * float(PixelSprites.WALK_FRAMES) / PixelSprites.WALK_FPS
 
 
 func _ready() -> void:
@@ -22,27 +36,47 @@ func _ready() -> void:
 	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
 	_anim_sprite.add_to_group(&"char_sprites")
 	add_child(_anim_sprite)
+	var steps: Footsteps = Footsteps.new()
+	steps.setup(_anim_sprite, self)
+	add_child(steps)
 	_anim_sprite.play(&"idle_down")
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = Vector3(dir.x, 0.0, dir.y) * speed
+	var planar: Vector2 = Vector2(velocity.x, velocity.z)
+	var rate: float = speed / (RAMP_UP if dir != Vector2.ZERO else RAMP_DOWN)
+	planar = planar.move_toward(dir * speed, rate * delta)
+	velocity = Vector3(planar.x, 0.0, planar.y)
 	move_and_slide()
 	position.x = clampf(position.x, bounds.position.x, bounds.end.x)
 	position.z = clampf(position.z, bounds.position.y, bounds.end.y)
-	_update_anim(dir)
+	_update_anim(planar)
 
 
-func _update_anim(dir: Vector2) -> void:
+## Keeps the current facing while it still matches a pressed direction, so a diagonal does not flip it.
+func _pick_facing(move: Vector2) -> void:
+	var side: String = "right" if move.x > 0.0 else "left"
+	var vert: String = "down" if move.y > 0.0 else "up"
+	var has_x: bool = absf(move.x) > 0.05
+	var has_y: bool = absf(move.y) > 0.05
+	if has_x and has_y:
+		if _facing != side and _facing != vert:
+			_facing = side if absf(move.x) >= absf(move.y) else vert
+	elif has_x:
+		_facing = side
+	elif has_y:
+		_facing = vert
+
+
+func _update_anim(move: Vector2) -> void:
 	if _anim_sprite == null:
 		return
-	var moving: bool = dir.length_squared() > 0.01
+	var ground_speed: float = move.length()
+	var moving: bool = ground_speed > STOP_SPEED
 	if moving:
-		if absf(dir.x) >= absf(dir.y):
-			_facing = "right" if dir.x > 0.0 else "left"
-		else:
-			_facing = "down" if dir.y > 0.0 else "up"
+		_pick_facing(move)
 	var anim_name: StringName = StringName(("walk_" if moving else "idle_") + _facing)
 	if _anim_sprite.animation != anim_name:
 		_anim_sprite.play(anim_name)
+	_anim_sprite.speed_scale = walk_scale(ground_speed) if moving else 1.0

@@ -119,7 +119,8 @@ static func stand_up(sprite: SpriteBase3D, height_px: int, px_size: float = PIXE
 	sprite.position.y = height_px * px_size / 2.0 / cos(deg_to_rad(StreetCamera.PITCH_DEGREES))
 
 
-## An unseen body that throws a character's long evening shadow from its feet.
+## An unseen body that throws a character's shadow from its feet (the sun and the poste lamps shape it),
+## plus a small soft blob under the feet so the character always stands on the ground.
 static func add_shadow(character: Node3D, height_px: int, px_size: float = PIXEL_SIZE) -> void:
 	var mesh := CapsuleMesh.new()
 	mesh.radius = 0.22
@@ -129,6 +130,43 @@ static func add_shadow(character: Node3D, height_px: int, px_size: float = PIXEL
 	body.position.y = mesh.height / 2.0
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	character.add_child(body)
+	var plate := QuadMesh.new()
+	plate.size = Vector2(0.8, 0.4)
+	var blob := MeshInstance3D.new()
+	blob.name = "ShadowBlob"
+	blob.mesh = plate
+	blob.material_override = blob_material()
+	blob.rotation_degrees.x = -90.0
+	blob.position.y = 0.045
+	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	character.add_child(blob)
+
+
+static var _blob_material: StandardMaterial3D = null
+
+
+## The one material every foot blob shares: a pixel ellipse in two soft bands, cool dark.
+static func blob_material() -> StandardMaterial3D:
+	if _blob_material == null:
+		var img := Image.create_empty(16, 8, false, Image.FORMAT_RGBA8)
+		for y: int in range(8):
+			for x: int in range(16):
+				var d: float = pow((x + 0.5 - 8.0) / 8.0, 2.0) + pow((y + 0.5 - 4.0) / 4.0, 2.0)
+				if d <= 1.0:
+					img.set_pixel(x, y, Color(1, 1, 1, 0.55 if d < 0.45 else 0.3))
+		_blob_material = StandardMaterial3D.new()
+		_blob_material.albedo_texture = ImageTexture.create_from_image(img)
+		_blob_material.albedo_color = Color(0.1, 0.07, 0.2, 0.7)
+		_blob_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_blob_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_blob_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	return _blob_material
+
+
+## How dark the foot blobs are, 0 to 1 (DayLighting fades them at night).
+static func set_blob_strength(strength: float) -> void:
+	var material: StandardMaterial3D = blob_material()
+	material.albedo_color.a = clampf(strength, 0.0, 1.0)
 
 
 static func _place(parent: Node3D, mesh: PrimitiveMesh, center: Vector3, material: Material, degrees: Vector3) -> MeshInstance3D:

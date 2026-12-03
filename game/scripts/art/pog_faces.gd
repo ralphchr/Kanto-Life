@@ -97,19 +97,26 @@ static func _draw_face(design_id: int, rarity_idx: int) -> Image:
 	PixelTextures.outline(motif, INK)
 
 	var bg: Color = _BG_PALETTE[(design_id - 1) % _BG_PALETTE.size()]
+	var bg_r: Array[Color] = PixelShade.paper_ramp(bg)
+	var rim_r: Array[Color] = PixelShade.metal_ramp(RIM_COLORS[rarity_idx])
 	var image: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
 	var middle: Vector2 = Vector2.ONE * SIZE * 0.5
 	for y: int in range(SIZE):
 		for x: int in range(SIZE):
-			var distance: float = (Vector2(x + 0.5, y + 0.5) - middle).length()
+			var delta: Vector2 = Vector2(x + 0.5, y + 0.5) - middle
+			var distance: float = delta.length()
 			if distance > SIZE * 0.5:
 				continue
 			var color: Color = INK
 			if distance <= FIELD_RADIUS:
 				var painted: Color = motif.get_pixel(x, y)
-				color = painted if painted.a > 0.0 else bg
+				if painted.a > 0.0:
+					color = painted
+				else:
+					color = bg_r[3] if (delta.x + delta.y < -4.0) else (bg_r[1] if (delta.x + delta.y > 5.0) else bg_r[2])
 			elif distance <= RIM_RADIUS:
-				color = RIM_COLORS[rarity_idx]
+				# Bevelled rim lit from top-left
+				color = rim_r[3] if (delta.x + delta.y < 0.0) else rim_r[1]
 			image.set_pixel(x, y, color)
 	_shine(image, rarity_idx)
 	return image

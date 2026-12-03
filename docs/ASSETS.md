@@ -14,6 +14,13 @@ To look at a gallery, open its scene in Godot and press **F6**.
 | UI kit and transitions | [assets/ui-kit.md](assets/ui-kit.md) | `scripts/ui/kit/` | `scenes/assets/ui_kit_gallery.tscn`, `scenes/assets/transition_gallery.tscn` |
 | Title screen | [assets/ui-kit.md](assets/ui-kit.md) | `scenes/title/title.tscn` | open the scene itself |
 | Intro and ending | [assets/ui-kit.md](assets/ui-kit.md) | `scenes/story/story_scene.tscn` | `scenes/assets/story_gallery.tscn` |
+| Characters & shading | [assets/characters.md](assets/characters.md) | `scripts/art/pixel_shade.gd`, `pixel_sprites.gd` | `scenes/assets/character_gallery.tscn` |
+
+## Next art pass
+
+[prompts/pixel-art-upgrade.md](prompts/pixel-art-upgrade.md): better shading everywhere and a unique design for every character.
+
+[prompts/polish-audio-motion-ui.md](prompts/polish-audio-motion-ui.md): better sound effects and music, shadows, clouds, natural walking and the main UI.
 
 ## Wired into the game
 

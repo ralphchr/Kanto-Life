@@ -1,0 +1,47 @@
+class_name Footsteps
+extends Node
+## A step sound on each footfall frame (0 and 2) of a walk cycle, chosen by the ground under the walker.
+## Ids come from the sound bank; an id that does not exist yet is skipped.
+
+const FOOTFALL_FRAMES: Array[int] = [0, 2]
+const BASE_DB: float = -6.0
+
+var _sprite: AnimatedSprite3D = null
+var _body: Node3D = null
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _known: Dictionary = {}
+
+
+func setup(sprite: AnimatedSprite3D, body: Node3D) -> void:
+	_sprite = sprite
+	_body = body
+	_rng.seed = 41
+	sprite.frame_changed.connect(_on_frame_changed)
+
+
+## The sound id for a ground z: road, sidewalk (north of the curb) or grass past either kerb.
+static func surface_id(z: float) -> StringName:
+	if z < StreetKit.FACADE_Z or z > 4.9:
+		return &"step_grass"
+	return &"step_sidewalk" if z < -1.45 else &"step_road"
+
+
+func _on_frame_changed() -> void:
+	var walking: bool = String(_sprite.animation).begins_with("walk_")
+	var blob: Node3D = _body.get_node_or_null("ShadowBlob") as Node3D
+	if blob != null:
+		# feet planted (and standing): the shadow is wide and flat; passing frames: a little narrower
+		blob.scale = Vector3(0.85, 0.9, 1.0) if walking and not FOOTFALL_FRAMES.has(_sprite.frame) else Vector3.ONE
+	if not walking:
+		return
+	if not FOOTFALL_FRAMES.has(_sprite.frame):
+		return
+	var id: StringName = surface_id(_body.position.z)
+	if not _known.has(id):
+		_known[id] = SfxSynth.ids().has(id)
+	if not bool(_known[id]):
+		return
+	var player: AudioStreamPlayer = SoundBank.play_sfx(id, self)
+	if player != null:
+		player.pitch_scale = _rng.randf_range(0.92, 1.08)
+		player.volume_db = BASE_DB + _rng.randf_range(-2.0, 0.0)

@@ -58,6 +58,7 @@ func _ready() -> void:
 	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
 	_sprite.sprite_frames = PixelSprites.character_frames(look)
 	_sprite.animation = &"idle_down"
+	_sprite.speed_scale = HubPlayer.walk_scale(WALK_SPEED) if act == Act.HOP else 1.0
 	add_child(_sprite)
 	_sprite.add_to_group(&"char_sprites")
 	if prop_texture != null:
@@ -90,11 +91,12 @@ func _process(delta: float) -> void:
 					_sprite.play(heading)
 		Act.CROUCH:
 			_sprite.scale.y = CROUCH_SCALE
-			var share: float = fposmod(_time, FLICK_CYCLE) / FLICK_CYCLE / FLICK_SHARE
-			if share < 1.0:
-				_prop.position = flick_from.lerp(flick_to, share) + Vector3(0.0, sin(share * PI) * 0.12, 0.0)
-			else:
-				_prop.position = flick_to
+			if _prop != null:
+				var share: float = fposmod(_time, FLICK_CYCLE) / FLICK_CYCLE / FLICK_SHARE
+				if share < 1.0:
+					_prop.position = flick_from.lerp(flick_to, share) + Vector3(0.0, sin(share * PI) * 0.12, 0.0)
+				else:
+					_prop.position = flick_to
 		Act.WAIT:
 			if not _sprite.is_playing():
 				_sprite.play(&"idle_down")

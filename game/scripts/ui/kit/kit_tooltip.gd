@@ -3,6 +3,8 @@ extends PanelContainer
 ## Hover tooltip panel: gold title line + body. Add it once to a screen, then
 ## KitTooltip.attach(tip, some_control, "Common", "Madaling makuha.")  or call show_tip(title, body, screen_pos).
 
+const DELAY: float = 0.4
+
 var _title: Label
 var _body: Label
 
@@ -45,11 +47,19 @@ func hide_tip() -> void:
 	hide()
 
 
-## Shows `tip` below `target` while the mouse (or focus) is on it.
+## Shows `tip` below `target` after the pointer (or focus) has rested on it for 0.4 s; leaving hides it at once.
 static func attach(tip: KitTooltip, target: Control, title: String, body: String) -> void:
+	var token: Array[int] = [0]  # bumped on every enter/leave, so a stale timer shows nothing
 	var place: Callable = func() -> void:
-		tip.show_tip(title, body, target.get_global_rect().position + Vector2(0.0, target.size.y + 8.0))
+		token[0] += 1
+		var mine: int = token[0]
+		await target.get_tree().create_timer(DELAY, true).timeout
+		if mine == token[0] and is_instance_valid(target) and (target.is_hovered() or target.has_focus()):
+			tip.show_tip(title, body, target.get_global_rect().position + Vector2(0.0, target.size.y + 8.0))
+	var away: Callable = func() -> void:
+		token[0] += 1
+		tip.hide_tip()
 	target.mouse_entered.connect(place)
 	target.focus_entered.connect(place)
-	target.mouse_exited.connect(tip.hide_tip)
-	target.focus_exited.connect(tip.hide_tip)
+	target.mouse_exited.connect(away)
+	target.focus_exited.connect(away)
