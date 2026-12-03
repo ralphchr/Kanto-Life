@@ -102,12 +102,9 @@ await fx.play_out(&"flash")
 
 ## HUD, pause menu, settings (polish pass)
 
-- `scenes/ui/hud.tscn`: `update_summary(s)` as before (`day`, `is_night`, `time_of_day`, `pesos`, `bag_count`, `album_count`). Numbers count
-  to the new value in 0.45 s, pulse green (gain) or red (loss) and float "+P5" / "-P12" / "+1 pog"; the clock is a day bar (afternoon gold,
-  sunset orange, night violet) with a sun or moon marker; the album has a gold bar and a star that pops. `show_toast(text, icon, tone)` queues
-  a toast ("Nakuha mo: Rare pog!"); a new album pog toasts by itself. The HUD also restyles the hub's `Prompt` label (see `KitPromptProxy`) and
-  hides its key row when "Show controls" is off.
-- `scenes/ui/pause_menu.tscn`: `open()`, `close()`, `is_open()`. One panel with three views: Main (Resume, Settings, Controls, Quit with a confirm
+- `scenes/ui/hud.tscn`: full-rect corner-anchored HUD (`update_summary(s)`, `show_toast(text, icon, tone)`, `set_hud_visible(show_hud)`). Top-left floats pesos, pogs-in-bag, and the gold album bar + `x / 30` counter over a light dark pill with outlined text; top-right shows a translucent clock panel + phase-tinted day bar; bottom-left hosts four 52x52 icon buttons (`HudButtons`: Album `J`, Settings, Bag `I`, Map `M`) with tooltips and a new-pog dot; bottom-right hosts WASD/E/Esc key caps that fade after 20 s of walking and wake on pause or nightfall, with the E cap lighting up and showing the spot name in range.
+- `scenes/ui/map_overlay.tscn` (`M`) and `scenes/ui/bag_overlay.tscn` (`I`): lightweight overlays opened from `HudButtons` or hotkeys, closed with `Esc` or `Balik`.
+- `scenes/ui/pause_menu.tscn`: `open()`, `open_settings()`, `close()`, `is_open()`. One panel with three views: Main (Resume, Settings, Controls, Quit with a confirm
   dialog), Settings (Master, Music, SFX, Ambient sliders and a "Show controls" toggle) and Controls. Esc goes back one view, then closes.
   Up/Down wrap, focus returns to the button that opened a view.
 - `UiSettings` (`scripts/ui/ui_settings.gd`): `load_and_apply()`, `get_volume(key)`, `set_volume(key, v)`, `save()`, `show_controls`.

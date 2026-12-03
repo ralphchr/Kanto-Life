@@ -6,6 +6,8 @@ signal activity_requested(spot_id: StringName)
 const ScreenFlow = preload("res://scripts/flow/screen_flow.gd")
 const POGS_MATCH_SCENE: PackedScene = preload("res://scenes/pogs/pogs_match.tscn")
 const POGS_ALBUM_SCENE: PackedScene = preload("res://scenes/pogs/pogs_album.tscn")
+const MAP_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/map_overlay.tscn")
+const BAG_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/bag_overlay.tscn")
 
 @onready var _player: HubPlayer = $Player
 @onready var _prompt: Label = $UI/Prompt
@@ -33,6 +35,10 @@ func _ready() -> void:
 	_prompt.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.PAPER, 3, 12))
 	_prompt.add_theme_font_override("font", KantoTheme.font_bold())
 	_hud.connect("album_pressed", _on_album_button_pressed)
+	_hud.connect("settings_pressed", _on_settings_button_pressed)
+	_hud.connect("bag_pressed", _on_bag_button_pressed)
+	_hud.connect("map_pressed", _on_map_button_pressed)
+	_pause_menu.visibility_changed.connect(_on_pause_visibility_changed)
 	_prompt.hide()
 	_apply_soundscape(false)
 	_refresh_hud()
@@ -60,6 +66,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pause_menu.call("open")
 		get_viewport().set_input_as_handled()
 		return
+	if not _in_activity and event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if kev.pressed and not kev.echo:
+			if kev.keycode == KEY_J:
+				_on_album_button_pressed()
+				get_viewport().set_input_as_handled()
+				return
+			elif kev.keycode == KEY_I:
+				_on_bag_button_pressed()
+				get_viewport().set_input_as_handled()
+				return
+			elif kev.keycode == KEY_M:
+				_on_map_button_pressed()
+				get_viewport().set_input_as_handled()
+				return
 	if not _in_activity and event.is_action_pressed("interact") and _current_spot != null:
 		print("Enter spot: %s" % _current_spot.spot_id)
 		activity_requested.emit(_current_spot.spot_id)
@@ -110,11 +131,13 @@ func _begin_activity() -> void:
 	_in_activity = true
 	_player.set_physics_process(false)
 	_prompt.hide()
+	_hud.call("set_hud_visible", false)
 
 
 func _end_activity() -> void:
 	_in_activity = false
 	_player.set_physics_process(true)
+	_hud.call("set_hud_visible", true)
 
 
 ## Hub music and the quiet ambient loop for day or night.
@@ -145,12 +168,52 @@ func _on_album_button_pressed() -> void:
 	if _in_activity:
 		return
 	_begin_activity()
+	_hud.call("clear_album_badge")
 	var album_ui: Control = POGS_ALBUM_SCENE.instantiate() as Control
 	if _game_state != null and album_ui.has_method("set_game_state"):
 		album_ui.call("set_game_state", _game_state)
 	album_ui.connect("closed", _close_overlay)
 	_overlay_root.add_child(album_ui)
 	_active_overlay = album_ui
+
+
+func _on_settings_button_pressed() -> void:
+	if _in_activity:
+		return
+	_pause_menu.call("open_settings")
+
+
+func _on_bag_button_pressed() -> void:
+	if _in_activity:
+		return
+	_begin_activity()
+	var bag_ui: Control = BAG_OVERLAY_SCENE.instantiate() as Control
+	if _game_state != null and bag_ui.has_method("set_game_state"):
+		bag_ui.call("set_game_state", _game_state)
+	bag_ui.connect("closed", _close_overlay)
+	_overlay_root.add_child(bag_ui)
+	_active_overlay = bag_ui
+
+
+func _on_map_button_pressed() -> void:
+	if _in_activity:
+		return
+	_begin_activity()
+	var map_ui: Control = MAP_OVERLAY_SCENE.instantiate() as Control
+	if map_ui.has_method("set_from_hub"):
+		map_ui.call("set_from_hub", $Spots, _player)
+	map_ui.connect("closed", _close_overlay)
+	_overlay_root.add_child(map_ui)
+	_active_overlay = map_ui
+
+
+func _on_pause_visibility_changed() -> void:
+	if _pause_menu == null or _hud == null:
+		return
+	if _pause_menu.visible:
+		_hud.call("set_hud_visible", false)
+	elif not _in_activity:
+		_hud.call("set_hud_visible", true)
 
 
 func _close_overlay() -> void:

@@ -218,8 +218,8 @@ func is_open() -> bool:
 	return visible
 
 
-func open() -> void:
-	_set_view(View.MAIN, false)
+func open(initial_view: int = View.MAIN) -> void:
+	_set_view(initial_view, false)
 	show()
 	get_tree().paused = true
 	_sfx(&"ui_open")
@@ -233,7 +233,11 @@ func open() -> void:
 	_tw.tween_property(_dim, "modulate:a", 1.0, 0.15)
 	_tw.tween_property(_panel, "modulate:a", 1.0, 0.12)
 	_tw.tween_property(_panel, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_resume_btn.grab_focus()
+	(_resume_btn if initial_view == View.MAIN else _first_focus[initial_view]).grab_focus()
+
+
+func open_settings() -> void:
+	open(View.SETTINGS)
 
 
 func close() -> void:

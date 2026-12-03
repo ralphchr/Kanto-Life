@@ -6,6 +6,9 @@ extends PanelContainer
 const ROWS: Array = [
 	[["W", "A", "S", "D"], "Lakad (move)"],
 	[["E"], "Kausapin / pasok"],
+	[["J"], "Buksan ang Album"],
+	[["I"], "Buksan ang Bag"],
+	[["M"], "Buksan ang Map"],
 	[["Esc"], "Pause / balik"],
 	[["Space"], "Confirm / pindot"],
 	[["1", "2", "3"], "Pumili ng pog o option"],
