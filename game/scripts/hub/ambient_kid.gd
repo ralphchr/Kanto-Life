@@ -58,6 +58,7 @@ func _ready() -> void:
 	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
 	_sprite.sprite_frames = PixelSprites.character_frames(look)
 	_sprite.animation = &"idle_down"
+	_sprite.speed_scale = HubPlayer.walk_scale(WALK_SPEED) if act == Act.HOP else 1.0
 	add_child(_sprite)
 	_sprite.add_to_group(&"char_sprites")
 	if prop_texture != null:

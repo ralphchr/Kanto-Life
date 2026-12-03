@@ -2,6 +2,15 @@ class_name AmbientLife
 extends Node3D
 ## Drives ambient street life: Aso & Pusa loops, wire birds, drifting cloud shadows,
 ## night moths/fireflies around poste lights, and Jeepney fade-out when characters walk behind it.
+## It also lays the soft contact shadows under buildings, the curb and the vehicles.
+
+## Same drift as the sky clouds (toward +x), in world units per second.
+const WIND: float = 1.1
+const CLOUD_SHADOW_ALPHA: float = 0.2
+## Contact shadow rectangles: centre x, centre z, width, depth, height above the ground.
+const CONTACTS: Array[Vector4] = [
+	Vector4(7.4, 4.55, 5.8, 2.2), Vector4(-18.2, 4.4, 2.8, 1.5), Vector4(10.0, -2.4, 3.2, 1.2), Vector4(3.0, -2.2, 5.6, 1.4),
+]
 
 var _aso: Node3D = null
 var _aso_home: Vector3 = Vector3.ZERO
@@ -13,6 +22,8 @@ var _jeepney_alpha: float = 1.0
 
 var _birds: Array[MeshInstance3D] = []
 var _clouds: Array[MeshInstance3D] = []
+var _cloud_material: StandardMaterial3D = null
+var _cloud_mats: Array[StandardMaterial3D] = []
 var _moths: MultiMeshInstance3D = null
 var _moth_centers: Array[Vector3] = [
 	Vector3(-11.4, 4.15, -0.65),
@@ -21,6 +32,10 @@ var _moth_centers: Array[Vector3] = [
 ]
 var _time: float = 0.0
 var _is_night: bool = false
+
+
+func _ready() -> void:
+	add_to_group(&"ambient_life")
 
 
 func setup(street_root: Node3D) -> void:
@@ -35,6 +50,7 @@ func setup(street_root: Node3D) -> void:
 		_collect_jeepney_materials()
 	_build_birds()
 	_build_clouds()
+	_build_contact_shadows()
 	_build_moths()
 
 
@@ -108,22 +124,70 @@ func _update_birds() -> void:
 
 
 func _build_clouds() -> void:
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.08, 0.10, 0.16, 0.16)
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for i: int in range(2):
-		var c: MeshInstance3D = BlockKit.quad(self, Vector2(9.0, 5.5), Vector3(-24.0 + i * 28.0, 0.025, 1.5), mat, Vector3(-90.0, 0.0, 0.0))
+	_cloud_material = StandardMaterial3D.new()
+	_cloud_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_cloud_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_cloud_material.albedo_color = Color(0.08, 0.1, 0.22, CLOUD_SHADOW_ALPHA)
+	_cloud_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# x, z, world width, kind: cumulus puffs and one long streak, in the same shapes as the sky clouds
+	var spec: Array[Vector4] = [Vector4(-24.0, 1.5, 11.0, 0.0), Vector4(-2.0, -0.5, 15.0, 1.0), Vector4(20.0, 3.2, 9.0, 0.0)]
+	for i: int in range(spec.size()):
+		var kind: CloudKit.Kind = CloudKit.Kind.STRATUS if spec[i].w > 0.5 else CloudKit.Kind.CUMULUS
+		var mask: Image = CloudKit.shadow(kind, 72, 12 if kind == CloudKit.Kind.STRATUS else 30, 40 + i)
+		var mat: StandardMaterial3D = _cloud_material.duplicate() as StandardMaterial3D
+		mat.albedo_texture = ImageTexture.create_from_image(mask)
+		var depth: float = spec[i].z * mask.get_height() / mask.get_width()
+		var c: MeshInstance3D = BlockKit.quad(self, Vector2(spec[i].z, depth), Vector3(spec[i].x, 0.025, spec[i].y), mat, Vector3(-90.0, 0.0, 0.0))
 		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_clouds.append(c)
+		_cloud_mats.append(mat)
 
 
 func _update_clouds(delta: float) -> void:
 	for c: MeshInstance3D in _clouds:
-		c.position.x += delta * 1.1
+		c.position.x += delta * WIND
 		if c.position.x > 30.0:
 			c.position.x = -30.0
+
+
+## Cloud shadows fade as the light goes (t as in DayLighting); there is no sun to cast them at night.
+func set_time_of_day(t: float) -> void:
+	var fade: float = 1.0 - smoothstep(0.4, 0.7, t)
+	for i: int in range(_clouds.size()):
+		_cloud_mats[i].albedo_color.a = CLOUD_SHADOW_ALPHA * fade
+		_clouds[i].visible = fade > 0.01
+
+
+## Soft dark strips along the house fronts and both kerbs, and a pad under each vehicle and the shed and bench.
+func _build_contact_shadows() -> void:
+	var strip: Image = Image.create_empty(4, 16, false, Image.FORMAT_RGBA8)
+	var pad: Image = Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+	for y: int in range(16):
+		var edge: float = 1.0 - absf((y + 0.5) / 8.0 - 1.0)
+		for x: int in range(4):
+			strip.set_pixel(x, y, Color(1, 1, 1, edge * edge))
+		for x: int in range(16):
+			var d: float = Vector2((x + 0.5) / 8.0 - 1.0, (y + 0.5) / 8.0 - 1.0).length()
+			pad.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d, 0.0, 1.0)))
+	var strip_mat: StandardMaterial3D = _contact_material(strip, 0.5)
+	var pad_mat: StandardMaterial3D = _contact_material(pad, 0.55)
+	for line: Vector3 in [Vector3(StreetKit.FACADE_Z + 0.05, 0.9, 0.047), Vector3(-1.25, 0.5, 0.047), Vector3(4.75, 0.5, 0.017)]:
+		var q: MeshInstance3D = BlockKit.quad(self, Vector2(60.0, line.y), Vector3(0.0, line.z, line.x), strip_mat, Vector3(-90.0, 0.0, 0.0))
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for rect: Vector4 in CONTACTS:
+		var on_road: bool = rect.y > 3.0
+		var q: MeshInstance3D = BlockKit.quad(self, Vector2(rect.z, rect.w), Vector3(rect.x, 0.019 if on_road else 0.05, rect.y), pad_mat, Vector3(-90.0, 0.0, 0.0))
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _contact_material(mask: Image, strength: float) -> StandardMaterial3D:
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(mask)
+	mat.albedo_color = Color(0.08, 0.05, 0.16, strength)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
 
 
 func _build_moths() -> void:
