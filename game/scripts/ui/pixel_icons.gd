@@ -5,6 +5,13 @@ extends RefCounted
 
 const INK: Color = Color("2b1d14")
 
+const PALETTE: Dictionary = {
+	"k": Color("2b1d14"), "y": Color("fbe58a"), "g": Color("f2c14e"), "d": Color("b9832a"),
+	"o": Color("f08a4b"), "t": Color("3aa6a0"), "c": Color("f6e7c8"), "w": Color("fffaf0"),
+	"b": Color("8a5a36"), "r": Color("d9534f"), "s": Color("8ec9e8"), "n": Color("3b4a7a"),
+	"e": Color("4caf6a"),
+}
+
 static var _pal: Dictionary = {}
 static var _cache: Dictionary = {}
 
