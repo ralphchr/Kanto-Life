@@ -10,6 +10,7 @@ var _sprite: AnimatedSprite3D = null
 var _body: Node3D = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _known: Dictionary = {}
+var _left_foot: bool = true
 
 
 func setup(sprite: AnimatedSprite3D, body: Node3D) -> void:
@@ -43,5 +44,7 @@ func _on_frame_changed() -> void:
 		return
 	var player: AudioStreamPlayer = SoundBank.play_sfx(id, self)
 	if player != null:
-		player.pitch_scale = _rng.randf_range(0.92, 1.08)
-		player.volume_db = BASE_DB + _rng.randf_range(-2.0, 0.0)
+		var foot_bias: float = 1.03 if _left_foot else 0.97
+		_left_foot = not _left_foot
+		player.pitch_scale = foot_bias * _rng.randf_range(0.95, 1.05)
+		player.volume_db = BASE_DB + _rng.randf_range(-1.5, 1.5)

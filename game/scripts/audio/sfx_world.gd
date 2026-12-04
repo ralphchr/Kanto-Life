@@ -27,7 +27,7 @@ static func has(id: StringName) -> bool:
 static func length(id: StringName) -> float:
 	var s: String = String(id)
 	if s.begins_with("step_"):
-		return 0.18
+		return 0.24
 	if s.begins_with("amb_"):
 		return LOOP_SEC + XFADE_SEC
 	match id:
@@ -208,20 +208,26 @@ static func build(id: StringName, b: PackedFloat32Array) -> void:
 static func _step(kind: String, b: PackedFloat32Array) -> void:
 	var r: RandomNumberGenerator = SfxVoices.rng
 	var j: float = 0.9 + r.randf() * 0.2
+	var toe_t: float = 0.055 + r.randf() * 0.018  # heel strike at 0.0, toe slap ~55-73 ms later
 	match kind:
-		"road":  # sandal on asphalt: soft heel thud and a gritty scuff
-			SfxVoices.modal(b, 0.0, _p([95.0 * j, 210.0 * j]), _p([1.0, 0.5]), _p([0.035, 0.02]), 0.9)
-			SfxVoices.bandnoise(b, 0.004, 0.09, 0.5, 1500.0 * j, 2600.0 * j, 1.6, 0.003, 0.03)
-			for k: int in range(3 + r.randi() % 3):
-				SfxVoices.bandnoise(b, 0.02 + r.randf() * 0.08, 0.008, 0.6, 3000.0 + r.randf() * 2000.0, 3500.0, 3.0, 0.0015, 0.004)
-		"sidewalk":  # hard flat concrete: a crisp tap
-			SfxVoices.modal(b, 0.0, _p([140.0 * j, 880.0 * j, 1750.0 * j, 3100.0 * j]), _p([1.0, 0.8, 0.5, 0.25]), _p([0.03, 0.018, 0.012, 0.008]), 0.9)
-			SfxVoices.bandnoise(b, 0.0, 0.03, 0.4, 3500.0, 3500.0, 1.2, 0.001, 0.008)
-		_:  # grass edge: a soft swish and a few blades crackling
-			SfxVoices.bandnoise(b, 0.0, 0.14, 0.6, 700.0 * j, 1900.0 * j, 0.9, 0.025, 0.05, 1)
-			SfxVoices.modal(b, 0.0, _p([80.0 * j]), _p([1.0]), _p([0.03]), 0.3)
-			for k: int in range(3):
-				SfxVoices.bandnoise(b, 0.02 + r.randf() * 0.1, 0.006, 0.25, 4000.0, 4000.0, 2.0, 0.001, 0.003)
+		"road":  # asphalt: warm heel thud + body resonance + toe slap + granular gravel crunch
+			SfxVoices.modal(b, 0.0, _p([78.0 * j, 155.0 * j, 310.0 * j]), _p([1.0, 0.55, 0.25]), _p([0.045, 0.028, 0.015]), 0.85)
+			SfxVoices.modal(b, toe_t, _p([110.0 * j, 240.0 * j]), _p([0.7, 0.4]), _p([0.028, 0.016]), 0.65)
+			SfxVoices.bandnoise(b, 0.004, 0.11, 0.45, 1100.0 * j, 2400.0 * j, 1.4, 0.004, 0.035)
+			for k: int in range(6 + r.randi() % 4):
+				var gt: float = 0.015 + r.randf() * 0.14
+				var gf: float = 2000.0 + r.randf() * 2600.0
+				SfxVoices.bandnoise(b, gt, 0.010, 0.55, gf, gf * 1.15, 2.8, 0.0015, 0.004)
+		"sidewalk":  # concrete: crisp heel tap + body thump + sharp sandal toe slap
+			SfxVoices.modal(b, 0.0, _p([115.0 * j, 520.0 * j, 1280.0 * j]), _p([0.85, 0.6, 0.35]), _p([0.032, 0.016, 0.010]), 0.8)
+			SfxVoices.modal(b, toe_t, _p([165.0 * j, 860.0 * j, 1850.0 * j, 3200.0 * j]), _p([0.7, 0.9, 0.55, 0.25]), _p([0.025, 0.015, 0.010, 0.006]), 0.9)
+			SfxVoices.bandnoise(b, toe_t, 0.028, 0.38, 3200.0 * j, 2600.0 * j, 1.3, 0.001, 0.008)
+		_:  # grass: muted low heel thud + wide swishy brush + subtle blade crackle
+			SfxVoices.modal(b, 0.0, _p([68.0 * j, 125.0 * j]), _p([0.8, 0.35]), _p([0.04, 0.025]), 0.42)
+			SfxVoices.bandnoise(b, 0.0, 0.18, 0.65, 550.0 * j, 1750.0 * j, 0.85, 0.025, 0.06, 1)
+			SfxVoices.bandnoise(b, toe_t, 0.12, 0.42, 950.0 * j, 2200.0 * j, 1.1, 0.015, 0.04, 1)
+			for k: int in range(4):
+				SfxVoices.bandnoise(b, 0.02 + r.randf() * 0.13, 0.007, 0.22, 3400.0 + r.randf() * 1400.0, 3800.0, 2.2, 0.001, 0.003)
 
 
 static func _door_creak(b: PackedFloat32Array) -> void:
