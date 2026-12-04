@@ -12,10 +12,10 @@ const SPOT_COLORS: Dictionary = {
 }
 
 const SPOT_LABELS: Dictionary = {
-	&"bahay": "Bahay",
-	&"store": "Sari-sari",
+	&"bahay": "Home",
+	&"store": "Sari-Sari",
 	&"shed": "Waiting Shed",
-	&"bench": "Tambayan",
+	&"bench": "Hangout",
 	&"court": "Patintero",
 }
 
@@ -80,8 +80,8 @@ class _MapCanvas extends Control:
 		draw_circle(pp, 7.0, KantoTheme.GOLD)
 		draw_circle(pp, 3.0, KantoTheme.CREAM)
 		var you_pos: Vector2 = Vector2(pp.x - 14.0, pp.y + 24.0)
-		draw_string_outline(f, you_pos, "Ikaw", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 4, KantoTheme.INK)
-		draw_string(f, you_pos, "Ikaw", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, KantoTheme.GOLD)
+		draw_string_outline(f, you_pos, "You", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 4, KantoTheme.INK)
+		draw_string(f, you_pos, "You", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, KantoTheme.GOLD)
 
 
 func _ready() -> void:
@@ -119,7 +119,7 @@ func _ready() -> void:
 	box.add_child(_canvas)
 
 	_close_btn = KitMenuButton.new()
-	_close_btn.text = "Balik [Esc]"
+	_close_btn.text = "Back [Esc]"
 	_close_btn.tone = &"teal"
 	_close_btn.custom_minimum_size = Vector2(200, 48)
 	_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

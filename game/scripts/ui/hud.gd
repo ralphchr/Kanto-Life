@@ -263,7 +263,7 @@ func _count(label: Label, n: int, prefix: String, suffix: String, tail: String =
 	if key == "AlbumLabel":
 		_album_bar.set_value_animated(n / 30.0, 0.5)
 	if key == "AlbumLabel" and good:
-		show_toast("Bagong pog sa album! %d/30" % n, "star", &"good")
+		show_toast("New pog in the album! %d/30" % n, "star", &"good")
 		_pop(%AlbumIcon)
 		_buttons.set_album_badge(true)
 

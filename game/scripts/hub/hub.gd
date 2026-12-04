@@ -96,7 +96,7 @@ func _handle_spot(spot_id: StringName) -> void:
 
 	if _game_state != null and bool(_game_state.call("is_night")):
 		SoundBank.play_sfx(&"ui_error", self)
-		_prompt.text = "Gabi na! Uwi na sa Bahay para matulog."
+		_prompt.text = "It is too late to play. Head home and get some sleep."
 		_prompt.show()
 		return
 
@@ -104,7 +104,7 @@ func _handle_spot(spot_id: StringName) -> void:
 	if spot_id == &"shed":
 		_begin_activity()
 		var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
-		await fx.play_in(&"flash", "Hinamon ka ni Buboy!")
+		await fx.play_in(&"flash", "Buboy challenges you!")
 		_open_pogs_match()
 		await fx.play_out(&"flash")
 		fx.queue_free()
@@ -114,12 +114,12 @@ func _sleep() -> void:
 	_begin_activity()
 	SoundBank.play_sfx(&"sleep_chime", self)
 	var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
-	await fx.play_in(&"fade", "Bagong araw!")
+	await fx.play_in(&"fade", "A new day!")
 	if _game_state != null:
 		_game_state.call("sleep_to_dawn")
 		_day_lighting.call("apply_time_of_day", 0.0)
 		_refresh_hud()
-	_prompt.text = "Good morning! Bagong araw sa kanto."
+	_prompt.text = "Good morning! A new day on the Kanto."
 	_prompt.show()
 	SoundBank.play_sfx(&"dawn_chime", self)
 	await fx.play_out(&"fade")

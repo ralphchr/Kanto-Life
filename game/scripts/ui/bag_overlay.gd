@@ -59,7 +59,7 @@ func _ready() -> void:
 	box.add_child(note)
 
 	_close_btn = KitMenuButton.new()
-	_close_btn.text = "Balik [Esc]"
+	_close_btn.text = "Back [Esc]"
 	_close_btn.tone = &"teal"
 	_close_btn.custom_minimum_size = Vector2(200, 48)
 	_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

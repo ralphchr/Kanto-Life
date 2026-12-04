@@ -87,7 +87,7 @@ func _build_main() -> Control:
 	var settings: KitMenuButton = _btn("Settings", &"teal", "", func() -> void: _set_view(View.SETTINGS))
 	var controls: KitMenuButton = _btn("Controls", &"teal", "", func() -> void: _set_view(View.CONTROLS))
 	var quit: KitMenuButton = _btn("Quit", &"dark", "left", func() -> void:
-		_quit_dialog.open_dialog("Quit?", "Aalis ka na sa laro? Hindi nase-save ang progress.", "Quit", "Balik"))
+		_quit_dialog.open_dialog("Quit?", "Leave the game? Unsaved progress will be lost.", "Quit", "Back"))
 	var items: Array[Control] = [_resume_btn, settings, controls, quit]
 	for b: Control in items:
 		v.add_child(b)

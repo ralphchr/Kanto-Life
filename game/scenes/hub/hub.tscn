@@ -99,7 +99,7 @@ script = ExtResource("10_sky")
 [node name="Bahay" parent="Spots" instance=ExtResource("3_spot")]
 position = Vector3(-14, 0, -1.5)
 spot_id = &"bahay"
-title = "Bahay (sleep)"
+title = "Home (sleep)"
 trigger_size = Vector3(5, 2, 3)
 
 [node name="Store" parent="Spots" instance=ExtResource("3_spot")]
@@ -117,7 +117,7 @@ trigger_size = Vector3(5.4, 2, 3)
 [node name="Bench" parent="Spots" instance=ExtResource("3_spot")]
 position = Vector3(10, 0, -1.5)
 spot_id = &"bench"
-title = "Tambayan"
+title = "Hangout"
 trigger_size = Vector3(3, 2, 3)
 
 [node name="Court" parent="Spots" instance=ExtResource("3_spot")]

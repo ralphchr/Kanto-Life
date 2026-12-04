@@ -12,7 +12,7 @@ signal sfx(id: StringName)
 
 const ART_VIEW: Vector2 = Vector2(640, 360)
 const UI_VIEW: Vector2 = Vector2(1280, 720)
-const TAGLINE: String = "Laro, tawanan, at kwentuhan!"
+const TAGLINE: String = "Games, laughs, and summer stories!"
 const JEEP_SPEED: float = 38.0  # art px per second
 const TRIKE_SPEED: float = 30.0
 const DOG_SPEED: float = 20.0
@@ -32,10 +32,10 @@ const WALKERS: Array = [
 ]
 
 const ACTIVITIES: Array = [
-	["pog", "Pogs (waiting shed)", "Pumusta, bato-bato-pik, i-slam. Sa'yo ang tumihaya."],
-	["star", "Patintero (chalk court)", "Tumawid at bumalik nang hindi nataya. ₱20 bawat panalo."],
-	["bag", "Sari-sari store", "Pumila at bumili ng merienda, blind pack at slammer."],
-	["coin", "Bunot-Bunot", "₱5 isang bunot. Dito lang ang 2 legendary."],
+	["pog", "Pogs (Waiting Shed)", "Place a bet, play rock-paper-scissors, and slam. Face-up pogs are yours."],
+	["star", "Patintero (Chalk Court)", "Cross the court and get back without getting tagged. ₱20 per win."],
+	["bag", "Sari-Sari Store", "Wait in line to buy snacks, blind packs, and slammers."],
+	["coin", "Bunot-Bunot", "₱5 per draw. The only place to find the 2 legendary pogs."],
 ]
 
 var _stage: Control
@@ -408,7 +408,7 @@ func _panel_shell(title: String) -> Array:
 	var body: VBoxContainer = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
 	box.add_child(body)
-	var close: KitMenuButton = _menu_button("Balik", &"teal", func() -> void:
+	var close: KitMenuButton = _menu_button("Back", &"teal", func() -> void:
 		sfx.emit(&"ui_close")
 		hide_panels())
 	close.name = "Close"
@@ -451,7 +451,7 @@ func _build_how_to_play() -> Control:
 		line.add_child(text)
 		acts.add_child(line)
 	var goal: Label = Label.new()
-	goal.text = "Layunin: kumpletuhin ang album, 30 pogs!"
+	goal.text = "Goal: collect all 30 pogs for your album!"
 	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(goal)
 	return shell[0]
