@@ -435,7 +435,7 @@ func _build_how_to_play() -> Control:
 	for a: Array in ACTIVITIES:
 		var line: HBoxContainer = HBoxContainer.new()
 		line.add_theme_constant_override("separation", 12)
-		line.add_child(PixelIcons.rect(a[0], 4))
+		line.add_child(PixelIcons.rect(a[0], 2))
 		var text: VBoxContainer = VBoxContainer.new()
 		text.add_theme_constant_override("separation", -2)
 		var name_label: Label = Label.new()

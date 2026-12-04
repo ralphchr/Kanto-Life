@@ -194,7 +194,7 @@ func _build_overlay() -> void:
 	_hint.alignment = BoxContainer.ALIGNMENT_END
 	_hint.add_theme_constant_override("separation", 8)
 	_hint.add_child(PixelIcons.key_cap("Space"))
-	_hint.add_child(PixelIcons.rect("right", 2))
+	_hint.add_child(PixelIcons.rect("next", 1))
 	_hint.get_child(1).modulate = Color(3.0, 2.6, 1.6)
 	_hint.modulate.a = 0.0
 	col.add_child(_hint)

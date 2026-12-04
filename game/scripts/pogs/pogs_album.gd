@@ -24,10 +24,10 @@ var _tween: Tween = null
 
 func _ready() -> void:
 	KantoTheme.apply(self)
-	(%TitleIcon as TextureRect).texture = PixelIcons.icon("album", 4)
+	(%TitleIcon as TextureRect).texture = PixelIcons.icon("album", 2)
 	_banner.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.GOLD, 3, 6))
-	_prev_btn.icon = PixelIcons.icon("left", 2)
-	_next_btn.icon = PixelIcons.icon("right", 2)
+	_prev_btn.icon = PixelIcons.icon("prev", 1)
+	_next_btn.icon = PixelIcons.icon("next", 1)
 	_next_btn.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var bg: ColorRect = $Bg
 	var checker: Panel = Panel.new()
@@ -154,7 +154,7 @@ func _make_card(entry: Dictionary) -> PanelContainer:
 		info.add_child(tag)
 	else:
 		info.add_child(_label("???", KantoTheme.BROWN))
-		info.add_child(PixelIcons.rect("lock", 3))
+		info.add_child(PixelIcons.rect("lock", 1))
 	return card
 
 

@@ -240,7 +240,7 @@ func _build_header() -> void:
 	pesos.position = Vector2(18, 6)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	row.add_child(PixelIcons.rect("coin", 3))
+	row.add_child(PixelIcons.rect("peso", 1))
 	_pesos_label = Label.new()
 	_pesos_label.text = "₱0"
 	_pesos_label.theme_type_variation = &"OnDark"
@@ -265,7 +265,7 @@ func _build_header() -> void:
 	var leave: Button = Button.new()
 	leave.theme_type_variation = &"TealButton"
 	leave.text = "Leave"
-	leave.icon = PixelIcons.icon("left", 2)
+	leave.icon = PixelIcons.icon("leave", 1)
 	leave.position = Vector2(1120, 8)
 	leave.custom_minimum_size = Vector2(142, 52)
 	leave.pressed.connect(func() -> void: leave_pressed.emit())

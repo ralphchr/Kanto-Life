@@ -236,7 +236,7 @@ func _page_misc() -> Control:
 	var icons: HBoxContainer = HBoxContainer.new()
 	icons.add_theme_constant_override("separation", 8)
 	for n: String in ["coin", "peso", "pog", "album", "sun", "moon", "clock", "bag", "star", "lock", "check"]:
-		icons.add_child(PixelIcons.rect(n, 3))
+		icons.add_child(PixelIcons.rect(n, 2))
 	c.add_child(icons)
 	grid.add_child(c.get_parent())
 	return grid

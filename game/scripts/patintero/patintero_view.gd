@@ -427,7 +427,7 @@ func _build_layout() -> void:
 	reward_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	reward_row.add_theme_constant_override("separation", 8)
 	reward_col.add_child(reward_row)
-	reward_row.add_child(PixelIcons.rect("coin", 4))
+	reward_row.add_child(PixelIcons.rect("peso", 2))
 	_reward_amount = _label("20", &"Title")
 	reward_row.add_child(_reward_amount)
 	_reward_left = _label("x 3", &"Heading")

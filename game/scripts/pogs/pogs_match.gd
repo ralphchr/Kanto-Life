@@ -195,7 +195,7 @@ func _build_ui() -> void:
 	_stack_head = stack_head
 	stack_head.alignment = BoxContainer.ALIGNMENT_CENTER
 	stack_head.add_theme_constant_override("separation", 8)
-	stack_head.add_child(PixelIcons.rect("bag", 2))
+	stack_head.add_child(PixelIcons.rect("bag", 1))
 	_stack_label = _label("Stack", 24)
 	stack_head.add_child(_stack_label)
 	center.add_child(stack_head)
@@ -227,7 +227,7 @@ func _tray(title: String, accent: Color) -> Array:
 	var head_row := HBoxContainer.new()
 	head_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	head_row.add_theme_constant_override("separation", 6)
-	head_row.add_child(PixelIcons.rect("pog", 2))
+	head_row.add_child(PixelIcons.rect("pog", 1))
 	var l := _label(title, 24)
 	l.theme_type_variation = &"OnBar"
 	l.add_theme_font_size_override("font_size", 24)
@@ -269,7 +269,7 @@ func _build_stake(parent: Control) -> void:
 	_stake_spin.get_line_edit().text_submitted.connect(func(_t: String) -> void: _on_confirm_stake_pressed())
 	row.add_child(_stake_spin)
 	_confirm_btn = _button("Bet! [Enter]", _on_confirm_stake_pressed)
-	_confirm_btn.icon = PixelIcons.icon("coin", 2)
+	_confirm_btn.icon = PixelIcons.icon("pog", 1)
 	_stake_panel.add_child(_confirm_btn)
 	_stake_error = _label("", 24)
 	_stake_error.add_theme_color_override("font_color", KantoTheme.BAD)

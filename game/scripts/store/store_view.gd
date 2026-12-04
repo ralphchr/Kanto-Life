@@ -519,7 +519,7 @@ func _build_cart() -> PanelContainer:
 
 func _arrow_button(icon_name: String, tip: String) -> Button:
 	var b: Button = Button.new()
-	b.icon = PixelIcons.icon(icon_name, 3)
+	b.icon = PixelIcons.icon_24(icon_name)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size.x = 38
