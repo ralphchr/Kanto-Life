@@ -17,10 +17,12 @@ func _init() -> void:
 	theme_type_variation = &"Toast"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_row = HBoxContainer.new()
-	_row.add_theme_constant_override("separation", 8)
+	_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_row.add_theme_constant_override("separation", 10)
 	add_child(_row)
 	_label = Label.new()
 	_label.theme_type_variation = &"OnDark"
+	_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_row.add_child(_label)
 
 
@@ -35,15 +37,18 @@ func set_prompt(key: String, text: String) -> void:
 		_cap = null
 	if key != "":
 		_cap = PixelIcons.key_cap(key)
+		var cap_sz: Vector2 = _cap.get_combined_minimum_size()
+		_cap.size = cap_sz
 		_holder = Control.new()  # the cap bobs inside a holder because a container owns its children's positions
 		_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_holder.custom_minimum_size = _cap.get_combined_minimum_size() + Vector2(0, 6)
+		_holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_holder.custom_minimum_size = Vector2(cap_sz.x, cap_sz.y + 4.0)
 		_holder.add_child(_cap)
 		_row.add_child(_holder)
 		_row.move_child(_holder, 0)
 	_label.text = text
 	reset_size()
-	pivot_offset = get_combined_minimum_size() * 0.5
+	pivot_offset = size * 0.5
 
 
 func show_prompt() -> void:
@@ -76,4 +81,4 @@ func hide_prompt() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	if _cap != null and visible:
-		_cap.position = Vector2(0, 3.0 + roundf(sin(_t * 4.0) * 2.0))
+		_cap.position = Vector2(0.0, 2.0 + roundf(sin(_t * 4.0) * 1.5))

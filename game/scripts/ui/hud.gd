@@ -106,7 +106,8 @@ func _ready() -> void:
 	_album_bar = KitProgress.new()
 	_album_bar.kind = "gold"
 	_album_bar.value = 0.0
-	_album_bar.custom_minimum_size = Vector2(148, 20)
+	_album_bar.custom_minimum_size = Vector2(136, 18)
+	_album_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_album_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_album_row.add_child(_album_bar)
 	_album_row.move_child(_album_bar, 0)
@@ -126,46 +127,37 @@ func _ready() -> void:
 
 
 func _style_panels() -> void:
-	var pill_sb: StyleBoxFlat = StyleBoxFlat.new()
-	pill_sb.bg_color = Color(0.10, 0.06, 0.04, 0.44)
-	pill_sb.corner_radius_top_left = 4
-	pill_sb.corner_radius_top_right = 4
-	pill_sb.corner_radius_bottom_left = 4
-	pill_sb.corner_radius_bottom_right = 4
-	pill_sb.content_margin_left = 8
-	pill_sb.content_margin_top = 6
-	pill_sb.content_margin_right = 10
-	pill_sb.content_margin_bottom = 6
-	_top_left_pill.add_theme_stylebox_override("panel", pill_sb)
+	# Top-left floats directly over the world with no dark overlay box.
+	_top_left_pill.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 	var clock_sb: StyleBoxFlat = StyleBoxFlat.new()
-	clock_sb.bg_color = Color(0.12, 0.08, 0.06, 0.80)
+	clock_sb.bg_color = Color(0.12, 0.08, 0.06, 0.78)
 	clock_sb.border_width_left = 2
 	clock_sb.border_width_top = 2
 	clock_sb.border_width_right = 2
 	clock_sb.border_width_bottom = 2
 	clock_sb.border_color = KantoTheme.INK
 	clock_sb.content_margin_left = 10
-	clock_sb.content_margin_top = 8
+	clock_sb.content_margin_top = 6
 	clock_sb.content_margin_right = 10
-	clock_sb.content_margin_bottom = 8
+	clock_sb.content_margin_bottom = 6
 	_clock_panel.add_theme_stylebox_override("panel", clock_sb)
 
 
 func _style_top_left_labels() -> void:
 	for lbl: Label in [_pesos, _pogs, _album]:
-		_apply_outline_label(lbl, 28, KantoTheme.CREAM)
-	_apply_outline_label(_day, 24, KantoTheme.CREAM)
+		_apply_outline_label(lbl, 28, KantoTheme.CREAM, 4)
+	_apply_outline_label(_day, 24, KantoTheme.CREAM, 2)
 	_clock.add_theme_font_override("font", KantoTheme.font_read())
-	_apply_outline_label(_clock, 20, DAY_TEXT)
+	_apply_outline_label(_clock, 20, DAY_TEXT, 2)
 
 
-func _apply_outline_label(lbl: Label, sz: int, col: Color) -> void:
+func _apply_outline_label(lbl: Label, sz: int, col: Color, outline_px: int = 2) -> void:
 	lbl.add_theme_font_size_override("font_size", sz)
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_outline_color", KantoTheme.INK)
-	lbl.add_theme_constant_override("outline_size", 2)
-	lbl.add_theme_color_override("font_shadow_color", Color(0.06, 0.03, 0.02, 0.78))
+	lbl.add_theme_constant_override("outline_size", outline_px)
+	lbl.add_theme_color_override("font_shadow_color", Color(0.06, 0.03, 0.02, 0.85))
 	lbl.add_theme_constant_override("shadow_offset_x", 1)
 	lbl.add_theme_constant_override("shadow_offset_y", 1)
 
