@@ -142,14 +142,14 @@ func _ready() -> void:
 	_tooltip = KitTooltip.new()
 	get_parent().add_child.call_deferred(_tooltip)
 
-	_add_btn(&"album", PixelIcons.icon("album", 3), "J", "Album [J]", "View collected pogs", func() -> void:
+	_add_btn(&"album", PixelIcons.icon("album", 2), "J", "Album [J]", "View collected pogs", func() -> void:
 		set_album_badge(false)
 		album_pressed.emit())
-	_add_btn(&"settings", _bitmap_tex(GEAR_BMP, 3), "", "Settings", "Audio and controls", func() -> void:
+	_add_btn(&"settings", PixelIcons.icon("settings", 2), "", "Settings", "Audio and controls", func() -> void:
 		settings_pressed.emit())
-	_add_btn(&"bag", PixelIcons.icon("bag", 3), "I", "Bag [I]", "Pesos and pogs on hand", func() -> void:
+	_add_btn(&"bag", PixelIcons.icon("bag", 2), "I", "Bag [I]", "Pesos and pogs on hand", func() -> void:
 		bag_pressed.emit())
-	_add_btn(&"map", _bitmap_tex(MAP_BMP, 3), "M", "Map [M]", "Neighborhood street map", func() -> void:
+	_add_btn(&"map", PixelIcons.icon("map", 2), "M", "Map [M]", "Neighborhood street map", func() -> void:
 		map_pressed.emit())
 
 

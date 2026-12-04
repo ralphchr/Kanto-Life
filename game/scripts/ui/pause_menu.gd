@@ -83,10 +83,10 @@ func _wrap(items: Array[Control]) -> void:
 func _build_main() -> Control:
 	var v: VBoxContainer = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
-	_resume_btn = _btn("Resume", &"orange", "right", close)
-	var settings: KitMenuButton = _btn("Settings", &"teal", "", func() -> void: _set_view(View.SETTINGS))
-	var controls: KitMenuButton = _btn("Controls", &"teal", "", func() -> void: _set_view(View.CONTROLS))
-	var quit: KitMenuButton = _btn("Quit", &"dark", "left", func() -> void:
+	_resume_btn = _btn("Resume", &"orange", "resume", close)
+	var settings: KitMenuButton = _btn("Settings", &"teal", "settings", func() -> void: _set_view(View.SETTINGS))
+	var controls: KitMenuButton = _btn("Controls", &"teal", "controls", func() -> void: _set_view(View.CONTROLS))
+	var quit: KitMenuButton = _btn("Quit", &"dark", "quit", func() -> void:
 		_quit_dialog.open_dialog("Quit?", "Leave the game? Unsaved progress will be lost.", "Quit", "Back"))
 	var items: Array[Control] = [_resume_btn, settings, controls, quit]
 	for b: Control in items:

@@ -42,7 +42,13 @@ func _show_next() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	if String(d["icon"]) != "":
-		row.add_child(PixelIcons.rect(String(d["icon"]), 3))
+		var r: TextureRect = TextureRect.new()
+		r.texture = PixelIcons.icon_24(String(d["icon"]))
+		r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		r.stretch_mode = TextureRect.STRETCH_KEEP
+		r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(r)
 	var l: Label = Label.new()
 	l.text = String(d["text"])
 	l.theme_type_variation = &"OnDark"

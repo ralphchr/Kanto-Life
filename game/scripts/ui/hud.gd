@@ -52,8 +52,8 @@ class _DayBar extends Control:
 	func _init() -> void:
 		custom_minimum_size = Vector2(220, 26)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sun = PixelIcons.icon("sun", 2)
-		moon = PixelIcons.icon("moon", 2)
+		sun = PixelIcons.icon("sun", 1)
+		moon = PixelIcons.icon("moon", 1)
 
 	func _process(delta: float) -> void:
 		if not night and t >= WARN_NIGHT_AT and is_visible_in_tree():
@@ -95,10 +95,10 @@ func _ready() -> void:
 	KantoTheme.apply(self)
 	_style_panels()
 	_style_top_left_labels()
-	(%PesoIcon as TextureRect).texture = PixelIcons.icon("coin", 3)
-	(%PogIcon as TextureRect).texture = PixelIcons.icon("pog", 3)
-	(%AlbumIcon as TextureRect).texture = PixelIcons.icon("star", 3)
-	_time_icon.texture = PixelIcons.icon("sun", 3)
+	(%PesoIcon as TextureRect).texture = PixelIcons.icon_24("peso")
+	(%PogIcon as TextureRect).texture = PixelIcons.icon_24("pog")
+	(%AlbumIcon as TextureRect).texture = PixelIcons.icon_24("star")
+	_time_icon.texture = PixelIcons.icon_24("sun")
 
 	_day_bar = _DayBar.new()
 	_clock_box.add_child(_day_bar)
@@ -218,7 +218,7 @@ func update_summary(s: Dictionary) -> void:
 	var h24: int = minutes / 60
 	var h12: int = (h24 - 1) % 12 + 1
 	if night != _last_night or _time_icon.texture == null or not _primed:
-		_time_icon.texture = PixelIcons.icon("moon" if night else "sun", 3)
+		_time_icon.texture = PixelIcons.icon_24("moon" if night else "sun")
 		_last_night = night
 	_day.text = "Day %d" % int(s.get("day", 1))
 	_clock.text = "%d:%02d %s  %s" % [h12, minutes % 60, "PM" if h24 >= 12 else "AM", phase]

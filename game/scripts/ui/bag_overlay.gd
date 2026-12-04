@@ -74,7 +74,7 @@ func _ready() -> void:
 func _add_stat_row(parent: VBoxContainer, icon_name: String, text: String) -> Label:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.add_child(PixelIcons.rect(icon_name, 3))
+	row.add_child(PixelIcons.rect(icon_name, 1))
 	var lbl: Label = Label.new()
 	lbl.text = text
 	lbl.theme_type_variation = &"Heading"

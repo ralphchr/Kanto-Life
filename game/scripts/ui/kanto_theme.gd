@@ -163,14 +163,14 @@ static func build() -> Theme:
 	t.set_stylebox("disabled", "OptionButton", _tex_box(PAPER_DARK.darkened(0.1), 3, 0, 6))
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		t.set_color(state, "OptionButton", INK)
-	t.set_icon("arrow", "OptionButton", PixelIcons.icon_tinted("down", INK, 2))
+	t.set_icon("arrow", "OptionButton", PixelIcons.icon_tinted("down", INK, 1))
 	t.set_constant("arrow_margin", "OptionButton", 6)
 	t.set_stylebox("panel", "PopupMenu", _tex_box(PAPER, 3, 0, 4))
 	t.set_stylebox("hover", "PopupMenu", flat(ORANGE, INK, 0, 2))
 	t.set_color("font_color", "PopupMenu", INK)
 	t.set_color("font_hover_color", "PopupMenu", INK)
 	t.set_constant("v_separation", "PopupMenu", 6)
-	t.set_icon("radio_checked", "PopupMenu", PixelIcons.icon_tinted("right", INK, 2))
+	t.set_icon("radio_checked", "PopupMenu", PixelIcons.icon_tinted("right", INK, 1))
 	t.set_icon("radio_unchecked", "PopupMenu", ImageTexture.create_from_image(Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)))
 
 	# ---- line edit + spin box
@@ -180,14 +180,14 @@ static func build() -> Theme:
 	t.set_color("font_color", "LineEdit", INK)
 	t.set_color("caret_color", "LineEdit", INK)
 	t.set_color("selection_color", "LineEdit", ORANGE)
-	var updown: Texture2D = PixelIcons.icon_tinted("updown", INK, 2)
+	var updown: Texture2D = PixelIcons.icon_tinted("updown", INK, 1)
 	for icon_name: String in ["updown", "up", "down", "up_hover", "up_pressed", "up_disabled",
 			"down_hover", "down_pressed", "down_disabled"]:
 		t.set_icon(icon_name, "SpinBox", updown)
 
 	# ---- check box
-	t.set_icon("unchecked", "CheckBox", PixelIcons.icon("box", 2))
-	t.set_icon("checked", "CheckBox", PixelIcons.icon("box_on", 2))
+	t.set_icon("unchecked", "CheckBox", PixelIcons.icon("box", 1))
+	t.set_icon("checked", "CheckBox", PixelIcons.icon("box_on", 1))
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var empty := StyleBoxEmpty.new()
 		empty.set_content_margin_all(4)

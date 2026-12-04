@@ -44,7 +44,7 @@ static var _tick_tex: Texture2D = null
 
 static func _tick() -> Texture2D:
 	if _tick_tex == null:
-		_tick_tex = PixelIcons.icon_tinted("check", Color(1, 1, 1, 0.95), 2)
+		_tick_tex = PixelIcons.icon_tinted("check", Color(1, 1, 1, 0.95), 1)
 	return _tick_tex
 
 

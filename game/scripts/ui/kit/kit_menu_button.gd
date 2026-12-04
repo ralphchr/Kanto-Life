@@ -15,7 +15,7 @@ signal sfx(id: StringName)
 @export var icon_name: String = "":
 	set(v):
 		icon_name = v
-		icon = PixelIcons.icon(v, 2) if v != "" else null
+		icon = PixelIcons.icon_24(v) if v != "" else null
 
 ## Gallery only: draw the hover arrows without a mouse.
 var forced_hot: bool = false
@@ -98,7 +98,7 @@ static var _arrows: Dictionary = {}
 static func _arrow(dir: String, col: Color) -> Texture2D:
 	var key: String = dir + col.to_html()
 	if not _arrows.has(key):
-		_arrows[key] = PixelIcons.icon_tinted(dir, col, 3)
+		_arrows[key] = PixelIcons.icon_tinted(dir, col, 1)
 	return _arrows[key]
 
 

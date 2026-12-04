@@ -21,7 +21,13 @@ func setup(icon_name: String, title: String, subtitle: String = "", value: Strin
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if icon_name != "":
-		row.add_child(PixelIcons.rect(icon_name, 3))
+		var r: TextureRect = TextureRect.new()
+		r.texture = PixelIcons.icon_24(icon_name)
+		r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		r.stretch_mode = TextureRect.STRETCH_KEEP
+		r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(r)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", -4)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
