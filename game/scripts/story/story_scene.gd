@@ -18,8 +18,8 @@ const BAR_H: float = 30.0
 const BOX_H: float = 100.0
 
 const DEMO_LINES: Dictionary = {
-	&"intro": ["Bakasyon na! Isang buong tag-init sa kanto.", "May ₱50 at 10 pogs ako. Sapat na iyon... sa ngayon."],
-	&"ending": ["Kumpleto na ang album!", "Pinakamasayang bakasyon ng buhay ko."],
+	&"intro": Dialogue.INTRO,
+	&"ending": Dialogue.ENDING,
 }
 
 var kind: StringName = &""
@@ -108,7 +108,7 @@ func demo(scene_kind: StringName = &"") -> void:
 		for line: String in DEMO_LINES[k]:
 			if run != _demo_run:
 				return
-			show_caption(line, "Ako")
+			show_caption(line, Dialogue.SPEAKER_ME)
 			if _typing:
 				await caption_finished
 			advance_hint(true)

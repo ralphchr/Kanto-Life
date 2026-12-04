@@ -1,33 +1,10 @@
 class_name SpeechBubble
 extends Node3D
-## One-line billboard Taglish bark shown when the player is within ~3 units.
+## One-line billboard bark shown when the player is within ~3 units.
 ## Attached from npc_patrol.gd; zero per-frame allocations.
 
 const SHOW_RADIUS: float = 3.2
 const HIDE_RADIUS: float = 3.6
-
-const LINES: Dictionary = {
-	&"buboy": [
-		"Laro tayo mamaya!",
-		"Pogs sa shed, G?",
-		"Bagong gising lang ako!",
-	],
-	&"tisoy": [
-		"Uy, panalo ka kanina ah!",
-		"May rare pog ako dito.",
-		"Mainit sa labas, tambay muna.",
-	],
-	&"ineng": [
-		"Ang init today, grabe.",
-		"Kaya mo ba gilid ko?",
-		"Bili ka muna ng softdrinks!",
-	],
-	&"tambay": [
-		"Chill lang dito sa kanto.",
-		"Sarap ng simoy ng hangin.",
-		"Bantay-bantay lang sa street.",
-	],
-}
 
 var npc_id: StringName = &"buboy"
 
@@ -54,10 +31,11 @@ func _ready() -> void:
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_label.pixel_size = 0.0075
-	_label.font_size = 32
+	_label.font = KantoTheme.font_read()
+	_label.font_size = 30
 	_label.modulate = PixelTextures.CHALK
 	_label.outline_modulate = PixelTextures.INK
-	_label.outline_size = 8
+	_label.outline_size = 2
 	_label.shaded = false
 	_label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_label.render_priority = 11
@@ -85,12 +63,25 @@ func _process(_delta: float) -> void:
 		visible = false
 
 
+func _current_phase() -> StringName:
+	var hub: Node = get_tree().current_scene
+	if hub != null:
+		var gs: Variant = hub.get("_game_state")
+		if gs is Object:
+			var s: Dictionary = (gs as Object).call("get_hud_summary")
+			if bool(s.get("is_night", false)):
+				return &"night"
+			if float(s.get("time_of_day", 0.0)) >= 0.55:
+				return &"sunset"
+	return &"afternoon"
+
+
 func _advance_line() -> void:
-	var pool: Array = LINES.get(npc_id, LINES[&"tambay"]) as Array
-	var text: String = String(pool[_line_index % pool.size()])
+	var pool: Array[String] = Dialogue.get_barks(npc_id, _current_phase())
+	var text: String = pool[_line_index % pool.size()]
 	_line_index += 1
 	_label.text = text
-	var width_px: float = maxf(64.0, float(text.length()) * 9.5 + 16.0)
+	var width_px: float = maxf(64.0, float(text.length()) * 9.0 + 16.0)
 	_bg.scale = Vector3(width_px / 64.0, 1.0, 1.0)
 
 

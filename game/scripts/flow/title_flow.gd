@@ -6,12 +6,8 @@ const ScreenFlow = preload("res://scripts/flow/screen_flow.gd")
 const TITLE_SCENE: PackedScene = preload("res://scenes/title/title.tscn")
 const STORY_SCENE: PackedScene = preload("res://scenes/story/story_scene.tscn")
 const HUB_PATH: String = "res://scenes/hub/hub.tscn"
-const SPEAKER: String = "Ako"
-const LINES: Array[String] = [
-	"Bakasyon na! Isang buong tag-init sa kanto.",
-	"May ₱50 at 10 pogs ako. Sapat na iyon... sa ngayon.",
-	"Kukumpletuhin ko ang album, 30 pogs. Tara na!",
-]
+const SPEAKER: String = Dialogue.SPEAKER_ME
+const LINES: Array[String] = Dialogue.INTRO
 
 var _title: Control = null
 var _story: Control = null
@@ -32,7 +28,7 @@ func _ready() -> void:
 	SoundBank.play_music(&"bgm_title", self)
 
 
-## One sound per press: buttons confirm, closing a panel cancels (the Balik button reports both).
+## One sound per press: buttons confirm, closing a panel cancels (the Back button reports both).
 func _on_title_sfx(id: StringName) -> void:
 	match id:
 		&"ui_hover":
