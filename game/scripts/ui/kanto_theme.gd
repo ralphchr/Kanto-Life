@@ -24,13 +24,17 @@ const RARITY_COLORS: Array[Color] = [
 ]
 
 const FONT_PATH := "res://assets/fonts/Jersey10.ttf"
-## Jersey 10 runs small for its point size, and its digits stay readable.
-const FS_BODY: int = 24
+const READ_FONT_PATH := "res://assets/fonts/AtkinsonHyperlegible-Regular.ttf"
+const READ_BOLD_FONT_PATH := "res://assets/fonts/AtkinsonHyperlegible-Bold.ttf"
+## Reading font runs at 20 px; Display headings stay 32-40 px.
+const FS_BODY: int = 20
 const FS_BIG: int = 32
 const FS_TITLE: int = 40
 
 static var _cached: Theme = null
 static var _font: Font = null
+static var _font_read: Font = null
+static var _font_read_bold: Font = null
 static var _font_body: Font = null
 static var _font_bold: Font = null
 
@@ -58,16 +62,46 @@ static func font() -> Font:
 	return _font
 
 
-## Jersey 10 has a single weight, so body and bold are the same font; headings get weight from size.
+## The reading font (Atkinson Hyperlegible): antialiased, clear digits and sentences.
+static func font_read() -> Font:
+	if _font_read == null:
+		var f: FontFile = load(READ_FONT_PATH)
+		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+		f.hinting = TextServer.HINTING_NORMAL
+		f.generate_mipmaps = false
+		var sys: SystemFont = SystemFont.new()
+		sys.font_names = PackedStringArray(["Arial", "Helvetica", "Segoe UI", "sans-serif"])
+		sys.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		f.fallbacks = [sys]
+		_font_read = f
+	return _font_read
+
+
+static func font_read_bold() -> Font:
+	if _font_read_bold == null:
+		var f: FontFile = load(READ_BOLD_FONT_PATH)
+		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+		f.hinting = TextServer.HINTING_NORMAL
+		f.generate_mipmaps = false
+		var sys: SystemFont = SystemFont.new()
+		sys.font_names = PackedStringArray(["Arial", "Helvetica", "Segoe UI", "sans-serif"])
+		sys.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		f.fallbacks = [sys]
+		_font_read_bold = f
+	return _font_read_bold
+
+
 static func font_body() -> Font:
 	if _font_body == null:
-		_font_body = font()
+		_font_body = font_read()
 	return _font_body
 
 
 static func font_bold() -> Font:
 	if _font_bold == null:
-		_font_bold = font()
+		_font_bold = font_read_bold()
 	return _font_bold
 
 
@@ -111,11 +145,11 @@ static func build() -> Theme:
 	# ---- labels
 	t.set_color("font_color", "Label", INK)
 	t.set_font_size("font_size", "Label", FS_BODY)
-	_label_variation(t, "Title", font_bold(), FS_TITLE, INK)
-	_label_variation(t, "Heading", font_bold(), FS_BIG, INK)
+	_label_variation(t, "Title", font(), FS_TITLE, INK)
+	_label_variation(t, "Heading", font(), FS_BIG, INK)
 	_label_variation(t, "Hint", font_body(), FS_BODY, BROWN)
 	_label_variation(t, "OnDark", font_body(), FS_BODY, CREAM)
-	_label_variation(t, "OnBar", font_bold(), FS_TITLE, CREAM)
+	_label_variation(t, "OnBar", font(), FS_TITLE, CREAM)
 	t.set_color("font_shadow_color", "OnBar", INK)
 	t.set_constant("shadow_offset_x", "OnBar", 2)
 	t.set_constant("shadow_offset_y", "OnBar", 2)

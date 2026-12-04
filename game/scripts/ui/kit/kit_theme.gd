@@ -62,16 +62,19 @@ static func build() -> Theme:
 
 	# ---- labels
 	_label(t, "Splash", 88, KantoTheme.CREAM)
+	t.set_font("font", "Splash", KantoTheme.font())
 	t.set_color("font_shadow_color", "Splash", INK)
 	t.set_constant("shadow_offset_x", "Splash", 4)
 	t.set_constant("shadow_offset_y", "Splash", 4)
 	t.set_constant("outline_size", "Splash", 10)
 	t.set_color("font_outline_color", "Splash", INK)
-	_label(t, "Caption", 32, KantoTheme.CREAM)
+	_label(t, "Caption", 26, KantoTheme.CREAM)
+	t.set_font("font", "Caption", KantoTheme.font_read())
 	t.set_color("font_shadow_color", "Caption", INK)
-	t.set_constant("shadow_offset_x", "Caption", 2)
-	t.set_constant("shadow_offset_y", "Caption", 2)
+	t.set_constant("shadow_offset_x", "Caption", 1)
+	t.set_constant("shadow_offset_y", "Caption", 1)
 	_label(t, "Dim", KantoTheme.FS_BODY, Color("e8d9b8"))
+	t.set_font("font", "Dim", KantoTheme.font_read())
 
 	_cached = t
 	return t
@@ -89,11 +92,11 @@ static func _button(t: Theme, vname: String, fill: Color, font: Color, pad: int,
 		t.set_color(state, vname, font)
 	t.set_color("font_disabled_color", vname, KantoTheme.BROWN.lightened(0.25))
 	t.set_font_size("font_size", vname, size)
-	t.set_font("font", vname, KantoTheme.font())
+	t.set_font("font", vname, KantoTheme.font() if size >= 28 else KantoTheme.font_read())
 	if font == KantoTheme.CREAM:
 		t.set_color("font_shadow_color", vname, INK)
-		t.set_constant("shadow_offset_x", vname, 2)
-		t.set_constant("shadow_offset_y", vname, 2)
+		t.set_constant("shadow_offset_x", vname, 1)
+		t.set_constant("shadow_offset_y", vname, 1)
 
 
 static func _panel(t: Theme, vname: String, box: StyleBox) -> void:
