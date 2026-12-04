@@ -8,11 +8,11 @@ const PITCH_DEGREES: float = 30.0
 ## The point on the street the camera looks at; x follows the player.
 const FOCUS: Vector3 = Vector3(0.0, 1.3, 0.2)
 const DISTANCE: float = 14.025
-const FOLLOW_RATE: float = 14.0
+const FOLLOW_RATE: float = 8.0
 ## The view never slides past the closed ends of the street.
 const LIMIT_X: float = 12.5
-## Seconds of walking ahead the camera looks; 0 keeps left/right motion crisp without surge blur.
-const LEAD_TIME: float = 0.0
+## Seconds of walking ahead the camera looks, so it never trails the player.
+const LEAD_TIME: float = 0.2
 ## Art pixel in world units; the camera rests on this grid so the pixels do not shimmer.
 const PIXEL_GRID: float = PixelSprites.PIXEL_SIZE
 const CHARACTER_HEIGHT_PX: int = PixelSprites.KID_HEIGHT
@@ -39,8 +39,7 @@ func _process(delta: float) -> void:
 		if vel is Vector3:
 			lead = (vel as Vector3).x * LEAD_TIME
 			_walking = (vel as Vector3).length() > 0.01
-		var target_x: float = target.get_global_transform_interpolated().origin.x if target.is_inside_tree() else target.position.x
-		var goal: float = clampf(target_x + lead, -LIMIT_X, LIMIT_X)
+		var goal: float = clampf(target.position.x + lead, -LIMIT_X, LIMIT_X)
 		_focus_x = lerpf(_focus_x, goal, 1.0 - exp(-FOLLOW_RATE * delta))
 	_apply()
 

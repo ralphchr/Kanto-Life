@@ -25,7 +25,6 @@ var _ambience: AudioStreamPlayer = null
 
 
 func _ready() -> void:
-	get_tree().physics_interpolation = true
 	if ClassDB.class_exists(&"KantoGameState"):
 		_game_state = ClassDB.instantiate(&"KantoGameState")
 	for node: Node in $Spots.get_children():
