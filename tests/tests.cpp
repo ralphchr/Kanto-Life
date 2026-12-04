@@ -159,6 +159,33 @@ static void test_pogs_rules() {
     }
     CHECK(m1.is_over() && (m1.player_won_count + m1.opponent_won_count == 6),
           "Match ends when stack is empty and all pogs are accounted for");
+
+    kanto::PogsMatchState turn_state;
+    turn_state.turn = kanto::MatchSide::Player;
+    turn_state.stack = kanto::build_stack(p_pogs, 3, o_pogs, 3, rng1);
+    bool saw_keep = false;
+    bool saw_switch = false;
+    for (int i = 0; i < 40 && !turn_state.is_over(); ++i) {
+        kanto::MatchSide before = turn_state.turn;
+        kanto::SlamOutcome step = kanto::resolve_slam(turn_state, {0.5, 0.5}, rng1);
+        if (step.flipped_count > 0) {
+            if (turn_state.turn == before) {
+                saw_keep = true;
+            }
+            if (saw_switch) {
+                break;
+            }
+        } else {
+            if (turn_state.turn != before) {
+                saw_switch = true;
+            }
+            if (saw_keep) {
+                break;
+            }
+        }
+    }
+    CHECK(saw_keep && saw_switch,
+          "Hitter keeps turn on flip and switches turn when 0 pogs flip");
 }
 
 static void test_game_state_integration() {

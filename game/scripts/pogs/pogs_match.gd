@@ -512,7 +512,9 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 	_reveal_label.add_theme_color_override("font_color", KantoTheme.GOOD.darkened(0.3) if first else KantoTheme.BAD.darkened(0.25))
 	_reveal_label.text = line + ("  -  You go first!" if first else "  -  Opponent goes first!")
 	_pop(_reveal_label)
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(2.0).timeout
+	if not is_inside_tree():
+		return
 	_reveal_label.remove_theme_color_override("font_color")
 	if first:
 		_enter_player_aim()
@@ -609,7 +611,9 @@ func _enter_opponent_turn() -> void:
 	_slam_button.disabled = true
 	_show_only_panel(_slam_panel)
 	_layout_bars()
-	await get_tree().create_timer(0.35).timeout
+	await get_tree().create_timer(1.1).timeout
+	if not is_inside_tree():
+		return
 	var stack_before: PackedInt32Array = _session.call("get_stack_ids")
 	var out: Dictionary = _session.call("opponent_slam")
 	var opp_aim: float = float(out.get("aim", 0.5))
@@ -624,11 +628,25 @@ func _play_flip_animation(stack_before: PackedInt32Array, outcome: Dictionary,
 		aim_acc: float, power_acc: float, slammer_kind: StringName, was_player: bool) -> void:
 	_phase = Phase.FLIP_ANIM
 	var flipped: PackedInt32Array = outcome.get("flipped_ids", PackedInt32Array())
-	_hint_label.text = "%s flipped %d pog(s)!" % ["You" if was_player else _opp_name(), flipped.size()]
+	var actor: String = "You" if was_player else _opp_name()
+	_hint_label.text = "%s flipped %d pog(s)!" % [actor, flipped.size()]
 	_stage.play_slam(stack_before, flipped, aim_acc, power_acc, slammer_kind, was_player, _session)
 	await _stage.outcome_finished
+	if not is_inside_tree():
+		return
 	_refresh_stack_display()
-	if bool(outcome.get("is_over", false)):
+	var is_over: bool = bool(outcome.get("is_over", false))
+	if not is_over:
+		if flipped.size() > 0:
+			_hint_label.text = ("%s flipped %d pog(s)! Hit again!" % [actor, flipped.size()]) if was_player \
+				else ("%s flipped %d pog(s)! %s hits again!" % [actor, flipped.size(), actor])
+		else:
+			_hint_label.text = ("No flips! %s's turn." % _opp_name()) if was_player \
+				else ("%s missed! Your turn." % actor)
+	await get_tree().create_timer(1.0).timeout
+	if not is_inside_tree():
+		return
+	if is_over:
 		_enter_result_phase()
 	elif int(outcome.get("next_turn", 0)) == 0:
 		_enter_player_aim()
