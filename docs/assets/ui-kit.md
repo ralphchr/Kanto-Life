@@ -48,7 +48,7 @@ Kinds: `&"flash"`, `&"iris"`, `&"stripes"`, `&"fade"`.
 
 ```gdscript
 fx.midpoint.connect(swap_scene, CONNECT_ONE_SHOT)  # screen is fully covered
-await fx.play_in(&"flash", "Hinamon ka ni Buboy!")  # returns after the splash
+await fx.play_in(&"flash", "Buboy challenges you!")  # returns after the splash
 await fx.play_out(&"flash")
 ```
 
@@ -59,7 +59,7 @@ await fx.play_out(&"flash")
 - Timing: in-game kinds (flash, iris, stripes) cover in 0.15 s and uncover in 0.14 s (flash adds a 60 ms flicker);
   `&"fade"`, used by `ScreenFlow.change_scene`, is 0.3 s in plus 0.3 s out (0.6 s). The splash ribbon slides in from the left
   with a cubic ease-out (0.26 s).
-- Splash texts from the brief: "Hinamon ka ni Buboy!", "Gabi na!", "Bagong araw!".
+- Splash texts from the brief: "Buboy challenges you!", "Nighttime!", "A new day!".
 
 ## Title: `scenes/title/title.tscn`
 
@@ -74,9 +74,9 @@ await fx.play_out(&"flash")
 - `show_caption(text, speaker := "")`, `finish_caption()`, `advance_hint(visible)`, `demo(kind := &"")`.
 - Signals: `caption_finished`, `advance_pressed` (Space/Enter/click after the line is done; the first press
   only finishes the typing), `skip_pressed` (Skip button or Esc), `sfx`.
-- Sample lines: intro "Bakasyon na! Isang buong tag-init sa kanto." and
-  "May ₱50 at 10 pogs ako. Sapat na iyon... sa ngayon."; ending "Kumpleto na ang album!" and
-  "Pinakamasayang bakasyon ng buhay ko."
+- Sample lines: intro "Summer vacation is finally here!" and
+  "I've got 50 pesos and 10 pogs in my bag."; ending "All 30 pogs are stamped in the album!" and
+  "The greatest summer vacation of my life!"
 
 ## Art classes (`scripts/art/`)
 
@@ -103,7 +103,7 @@ await fx.play_out(&"flash")
 ## HUD, pause menu, settings (polish pass)
 
 - `scenes/ui/hud.tscn`: full-rect corner-anchored HUD (`update_summary(s)`, `show_toast(text, icon, tone)`, `set_hud_visible(show_hud)`). Top-left floats pesos, pogs-in-bag, and the gold album bar + `x / 30` counter over a light dark pill with outlined text; top-right shows a translucent clock panel + phase-tinted day bar; bottom-left hosts four 52x52 icon buttons (`HudButtons`: Album `J`, Settings, Bag `I`, Map `M`) with tooltips and a new-pog dot; bottom-right hosts WASD/E/Esc key caps that fade after 20 s of walking and wake on pause or nightfall, with the E cap lighting up and showing the spot name in range.
-- `scenes/ui/map_overlay.tscn` (`M`) and `scenes/ui/bag_overlay.tscn` (`I`): lightweight overlays opened from `HudButtons` or hotkeys, closed with `Esc` or `Balik`.
+- `scenes/ui/map_overlay.tscn` (`M`) and `scenes/ui/bag_overlay.tscn` (`I`): lightweight overlays opened from `HudButtons` or hotkeys, closed with `Esc` or `Back`.
 - `scenes/ui/pause_menu.tscn`: `open()`, `open_settings()`, `close()`, `is_open()`. One panel with three views: Main (Resume, Settings, Controls, Quit with a confirm
   dialog), Settings (Master, Music, SFX, Ambient sliders and a "Show controls" toggle) and Controls. Esc goes back one view, then closes.
   Up/Down wrap, focus returns to the button that opened a view.

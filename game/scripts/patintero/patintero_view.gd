@@ -142,13 +142,13 @@ func set_reward(pesos: int, wins_left: int) -> void:
 	_reward_amount.text = str(pesos)
 	_reward_left.text = "x %d" % wins_left
 	_reward_left.add_theme_color_override("font_color", KantoTheme.INK if wins_left > 0 else KantoTheme.BAD)
-	_reward_note.text = "panalo pa ngayong araw" if wins_left > 0 else "wala nang bayad ngayon"
+	_reward_note.text = "wins left today" if wins_left > 0 else "no more payouts today"
 
 
 ## Attacker team pips (alive / tagged) and lines-crossed pips.
 func set_pips(alive: int, tagged: int, lines_crossed: int, lines_total: int) -> void:
 	_team_pips.texture = Art.team_pips(alive, tagged, &"attacker")
-	_team_label.text = "Buhay %d   Taya %d" % [alive, tagged]
+	_team_label.text = "Alive %d   Tagged %d" % [alive, tagged]
 	_line_pips.texture = Art.line_pips(lines_crossed, lines_total)
 	_line_label.text = "Linya %d / %d" % [lines_crossed, lines_total]
 
@@ -239,7 +239,7 @@ func demo() -> void:
 	set_pips(2, 1, 1, 3)
 	set_timer(9)
 	await get_tree().create_timer(0.8).timeout
-	show_result(false, "Talo! Subukan ulit.")
+	show_result(false, "You lose! Try again.")
 
 
 # ================================================================== internals
@@ -314,7 +314,7 @@ func _set_role(attacker: bool) -> void:
 	_is_attacker = attacker
 	_badge.texture = Art.role_badge(attacker)
 	_role_label.text = "ATTACKER" if attacker else "DEFENDER"
-	_role_hint.text = "Tumawid sa 3 linya, tapos balik!" if attacker else "Bantayan ang linya, taya sila!"
+	_role_hint.text = "Cross all 3 lines and get back!" if attacker else "Guard the lines and tag them!"
 
 
 func _build_background() -> void:
@@ -487,10 +487,10 @@ func _build_role_overlay() -> void:
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
 	panel.add_child(col)
-	var head: Label = _label("Pumili ng Role!", &"Title")
+	var head: Label = _label("Pick a Role!", &"Title")
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(head)
-	var sub: Label = _label("Patintero: tumawid sa linya o bantayan ito", &"Hint")
+	var sub: Label = _label("Patintero: cross the lines or guard them", &"Hint")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
 	var cards: HBoxContainer = HBoxContainer.new()
@@ -512,15 +512,13 @@ func _build_role_overlay() -> void:
 		card_col.add_child(card)
 		if attacker:
 			_first_card = card
-		var desc: Label = _label("Tumawid sa 3 linya,
-tapos balik!" if attacker else "Bantayan ang linya,
-tamaan sila!", &"Hint")
+		var desc: Label = _label("Cross all 3 lines,\nthen get back!" if attacker else "Guard the lines,\ntag the runners!", &"Hint")
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.custom_minimum_size = Vector2(208, 0)
 		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card_col.add_child(desc)
 		var button: Button = Button.new()
-		button.text = "Maglaro bilang Attacker" if attacker else "Maglaro bilang Defender"
+		button.text = "Play as Attacker" if attacker else "Play as Defender"
 		button.pressed.connect(_choose.bind(attacker))
 		card_col.add_child(button)
 	var back: Button = Button.new()
@@ -563,7 +561,7 @@ func _build_result_overlay() -> void:
 	buttons.add_theme_constant_override("separation", 16)
 	inner.add_child(buttons)
 	_again_button = Button.new()
-	_again_button.text = "Ulit!"
+	_again_button.text = "Play Again!"
 	_again_button.custom_minimum_size = Vector2(150, 0)
 	_again_button.pressed.connect(func() -> void:
 		_result_overlay.visible = false

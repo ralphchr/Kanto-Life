@@ -34,7 +34,7 @@ func _ready() -> void:
 	for id: StringName in Art.ITEM_IDS:
 		large.add_child(_tile(Art.item_icon_large(id), String(id), 2))
 
-	box.add_child(_heading("Customers (pila)  |  customer_frames(variant 0..3), idle bob"))
+	box.add_child(_heading("Customers (Line)  |  customer_frames(variant 0..3), idle bob"))
 	var crowd: HFlowContainer = _flow(box)
 	for v: int in range(Art.CUSTOMER_VARIANTS):
 		crowd.add_child(_customer_tile(v))
@@ -122,7 +122,7 @@ func _bubble_tile() -> Control:
 	var p: PanelContainer = PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Art.speech_bubble_style())
 	var l: Label = Label.new()
-	l.text = "Singit ako ha!"
+	l.text = "Hey, I'm cutting in line!"
 	p.add_child(l)
 	v.add_child(p)
 	var n: Label = Label.new()

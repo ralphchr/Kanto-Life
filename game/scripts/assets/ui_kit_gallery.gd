@@ -161,11 +161,11 @@ func _page_feedback() -> Control:
 	grid.add_theme_constant_override("v_separation", 18)
 	# col 1: dialog / toast triggers
 	var c1: VBoxContainer = _card("Dialog + toast")
-	c1.add_child(_btn("Open dialog (2 buttons)", func() -> void: _dialog.open_dialog("Bili na?", "P10 para sa 3 pogs. Sigurado ka ba?", "Bili", "Huwag")))
-	c1.add_child(_btn("Open dialog (1 button)", func() -> void: _dialog.open_dialog("Gabi na!", "Sarado na ang lahat. Matulog ka na.", "Sige")))
-	c1.add_child(_btn("Toast: +P20", func() -> void: _toast.push("Panalo! +P20", "coin", 2.6, &"good")))
-	c1.add_child(_btn("Toast: album", func() -> void: _toast.push("Bagong pog sa album!", "album")))
-	c1.add_child(_btn("Toast: error", func() -> void: _toast.push("Kulang ang pera mo", "lock", 2.6, &"bad")))
+	c1.add_child(_btn("Open dialog (2 buttons)", func() -> void: _dialog.open_dialog("Buy this?", "₱10 for 3 pogs. Are you sure?", "Buy", "Cancel")))
+	c1.add_child(_btn("Open dialog (1 button)", func() -> void: _dialog.open_dialog("Nighttime!", "Everything is closed. Head home and sleep.", "OK")))
+	c1.add_child(_btn("Toast: +₱20", func() -> void: _toast.push("You win! +₱20", "coin", 2.6, &"good")))
+	c1.add_child(_btn("Toast: album", func() -> void: _toast.push("New pog in the album!", "album")))
+	c1.add_child(_btn("Toast: error", func() -> void: _toast.push("Not enough pesos", "lock", 2.6, &"bad")))
 	grid.add_child(c1.get_parent())
 	# col 2: tooltip + prompt + spinner
 	var c2: VBoxContainer = _card("Tooltip / prompt / spinner")
@@ -194,7 +194,7 @@ func _page_feedback() -> Control:
 	grid.add_child(c2.get_parent())
 	# col 3: speech bubbles
 	var c3: VBoxContainer = _card("Speech bubble (3D texture)")
-	for line: String in ["Bili na!", "Taya ka! Sino ang mas malakas sa atin?"]:
+	for line: String in ["Come buy something!", "Bet up! Who's the best on the street?"]:
 		var vp: KitSpeechBubble = KitSpeechBubble.new()
 		c3.add_child(vp)
 		vp.set_text(line)

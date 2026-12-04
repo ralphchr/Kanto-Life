@@ -3,7 +3,7 @@ extends Control
 ## The backdrop swaps color at `midpoint` to show where a scene change would go.
 
 const SPLASHES: Dictionary = {
-	&"flash": "Hinamon ka ni Buboy!",
+	&"flash": "Buboy challenges you!",
 	&"iris": "Gabi na!",
 	&"stripes": "Bagong araw!",
 	&"fade": "",

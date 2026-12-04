@@ -104,7 +104,7 @@ func set_cart(lines: Array, total: int) -> void:
 		rec.modulate = Color(1, 1, 1, 0.55)
 		empty.add_child(rec)
 		var hint: Label = Label.new()
-		hint.text = "Walang laman pa."
+		hint.text = "Empty for now."
 		hint.theme_type_variation = &"Hint"
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.add_child(hint)
@@ -243,13 +243,13 @@ func show_sold_out(item_id: StringName) -> void:
 ## Demo only: the real rules belong to the store backend.
 func demo() -> void:
 	_demo_items = [
-		{"id": "candy", "name": "Candy", "price": 1, "stock": 30, "tingi": true, "buff_text": "Tingi: bili kahit isa."},
-		{"id": "chichirya", "name": "Chichirya", "price": 7, "stock": 10, "tingi": false, "buff_text": "Pampalubag-loob lang."},
-		{"id": "ice_candy", "name": "Ice candy", "price": 5, "stock": 3, "tingi": false, "buff_text": "Patintero buff: mas mabilis!"},
-		{"id": "softdrinks", "name": "Softdrinks", "price": 12, "stock": 6, "tingi": false, "buff_text": "Pogs buff: swerte sa laro."},
-		{"id": "blind_pack", "name": "Blind pack", "price": 10, "stock": 5, "tingi": false, "buff_text": "3 pogs, di mo alam kung ano!"},
-		{"id": "slammer_bigat", "name": "Bigat slammer", "price": 25, "stock": 1, "tingi": false, "buff_text": "Mabigat, malakas tumama."},
-		{"id": "slammer_gilid", "name": "Gilid slammer", "price": 25, "stock": 0, "tingi": false, "buff_text": "Malapad ang gilid."},
+		{"id": "candy", "name": "Candy", "price": 1, "stock": 30, "tingi": true, "buff_text": "Sold by the piece: buy even one."},
+		{"id": "chichirya", "name": "Chichirya", "price": 7, "stock": 10, "tingi": false, "buff_text": "Just a salty snack."},
+		{"id": "ice_candy", "name": "Ice Candy", "price": 5, "stock": 3, "tingi": false, "buff_text": "Patintero buff: run faster!"},
+		{"id": "softdrinks", "name": "Softdrinks", "price": 12, "stock": 6, "tingi": false, "buff_text": "Pogs buff: wider sweet spot next match."},
+		{"id": "blind_pack", "name": "Blind Pack", "price": 10, "stock": 5, "tingi": false, "buff_text": "3 random pogs inside!"},
+		{"id": "slammer_bigat", "name": "Bigat Slammer", "price": 25, "stock": 1, "tingi": false, "buff_text": "Heavyweight: stronger flip, smaller sweet spot."},
+		{"id": "slammer_gilid", "name": "Gilid Slammer", "price": 25, "stock": 0, "tingi": false, "buff_text": "Wide edge: bigger sweet spot, lighter flip."},
 	]
 	set_pesos(87)
 	_demo_page = 0
@@ -268,7 +268,7 @@ func demo() -> void:
 			if not _demo_lines.is_empty():
 				_demo_lines.pop_back()
 			_demo_cart())
-		buy_pressed.connect(func() -> void: show_error("Demo lang ito, walang binili."))
+		buy_pressed.connect(func() -> void: show_error("Demo mode only; nothing purchased."))
 
 
 func _demo_show() -> void:
@@ -367,7 +367,7 @@ func _build() -> void:
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.add_child(_tex_rect(Art.queue_arrow()))
 	var tag_label: Label = Label.new()
-	tag_label.text = "Pila"
+	tag_label.text = "Line"
 	tag_label.theme_type_variation = &"OnDark"
 	tag.add_child(tag_label)
 	tag.position = Vector2(2, 0)
@@ -404,7 +404,7 @@ func _build_detail() -> PanelContainer:
 	stack.add_theme_constant_override("separation", 6)
 	panel.add_child(stack)
 	_detail_empty = Label.new()
-	_detail_empty.text = "Pumili ng bibilhin."
+	_detail_empty.text = "Pick an item to inspect."
 	_detail_empty.theme_type_variation = &"Hint"
 	_detail_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(_detail_empty)

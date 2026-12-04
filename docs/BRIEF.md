@@ -38,7 +38,7 @@ complete a 30-design Pog album.
 - **Reuse:** art and SFX generators from Laro, Pogs! (`pog_faces`, `pixel_sprites`,
   `pixel_textures`, `sfx_synth`, `ambient_games`), disclosed in the README.
   **Blocked until the instructor approves.**
-- **Text:** English base with natural Taglish ("Bili na!", "Taya ka!", "Panalo!").
+- **Text:** English only for now (Taglish planned later).
 
 ## 3. The kanto (one street)
 

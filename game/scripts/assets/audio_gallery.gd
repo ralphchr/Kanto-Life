@@ -4,7 +4,7 @@ extends Control
 const GROUPS: Array = [
 	["UI", ["ui_"]],
 	["Transitions and time", ["transition_", "sleep_", "dawn_", "night_"]],
-	["Sari-sari store and pila", ["store_", "pila_"]],
+	["Sari-Sari Store and Line", ["store_", "pila_"]],
 	["Bunot-bunot", ["bunot_"]],
 	["Patintero", ["pat_"]],
 	["Pogs", ["pogs_"]],

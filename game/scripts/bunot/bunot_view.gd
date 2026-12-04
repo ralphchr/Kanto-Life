@@ -90,7 +90,7 @@ func set_slots(removed: Array) -> void:
 		gone[int(i)] = true
 	for i: int in range(SLOT_COUNT):
 		_set_slot_removed(i, gone.has(i))
-	_left_label.text = "%d papel pa sa board" % (SLOT_COUNT - gone.size())
+	_left_label.text = "%d slips left on the board" % (SLOT_COUNT - gone.size())
 
 
 ## Plays the whole reveal and returns when the result card is showing (awaitable, not required).
@@ -188,7 +188,7 @@ func demo() -> void:
 	demo_fill()
 	await show_new_board()
 	var script: Array = [
-		[3, 17, &"nothing", "Sayang!"], [12, 5, &"peso5", "₱5"],
+		[3, 17, &"nothing", "Too bad!"], [12, 5, &"peso5", "₱5"],
 		[20, 26, &"rare_pog", "Rare Pog"], [7, 30, &"legendary_pog", "Legendary Pog"]]
 	var removed: Array = []
 	var pesos: int = 50
@@ -206,7 +206,7 @@ func demo() -> void:
 ## Plain demo data: the full 30-paper board and the prize counts from the brief.
 func demo_fill() -> void:
 	set_prize_list([
-		{"prize_id": &"nothing", "name": "Sayang!", "remaining": 10},
+		{"prize_id": &"nothing", "name": "Too bad!", "remaining": 10},
 		{"prize_id": &"candy", "name": "Candy", "remaining": 8},
 		{"prize_id": &"peso5", "name": "₱5", "remaining": 5},
 		{"prize_id": &"blind_pack", "name": "Blind Pack", "remaining": 4},
@@ -256,7 +256,7 @@ func _build_header() -> void:
 	prow.add_theme_constant_override("separation", 10)
 	prow.add_child(_tex_rect(ART.ticket_p5(), Vector2(96, 48)))
 	var plabel: Label = Label.new()
-	plabel.text = "bawat bunot"
+	plabel.text = "per draw"
 	plabel.theme_type_variation = &"OnDark"
 	plabel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	prow.add_child(plabel)
@@ -264,7 +264,7 @@ func _build_header() -> void:
 	_stage.add_child(price)
 	var leave: Button = Button.new()
 	leave.theme_type_variation = &"TealButton"
-	leave.text = "Alis"
+	leave.text = "Leave"
 	leave.icon = PixelIcons.icon("left", 2)
 	leave.position = Vector2(1120, 8)
 	leave.custom_minimum_size = Vector2(142, 52)
@@ -280,7 +280,7 @@ func _build_side_panel() -> void:
 	col.add_theme_constant_override("separation", 6)
 	panel.add_child(col)
 	var title: Label = Label.new()
-	title.text = "MGA PREMYO"
+	title.text = "PRIZES"
 	title.theme_type_variation = &"Heading"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
@@ -298,7 +298,7 @@ func _build_hint() -> void:
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	var hint: Label = Label.new()
-	hint.text = "Pumili ng papel at i-click para bumunot! (₱5)"
+	hint.text = "Pick a slip and click to draw! (₱5)"
 	hint.theme_type_variation = &"Hint"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(hint)
@@ -363,14 +363,14 @@ func _build_reveal() -> void:
 	_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_card.add_child(_sub_label)
 	_again_btn = Button.new()
-	_again_btn.text = "Bunot ulit (₱5)"
+	_again_btn.text = "Draw Again (₱5)"
 	_again_btn.position = Vector2(50, 380)
 	_again_btn.size = Vector2(240, 48)
 	_again_btn.pressed.connect(_on_again)
 	_card.add_child(_again_btn)
 	_leave_btn = Button.new()
 	_leave_btn.theme_type_variation = &"TealButton"
-	_leave_btn.text = "Alis"
+	_leave_btn.text = "Leave"
 	_leave_btn.position = Vector2(310, 380)
 	_leave_btn.size = Vector2(240, 48)
 	_leave_btn.pressed.connect(func() -> void: leave_pressed.emit())
@@ -404,20 +404,20 @@ func _build_ribbon() -> void:
 
 func _prepare_card(prize_id: StringName, prize_name: String, number: int) -> void:
 	var fill: Color = KantoTheme.BAD
-	var text: String = "SAYANG!"
+	var text: String = "TOO BAD!"
 	if prize_id == &"legendary_pog":
 		fill = KantoTheme.GOLD.darkened(0.2)
 		text = "LEGENDARY!!"
 	elif prize_id == &"rare_pog":
 		fill = KantoTheme.RARITY_COLORS[2]
-		text = "RARE PANALO!"
+		text = "RARE WIN!"
 	elif prize_id != &"nothing":
 		fill = KantoTheme.GOOD
-		text = "PANALO!"
+		text = "YOU WIN!"
 	_band.add_theme_stylebox_override("panel", KantoTheme.box(fill, 3, 4))
 	_band_label.text = text
 	_name_label.text = prize_name
-	_sub_label.text = "Numero %d ang nabunot mo" % number
+	_sub_label.text = "You drew number %d" % number
 	_prize_rect.texture = ART.prize_icon_large(prize_id)
 	_prize_rect.visible = false
 	var hidden: Array[CanvasItem] = [_band, _name_label, _sub_label, _again_btn, _leave_btn]

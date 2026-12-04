@@ -7,9 +7,23 @@ signal match_finished(summary: Dictionary)
 enum Phase { STAKE, BATO_BATO_PIK, REVEAL, PLAYER_AIM, PLAYER_POWER, FLIP_ANIM, OPPONENT_TURN, RESULT }
 
 const OPPONENT_NAMES: Array[String] = ["Buboy", "Tisoy", "Ineng"]
-const HAND_NAMES: Array[String] = ["Bato", "Gunting", "Papel"]
+const HAND_NAMES: Array[String] = ["Rock", "Scissors", "Paper"]
 const AIM_ZONE: float = 0.2  # width of the green good zone (fraction of the bar)
 const POG_STAGE_SCENE: PackedScene = preload("res://scenes/pogs/pog_stage.tscn")
+
+# C++ opponent strings from src/rules/pogs_opponents.h mapped to English for display.
+const CPP_TEXT_MAP: Dictionary = {
+	"Kulang 'yan! Dagdagan mo pa.": "Too low! Add a few more pogs.",
+	"Grabe, ang dami! Baka maubos ako.": "Whoa, that's a lot! I might lose everything.",
+	"Wala na akong pogs!": "I'm out of pogs!",
+	"Hinamon ka ni Buboy!": "Buboy challenges you!",
+	"Dagdagan mo pa, talo-talo tayo!": "Add a bit more, let's make it a real match!",
+	"Sobrang laki niyan, pass muna.": "That's way too high, I'll pass.",
+	"Hinamon ka ni Tisoy!": "Tisoy challenges you!",
+	"Maliit masyado! Taasan mo.": "Too small! Raise your bet.",
+	"Sobra na 'yan, hanggang lima lang.": "That's too much, five is my limit.",
+	"Hinamon ka ni Ineng!": "Ineng challenges you!",
+}
 
 var _session: Object = null
 var _game_state: Object = null
@@ -167,7 +181,7 @@ func _build_ui() -> void:
 	body.add_theme_constant_override("separation", 10)
 	root.add_child(body)
 
-	var you_box: Array = _tray("Ikaw", KantoTheme.TEAL)
+	var you_box: Array = _tray("You", KantoTheme.TEAL)
 	body.add_child(you_box[0])
 	_tray_you_label = you_box[1]
 	_tray_you = you_box[2]
@@ -195,7 +209,7 @@ func _build_ui() -> void:
 	_build_slam(center)
 	_build_result(center)
 
-	var opp_box: Array = _tray("Kalaban", KantoTheme.ORANGE)
+	var opp_box: Array = _tray("Opponent", KantoTheme.ORANGE)
 	body.add_child(opp_box[0])
 	_tray_opp_label = opp_box[1]
 	_tray_opp = opp_box[2]
@@ -254,7 +268,7 @@ func _build_stake(parent: Control) -> void:
 	_stake_spin.max_value = 5
 	_stake_spin.get_line_edit().text_submitted.connect(func(_t: String) -> void: _on_confirm_stake_pressed())
 	row.add_child(_stake_spin)
-	_confirm_btn = _button("Taya! [Enter]", _on_confirm_stake_pressed)
+	_confirm_btn = _button("Bet! [Enter]", _on_confirm_stake_pressed)
 	_confirm_btn.icon = PixelIcons.icon("coin", 2)
 	_stake_panel.add_child(_confirm_btn)
 	_stake_error = _label("", 24)
@@ -334,8 +348,8 @@ func _build_result(parent: Control) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	_result_panel.add_child(row)
-	row.add_child(_button("Laro Ulit", _on_play_again_pressed, Vector2(200, 48)))
-	row.add_child(_button("Balik sa Kanto", _on_exit_pressed, Vector2(200, 48)))
+	row.add_child(_button("Play Again", _on_play_again_pressed, Vector2(200, 48)))
+	row.add_child(_button("Back to the Street", _on_exit_pressed, Vector2(200, 48)))
 
 
 # ---------------------------------------------------------------- helpers
@@ -429,10 +443,10 @@ func _enter_stake_phase() -> void:
 		accepted.append(str(n))
 	_opp_option.select(_opponent_index)
 	_title_label.text = "Pogs vs %s" % _opp_name()
-	_hint_label.text = String(info.get("challenge_splash", "Pili ka ng taya, then press Enter."))
-	_card_label.text = "%s  |  %s\nTumatanggap ng taya: %s" % [
-		String(info.get("display_name", "Kalaban")), String(info.get("template", "")), ", ".join(accepted)]
-	_bag_label.text = "Ang bag mo: %d pog(s)   |   Bag ni %s: %d" % [
+	_hint_label.text = _tr_cpp(String(info.get("challenge_splash", "Pick your bet, then press Enter.")))
+	_card_label.text = "%s  |  %s\nAccepts bets: %s" % [
+		String(info.get("display_name", "Opponent")), String(info.get("template", "")), ", ".join(accepted)]
+	_bag_label.text = "Your bag: %d pog(s)   |   %s's bag: %d" % [
 		int(info.get("player_bag_count", 0)), _opp_name(), int(info.get("opponent_bag_count", 0))]
 	_stake_spin.min_value = lo
 	_stake_spin.max_value = hi
@@ -443,6 +457,10 @@ func _enter_stake_phase() -> void:
 	_refresh_stack_display()
 
 
+func _tr_cpp(s: String) -> String:
+	return String(CPP_TEXT_MAP.get(s, s))
+
+
 func _on_confirm_stake_pressed() -> void:
 	if _phase != Phase.STAKE:
 		return
@@ -450,7 +468,7 @@ func _on_confirm_stake_pressed() -> void:
 	var check: Dictionary = _session.call("check_stake", _stake_n)
 	if not bool(check.get("ok", false)):
 		_sound(&"ui_confirm")
-		_stake_error.text = String(check.get("reason", "Invalid stake"))
+		_stake_error.text = _tr_cpp(String(check.get("reason", "Invalid stake")))
 		_pop(_stake_error)
 		return
 	if not bool(_session.call("start_match", _stake_n)):
@@ -463,7 +481,7 @@ func _on_confirm_stake_pressed() -> void:
 
 func _enter_rps_phase() -> void:
 	_phase = Phase.BATO_BATO_PIK
-	_hint_label.text = "Bato-Bato-Pik! Pili ng kamay (1 / 2 / 3)."
+	_hint_label.text = "Rock-Paper-Scissors! Pick a hand (1 / 2 / 3)."
 	_reveal_label.text = ""
 	_set_hands_enabled(true)
 	_show_only_panel(_rps_panel)
@@ -482,17 +500,17 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 	_sound(&"pogs_rps_pick")
 	get_tree().create_timer(0.15).timeout.connect(_sound.bind(&"pogs_rps_reveal"))  # after the pick, not on top
 	var outcome: int = int(res.get("result", 0))
-	var line: String = "Ikaw: %s   vs   %s: %s" % [
+	var line: String = "You: %s   vs   %s: %s" % [
 		HAND_NAMES[int(res.get("player_hand", 0))], _opp_name(), HAND_NAMES[int(res.get("opponent_hand", 0))]]
 	if outcome == 0:
-		_reveal_label.text = line + "  -  Tabla! Ulit!"
+		_reveal_label.text = line + "  -  Draw! Again!"
 		_pop(_reveal_label)
 		return
 	_phase = Phase.REVEAL
 	_set_hands_enabled(false)
 	var first: bool = outcome == 1
 	_reveal_label.add_theme_color_override("font_color", KantoTheme.GOOD.darkened(0.3) if first else KantoTheme.BAD.darkened(0.25))
-	_reveal_label.text = line + ("  -  Ikaw muna!" if first else "  -  Kalaban muna!")
+	_reveal_label.text = line + ("  -  You go first!" if first else "  -  Opponent goes first!")
 	_pop(_reveal_label)
 	await get_tree().create_timer(1.0).timeout
 	_reveal_label.remove_theme_color_override("font_color")
@@ -606,7 +624,7 @@ func _play_flip_animation(stack_before: PackedInt32Array, outcome: Dictionary,
 		aim_acc: float, power_acc: float, slammer_kind: StringName, was_player: bool) -> void:
 	_phase = Phase.FLIP_ANIM
 	var flipped: PackedInt32Array = outcome.get("flipped_ids", PackedInt32Array())
-	_hint_label.text = "%s flipped %d pog(s)!" % ["Ikaw" if was_player else _opp_name(), flipped.size()]
+	_hint_label.text = "%s flipped %d pog(s)!" % ["You" if was_player else _opp_name(), flipped.size()]
 	_stage.play_slam(stack_before, flipped, aim_acc, power_acc, slammer_kind, was_player, _session)
 	await _stage.outcome_finished
 	_refresh_stack_display()
@@ -625,15 +643,15 @@ func _enter_result_phase() -> void:
 	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
 	var net: int = p_won.size() - _stake_n  # each side put in _stake_n pogs
 	var fill: Color = KantoTheme.GOLD
-	var word: String = "Tabla!"
+	var word: String = "Draw!"
 	var jingle: StringName = &"pogs_match_tie"
 	if p_won.size() > o_won.size():
 		fill = KantoTheme.GOOD
-		word = "Panalo!"
+		word = "You win!"
 		jingle = &"pogs_match_win"
 	elif p_won.size() < o_won.size():
 		fill = KantoTheme.BAD
-		word = "Talo!"
+		word = "You lose!"
 		jingle = &"pogs_match_lose"
 	_sound(jingle)
 	_banner.add_theme_stylebox_override("panel", KantoTheme.box(fill, 3, 8))
@@ -641,7 +659,7 @@ func _enter_result_phase() -> void:
 	_net_label.text = "Net: %s%d pog(s)   (you won %d, %s won %d)" % [
 		"+" if net > 0 else "", net, p_won.size(), _opp_name(), o_won.size()]
 	_fill_chips(_result_row, p_won, 64)
-	_hint_label.text = "Tapos na ang laro."
+	_hint_label.text = "Match complete."
 	_show_only_panel(_result_panel)
 	_banner.modulate.a = 0.0
 	create_tween().tween_property(_banner, "modulate:a", 1.0, 0.18)
@@ -667,7 +685,7 @@ func _refresh_stack_display() -> void:
 	_stack_label.text = "Stack: %d pog(s) face-down" % stack_ids.size()
 	if _phase != Phase.FLIP_ANIM:
 		_stage.show_stack(stack_ids, _session)
-	_tray_you_label.text = "Ikaw: %d" % p_won.size()
+	_tray_you_label.text = "You: %d" % p_won.size()
 	_tray_opp_label.text = "%s: %d" % [_opp_name(), o_won.size()]
 	_fill_chips(_tray_you, p_won, 32)
 	_fill_chips(_tray_opp, o_won, 32)
