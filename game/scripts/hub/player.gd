@@ -9,7 +9,7 @@ extends CharacterBody3D
 
 ## Ground covered by one 4-frame walk cycle (two steps), units. The animation speed follows
 ## ground speed through it, so the feet never skate.
-const STRIDE: float = 1.2
+const STRIDE: float = 1.65
 const RAMP_UP: float = 0.1
 const RAMP_DOWN: float = 0.08
 ## Below this ground speed the idle pose shows.

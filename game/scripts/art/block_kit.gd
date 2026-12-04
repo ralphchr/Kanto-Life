@@ -112,6 +112,7 @@ static func stand_up(sprite: SpriteBase3D, height_px: int, px_size: float = PIXE
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	# Cut out, not blended, so the sprite writes depth and depth of field treats it correctly.
 	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.alpha_scissor_threshold = 0.5
 	sprite.shaded = false
 	sprite.modulate = Color(1.0, 0.93, 0.86)
 	# A camera-facing quad throws a detached shadow; add_shadow() gives characters a proper one.
