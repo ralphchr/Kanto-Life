@@ -464,7 +464,7 @@ func _build_credits() -> Control:
 	for pair: Array in [
 		["Group Name", "RCB Collectibles"],
 		["Core, Art, and Sound", "Made with all our creativity, our nostalgia, and the wish to be kids again, just one more summer on the kanto."],
-		["Font", "Jersey 10 by The Soft Type Project (SIL Open Font License)."],
+		["Fonts", "Jersey 10, Bungee, Pixelify Sans, and Atkinson Hyperlegible (SIL Open Font License)."],
 		["Engine", "Godot 4, GDExtension"],
 	]:
 		var head: Label = Label.new()

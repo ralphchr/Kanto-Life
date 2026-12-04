@@ -72,5 +72,5 @@ Adapted from **Laro, Pogs!**, a personal project by a team member:
 - **Code-generated art and SFX generators:** `pixel_textures`, `pixel_sprites`, `character_look`, `pog_faces`, `sfx_synth`
 - **3D Pog stack diorama & shader:** `pog.gdshader` and `stack_view.gd` (`PogStage` slam animation)
 - **Pogs rules logic:** `match_rules`, `match_tuning`, `opponent_template`
-- **Jersey 10** UI font (SIL Open Font License 1.1): `game/assets/fonts/Jersey10-OFL.txt`
+- **Jersey 10** and **Atkinson Hyperlegible** UI fonts (SIL Open Font License 1.1): `game/assets/fonts/Jersey10-OFL.txt`, `AtkinsonHyperlegible-OFL.txt`
 - **Bungee** and **Pixelify Sans** title screen fonts (SIL Open Font License 1.1): `game/assets/fonts/Bungee-OFL.txt`, `PixelifySans-OFL.txt`

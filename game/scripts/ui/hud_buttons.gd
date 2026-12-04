@@ -85,11 +85,11 @@ class _HudIconBtn extends Button:
 			_badge = Label.new()
 			_badge.text = badge_text
 			_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_badge.add_theme_font_override("font", KantoTheme.font())
-			_badge.add_theme_font_size_override("font_size", 14)
+			_badge.add_theme_font_override("font", KantoTheme.font_read_bold())
+			_badge.add_theme_font_size_override("font_size", 18)
 			_badge.add_theme_color_override("font_color", KantoTheme.CREAM)
 			_badge.add_theme_color_override("font_outline_color", KantoTheme.INK)
-			_badge.add_theme_constant_override("outline_size", 4)
+			_badge.add_theme_constant_override("outline_size", 2)
 			_badge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 			_badge.offset_left = -14
 			_badge.offset_top = -18

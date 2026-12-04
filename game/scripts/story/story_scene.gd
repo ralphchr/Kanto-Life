@@ -157,6 +157,7 @@ func _build_overlay() -> void:
 	var skip: Button = Button.new()
 	skip.text = "Skip"
 	skip.theme_type_variation = &"BigDark"
+	skip.add_theme_font_override("font", KantoTheme.font_read())
 	skip.add_theme_font_size_override("font_size", KantoTheme.FS_BODY)
 	skip.focus_mode = Control.FOCUS_NONE
 	skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)

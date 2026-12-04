@@ -156,17 +156,18 @@ func _style_top_left_labels() -> void:
 	for lbl: Label in [_pesos, _pogs, _album]:
 		_apply_outline_label(lbl, 28, KantoTheme.CREAM)
 	_apply_outline_label(_day, 24, KantoTheme.CREAM)
-	_apply_outline_label(_clock, 22, DAY_TEXT)
+	_clock.add_theme_font_override("font", KantoTheme.font_read())
+	_apply_outline_label(_clock, 20, DAY_TEXT)
 
 
 func _apply_outline_label(lbl: Label, sz: int, col: Color) -> void:
 	lbl.add_theme_font_size_override("font_size", sz)
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_outline_color", KantoTheme.INK)
-	lbl.add_theme_constant_override("outline_size", 5)
+	lbl.add_theme_constant_override("outline_size", 2)
 	lbl.add_theme_color_override("font_shadow_color", Color(0.06, 0.03, 0.02, 0.78))
 	lbl.add_theme_constant_override("shadow_offset_x", 1)
-	lbl.add_theme_constant_override("shadow_offset_y", 2)
+	lbl.add_theme_constant_override("shadow_offset_y", 1)
 
 
 ## Fades the whole HUD out/in (0.2 s) when overlays, intros, or transitions take over.
