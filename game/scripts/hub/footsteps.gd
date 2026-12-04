@@ -4,19 +4,35 @@ extends Node
 ## Ids come from the sound bank; an id that does not exist yet is skipped.
 
 const FOOTFALL_FRAMES: Array[int] = [0, 2]
-const BASE_DB: float = -6.0
+const BASE_DB: float = -4.0
+const STEP_PATHS: Array[String] = [
+	"res://assets/audio/sfx/steps/step_walk_1.wav",
+	"res://assets/audio/sfx/steps/step_walk_2.wav",
+	"res://assets/audio/sfx/steps/step_walk_3.wav",
+	"res://assets/audio/sfx/steps/step_walk_4.wav",
+	"res://assets/audio/sfx/steps/step_walk_5.wav",
+	"res://assets/audio/sfx/steps/step_walk_6.wav",
+]
 
 var _sprite: AnimatedSprite3D = null
 var _body: Node3D = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _known: Dictionary = {}
 var _left_foot: bool = true
+var _samples: Array[AudioStream] = []
+var _last_idx: int = -1
 
 
 func setup(sprite: AnimatedSprite3D, body: Node3D) -> void:
 	_sprite = sprite
 	_body = body
 	_rng.seed = 41
+	_samples.clear()
+	for p: String in STEP_PATHS:
+		if ResourceLoader.exists(p):
+			var st: AudioStream = load(p) as AudioStream
+			if st != null:
+				_samples.append(st)
 	sprite.frame_changed.connect(_on_frame_changed)
 
 
@@ -37,12 +53,25 @@ func _on_frame_changed() -> void:
 		return
 	if not FOOTFALL_FRAMES.has(_sprite.frame):
 		return
-	var id: StringName = surface_id(_body.position.z)
-	if not _known.has(id):
-		_known[id] = SfxSynth.ids().has(id)
-	if not bool(_known[id]):
-		return
-	var player: AudioStreamPlayer = SoundBank.play_sfx(id, self)
+	var player: AudioStreamPlayer = null
+	if not _samples.is_empty():
+		var idx: int = _rng.randi() % _samples.size()
+		if _samples.size() > 1 and idx == _last_idx:
+			idx = (idx + 1 + _rng.randi() % (_samples.size() - 1)) % _samples.size()
+		_last_idx = idx
+		player = AudioStreamPlayer.new()
+		player.stream = _samples[idx]
+		player.bus = &"SFX"
+		player.finished.connect(player.queue_free)
+		add_child(player)
+		player.play()
+	else:
+		var id: StringName = surface_id(_body.position.z)
+		if not _known.has(id):
+			_known[id] = SfxSynth.ids().has(id)
+		if not bool(_known[id]):
+			return
+		player = SoundBank.play_sfx(id, self)
 	if player != null:
 		var foot_bias: float = 1.03 if _left_foot else 0.97
 		_left_foot = not _left_foot
