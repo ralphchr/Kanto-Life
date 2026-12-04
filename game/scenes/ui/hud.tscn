@@ -90,10 +90,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -256.0
+offset_left = -244.0
 offset_top = 16.0
 offset_right = -16.0
-offset_bottom = 84.0
+offset_bottom = 96.0
 grow_horizontal = 0
 mouse_filter = 2
 
@@ -104,26 +104,28 @@ theme_override_constants/separation = 4
 mouse_filter = 2
 
 [node name="DayRow" type="HBoxContainer" parent="ClockPanel/ClockBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-mouse_filter = 2
-
-[node name="TimeIcon" type="TextureRect" parent="ClockPanel/ClockBox/DayRow"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 4
+theme_override_constants/separation = 10
 mouse_filter = 2
 
-[node name="DayLabel" type="Label" parent="ClockPanel/ClockBox/DayRow"]
+[node name="TextCol" type="VBoxContainer" parent="ClockPanel/ClockBox/DayRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 0
+mouse_filter = 2
+
+[node name="ClockLabel" type="Label" parent="ClockPanel/ClockBox/DayRow/TextCol"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Heading"
-text = "Day 1"
+text = "3:30 PM"
 
-[node name="ClockLabel" type="Label" parent="ClockPanel/ClockBox/DayRow"]
+[node name="DayLabel" type="Label" parent="ClockPanel/ClockBox/DayRow/TextCol"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "5:17 PM  Afternoon"
+text = "DAY 1 | Afternoon"
 
 [node name="HudButtons" type="HBoxContainer" parent="."]
 unique_name_in_owner = true

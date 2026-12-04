@@ -23,13 +23,14 @@ const NIGHT_TEXT: Color = Color("b7c4ff")
 @onready var _album: Label = %AlbumLabel
 @onready var _day: Label = %DayLabel
 @onready var _clock: Label = %ClockLabel
-@onready var _time_icon: TextureRect = %TimeIcon
+@onready var _day_row: HBoxContainer = %DayRow
 @onready var _top_left_pill: PanelContainer = %TopLeftPill
 @onready var _clock_panel: PanelContainer = %ClockPanel
 @onready var _clock_box: VBoxContainer = %ClockBox
 @onready var _album_row: HBoxContainer = %AlbumRow
 @onready var _buttons: HudButtons = %HudButtons
 
+var _analog_clock: _AnalogClock
 var _day_bar: _DayBar
 var _album_bar: KitProgress
 var _toast: KitToast
@@ -37,9 +38,43 @@ var _primed: bool = false
 var _shown: Dictionary = {}
 var _targets: Dictionary = {}
 var _tweens: Dictionary = {}
-var _last_night: bool = false
 var _fade_tween: Tween = null
 var _hud_wanted: bool = true
+
+
+class _AnalogClock extends Control:
+	var minutes: int = 15 * 60
+	var night: bool = false
+	var sunset: bool = false
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(40, 40)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c: Vector2 = size * 0.5
+		var r: float = minf(size.x, size.y) * 0.5 - 2.0
+		var rim_col: Color = NIGHT_COL if night else (SUNSET_COL if sunset else DAY_COL)
+		var face_col: Color = Color("dbe2ff") if night else (Color("ffe4c4") if sunset else KantoTheme.CREAM)
+		draw_circle(c, r + 2.0, KantoTheme.INK)
+		draw_circle(c, r, rim_col)
+		draw_circle(c, r - 3.0, face_col)
+		# Cardinal hour ticks (12, 3, 6, 9)
+		for i: int in range(4):
+			var a: float = float(i) * PI * 0.5
+			var p0: Vector2 = c + Vector2(cos(a), sin(a)) * (r - 6.0)
+			var p1: Vector2 = c + Vector2(cos(a), sin(a)) * (r - 3.5)
+			draw_line(p0, p1, KantoTheme.INK.lightened(0.25), 2.0)
+		var hour_f: float = fmod(float(minutes) / 60.0, 12.0)
+		var min_f: float = float(minutes % 60)
+		var hour_a: float = -PI * 0.5 + (hour_f / 12.0) * TAU
+		var min_a: float = -PI * 0.5 + (min_f / 60.0) * TAU
+		var hour_end: Vector2 = c + Vector2(roundf(cos(hour_a) * (r * 0.48)), roundf(sin(hour_a) * (r * 0.48)))
+		var min_end: Vector2 = c + Vector2(roundf(cos(min_a) * (r * 0.72)), roundf(sin(min_a) * (r * 0.72)))
+		draw_line(c, hour_end, KantoTheme.INK, 3.0)
+		draw_line(c, min_end, Color("b8442a") if not night else Color("3b4990"), 2.0)
+		draw_circle(c, 2.5, KantoTheme.INK)
 
 
 class _DayBar extends Control:
@@ -98,7 +133,10 @@ func _ready() -> void:
 	(%PesoIcon as TextureRect).texture = PixelIcons.icon_24("peso")
 	(%PogIcon as TextureRect).texture = PixelIcons.icon_24("pog")
 	(%AlbumIcon as TextureRect).texture = PixelIcons.icon_24("star")
-	_time_icon.texture = PixelIcons.icon_24("sun")
+
+	_analog_clock = _AnalogClock.new()
+	_day_row.add_child(_analog_clock)
+	_day_row.move_child(_analog_clock, 0)
 
 	_day_bar = _DayBar.new()
 	_clock_box.add_child(_day_bar)
@@ -147,9 +185,9 @@ func _style_panels() -> void:
 func _style_top_left_labels() -> void:
 	for lbl: Label in [_pesos, _pogs, _album]:
 		_apply_outline_label(lbl, 28, KantoTheme.CREAM, 4)
-	_apply_outline_label(_day, 24, KantoTheme.CREAM, 2)
-	_clock.add_theme_font_override("font", KantoTheme.font_read())
-	_apply_outline_label(_clock, 20, DAY_TEXT, 2)
+	_apply_outline_label(_clock, 24, DAY_TEXT, 2)
+	_day.add_theme_font_override("font", KantoTheme.font_read())
+	_apply_outline_label(_day, 17, KantoTheme.CREAM, 2)
 
 
 func _apply_outline_label(lbl: Label, sz: int, col: Color, outline_px: int = 2) -> void:
@@ -209,12 +247,13 @@ func update_summary(s: Dictionary) -> void:
 	var minutes: int = 15 * 60 + int(clampf(t, 0.0, 1.0) * 360.0)
 	var h24: int = minutes / 60
 	var h12: int = (h24 - 1) % 12 + 1
-	if night != _last_night or _time_icon.texture == null or not _primed:
-		_time_icon.texture = PixelIcons.icon_24("moon" if night else "sun")
-		_last_night = night
-	_day.text = "Day %d" % int(s.get("day", 1))
-	_clock.text = "%d:%02d %s  %s" % [h12, minutes % 60, "PM" if h24 >= 12 else "AM", phase]
+	_analog_clock.minutes = minutes
+	_analog_clock.night = night
+	_analog_clock.sunset = (not night) and t >= SUNSET_AT
+	_analog_clock.queue_redraw()
+	_clock.text = "%d:%02d %s" % [h12, minutes % 60, "PM" if h24 >= 12 else "AM"]
 	_clock.add_theme_color_override("font_color", NIGHT_TEXT if night else (SUNSET_TEXT if t >= SUNSET_AT else DAY_TEXT))
+	_day.text = "DAY %d | %s" % [int(s.get("day", 1)), phase]
 	_day_bar.t = clampf(t, 0.0, 1.0)
 	_day_bar.night = night
 	_day_bar.queue_redraw()
