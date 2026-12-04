@@ -192,39 +192,21 @@ static func _front_legs(image: Image, look: CharacterLook, hip: int, walking: bo
 
 static func _side_legs(image: Image, look: CharacterLook, hip: int, walking: bool, step: int, skin_r: Array[Color], shorts_r: Array[Color]) -> void:
 	var foot_y: int = image.get_height() - 3
+	var leg_len: int = maxi(4, foot_y - hip)
 	var near_x: int = 10
 	var far_x: int = 10
-	var near_lift: int = 0
-	var far_lift: int = 0
-	if walking:
-		match step:
-			0:  # near leg forward, far leg back
-				near_x = 7
-				far_x = 13
-				far_lift = 1
-			1:  # passing: near leg swings through
-				near_x = 10
-				far_x = 10
-				near_lift = 2
-			2:  # far leg forward, near leg back
-				near_x = 13
-				far_x = 7
-				near_lift = 1
-			3:  # passing: far leg swings through
-				near_x = 10
-				far_x = 10
-				far_lift = 2
-	for pair: Array in [[far_x, true, far_lift], [near_x, false, near_lift]]:
+	if walking and step % 2 == 0:
+		near_x = 8 if step == 0 else 12
+		far_x = 20 - near_x
+	var cloth_h: int = leg_len - 1 if look.bottom_style == 1 else maxi(4, leg_len / 2)
+	for pair: Array in [[far_x, true], [near_x, false]]:
 		var lx: int = int(pair[0])
 		var is_far: bool = bool(pair[1])
-		var fy: int = foot_y - int(pair[2])
-		var leg_len: int = maxi(4, fy - hip)
-		var cloth_h: int = leg_len - 1 if look.bottom_style == 1 else maxi(4, leg_len / 2)
 		var sk: Color = skin_r[1] if is_far else skin_r[2]
 		var sh: Color = shorts_r[1] if is_far else shorts_r[2]
 		_fill(image, Rect2i(lx, hip, 3, leg_len), sk)
 		_fill(image, Rect2i(lx, hip, 3, cloth_h), sh)
-		_draw_shoe(image, lx, fy, look.shoe_style, false)
+		_draw_shoe(image, lx, foot_y, look.shoe_style, false)
 	_fill(image, Rect2i(9, hip - 1, 6, 2), shorts_r[1])
 
 
