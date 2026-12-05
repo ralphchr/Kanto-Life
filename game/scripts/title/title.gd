@@ -5,6 +5,7 @@ extends Control
 
 signal start_pressed
 signal continue_pressed
+signal settings_pressed
 signal how_to_play_pressed
 signal credits_pressed
 signal quit_pressed
@@ -49,6 +50,9 @@ var _sun_glow: TextureRect
 var _menu: Control
 var _start: KitMenuButton
 var _continue: KitMenuButton
+var _how_btn: KitIconButton
+var _settings_panel: Control
+var _settings_view: SettingsView
 var _how_panel: Control
 var _credits_panel: Control
 var _time: float = 0.0
@@ -80,10 +84,11 @@ const SHINE_TIME: float = 0.9
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	KitTheme.apply(self)
-	UiSettings.load_and_apply()
+	UiSettings.load_and_apply(false, get_tree())
 	clip_contents = true
 	_build_backdrop()
 	_build_menu()
+	_settings_panel = _build_settings()
 	_how_panel = _build_how_to_play()
 	_credits_panel = _build_credits()
 	resized.connect(_fit_stage)
@@ -100,6 +105,12 @@ func set_can_continue(can: bool) -> void:
 		_wrap_buttons()
 
 
+func show_settings() -> void:
+	if _settings_view != null:
+		_settings_view.sync_from_settings()
+	_open(_settings_panel)
+
+
 func show_how_to_play() -> void:
 	_open(_how_panel)
 
@@ -109,6 +120,9 @@ func show_credits() -> void:
 
 
 func hide_panels() -> void:
+	if _settings_view != null:
+		_settings_view.flush_save()
+	_settings_panel.hide()
 	_how_panel.hide()
 	_credits_panel.hide()
 	_menu.show()
@@ -117,6 +131,7 @@ func hide_panels() -> void:
 
 
 func _open(panel: Control) -> void:
+	_settings_panel.hide()
 	_how_panel.hide()
 	_credits_panel.hide()
 	_menu.hide()
@@ -129,7 +144,10 @@ func _open(panel: Control) -> void:
 	var tw: Tween = create_tween().set_parallel(true)
 	tw.tween_property(dlg, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(dlg, "modulate:a", 1.0, 0.12)
-	(panel.find_child("Close", true, false) as Button).grab_focus()
+	if panel == _settings_panel and _settings_view != null:
+		_settings_view.first_focus_control().grab_focus()
+	else:
+		(panel.find_child("Close", true, false) as Button).grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -140,7 +158,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_start.grab_focus()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("ui_cancel") and (_how_panel.visible or _credits_panel.visible):
+	if event.is_action_pressed("ui_cancel") and (_settings_panel.visible or _how_panel.visible or _credits_panel.visible):
 		get_viewport().set_input_as_handled()
 		sfx.emit(&"ui_close")
 		hide_panels()
@@ -317,18 +335,33 @@ func _build_menu() -> void:
 	_menu.add_child(column)
 	_start = _menu_button("Start", &"orange", func() -> void: start_pressed.emit())
 	_continue = _menu_button("Continue", &"teal", func() -> void: continue_pressed.emit())
-	var how: KitMenuButton = _menu_button("How to Play", &"dark", func() -> void:
-		show_how_to_play()
-		how_to_play_pressed.emit())
+	var settings_btn: KitMenuButton = _menu_button("Settings", &"dark", func() -> void:
+		show_settings()
+		settings_pressed.emit())
 	var cred: KitMenuButton = _menu_button("Credits", &"dark", func() -> void:
 		show_credits()
 		credits_pressed.emit())
 	var quit: KitMenuButton = _menu_button("Quit", &"dark", func() -> void: quit_pressed.emit())
-	_buttons = [_start, _continue, how, cred, quit]
+	_buttons = [_start, _continue, settings_btn, cred, quit]
 	for b: KitMenuButton in _buttons:
 		_signboard(b, pixel)
 		column.add_child(b)
 	_wrap_buttons()
+
+	_how_btn = KitIconButton.new()
+	_how_btn.icon_name = "help"
+	_how_btn.tooltip_text = "How to Play"
+	_how_btn.custom_minimum_size = Vector2(60, 60)
+	_how_btn.position = Vector2(UI_VIEW.x - 88, UI_VIEW.y - 88)
+	_how_btn.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
+	_how_btn.pressed.connect(func() -> void:
+		_opener = _how_btn
+		show_how_to_play()
+		how_to_play_pressed.emit())
+	_how_btn.mouse_entered.connect(func() -> void:
+		if _how_btn.is_visible_in_tree():
+			_how_btn.grab_focus())
+	_menu.add_child(_how_btn)
 
 
 ## Left-column look: a cream signboard that turns jeepney red when it has focus.
@@ -420,6 +453,21 @@ func _panel_shell(title: String) -> Array:
 	add_child(root)
 	root.hide()
 	return [root, body]
+
+
+func _build_settings() -> Control:
+	var shell: Array = _panel_shell("Settings")
+	var body: VBoxContainer = shell[1]
+	var close_btn: Control = (shell[0] as Control).find_child("Close", true, false) as Control
+	if close_btn != null:
+		close_btn.hide()
+	_settings_view = SettingsView.new()
+	_settings_view.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
+	_settings_view.back_pressed.connect(func() -> void:
+		sfx.emit(&"ui_close")
+		hide_panels())
+	body.add_child(_settings_view)
+	return shell[0]
 
 
 func _build_how_to_play() -> Control:

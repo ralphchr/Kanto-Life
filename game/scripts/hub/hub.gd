@@ -41,6 +41,7 @@ func _ready() -> void:
 	_pause_menu.visibility_changed.connect(_on_pause_visibility_changed)
 	_prompt.hide()
 	_apply_soundscape(false)
+	UiSettings.load_and_apply.call_deferred(false, get_tree())
 	_refresh_hud()
 
 

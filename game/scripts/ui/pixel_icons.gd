@@ -44,6 +44,24 @@ static func _palette() -> Dictionary:
 
 
 const BITMAPS: Dictionary = {
+	"help": [
+		"....kkkkkkkk....",
+		"...kYYYYggggk...",
+		"..kYYgggggdddk..",
+		"..kYggkkkkdgdk..",
+		"..kYgk....kggk..",
+		"..kkk....kYggk..",
+		"........kYggk...",
+		".......kYggk....",
+		"......kYggk.....",
+		"......kggdk.....",
+		"......kkkk......",
+		"................",
+		"......kkkk......",
+		".....kYggdk.....",
+		".....kggddk.....",
+		"......kkkk......",
+	],
 	"coin": [
 		".....kkkkkk.....",
 		"...kkYYYYggkk...",
