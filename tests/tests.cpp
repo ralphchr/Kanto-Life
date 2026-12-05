@@ -4,6 +4,7 @@
 #include "../src/adt/stack.h"
 #include "../src/adt/vector.h"
 #include "../src/rules/game_state.h"
+#include "../src/rules/patintero_rules.h"
 #include "../src/rules/pogs_album.h"
 #include "../src/rules/pogs_catalogue.h"
 #include "../src/rules/pogs_opponents.h"
@@ -262,6 +263,201 @@ static void test_fixed_array_and_grid() {
           "Grid copy assignment deep-copies and fill overwrites all cells");
 }
 
+static void test_patintero_rules() {
+    // 1. Defender line locking (row defender and center-column defender)
+    {
+        kanto::PatinteroRules r;
+        r.reset(kanto::PatinteroRole::Defender, false, 2);  // row-9 defender
+        CHECK(!r.try_move_defender(2, kanto::PatinteroDir::Up) &&
+                  !r.try_move_defender(2, kanto::PatinteroDir::Down) &&
+                  r.defender(2).row == 9,
+              "Patintero row defender cannot leave its row");
+
+        r.set_defender_pos(2, 9, 0);
+        CHECK(!r.try_move_defender(2, kanto::PatinteroDir::Left) && r.defender(2).col == 0,
+              "Patintero row defender stays inside left bound");
+        r.set_defender_pos(2, 9, 6);
+        CHECK(!r.try_move_defender(2, kanto::PatinteroDir::Right) && r.defender(2).col == 6,
+              "Patintero row defender stays inside right bound");
+
+        // Center-column defender (index 3, col 3, rows 1..11)
+        CHECK(!r.try_move_defender(3, kanto::PatinteroDir::Left) &&
+                  !r.try_move_defender(3, kanto::PatinteroDir::Right) &&
+                  r.defender(3).col == 3,
+              "Patintero center defender cannot leave col 3");
+
+        r.set_defender_pos(3, 1, 3);
+        CHECK(!r.try_move_defender(3, kanto::PatinteroDir::Up) && r.defender(3).row == 1,
+              "Patintero center defender cannot enter row 0 finish zone");
+        r.set_defender_pos(3, 11, 3);
+        CHECK(!r.try_move_defender(3, kanto::PatinteroDir::Down) && r.defender(3).row == 11,
+              "Patintero center defender cannot enter row 12 start zone");
+    }
+
+    // 2. Tagging on same or line-adjacent tile, and safe spaces/zones
+    {
+        kanto::PatinteroRules r;
+        r.reset(kanto::PatinteroRole::Attacker, false, 3);
+        r.set_defender_pos(2, 9, 3);  // row 9, col 3
+        const auto& row_def = r.defender(2);
+        CHECK(kanto::PatinteroRules::defender_tags_tile(row_def, 9, 3),
+              "Patintero row defender tags attacker on same tile");
+        CHECK(kanto::PatinteroRules::defender_tags_tile(row_def, 9, 2) &&
+                  kanto::PatinteroRules::defender_tags_tile(row_def, 9, 4),
+              "Patintero row defender tags attacker on adjacent tile along its line");
+        CHECK(!kanto::PatinteroRules::defender_tags_tile(row_def, 8, 3) &&
+                  !kanto::PatinteroRules::defender_tags_tile(row_def, 10, 3) &&
+                  !kanto::PatinteroRules::defender_tags_tile(row_def, 9, 5),
+              "Patintero row defender does not tag open space between lines or far tiles");
+
+        r.set_defender_pos(3, 6, 3);  // center col 3, row 6
+        const auto& center_def = r.defender(3);
+        CHECK(kanto::PatinteroRules::defender_tags_tile(center_def, 6, 3) &&
+                  kanto::PatinteroRules::defender_tags_tile(center_def, 5, 3) &&
+                  kanto::PatinteroRules::defender_tags_tile(center_def, 7, 3),
+              "Patintero center defender tags same or vertical-adjacent tile on col 3");
+        CHECK(!kanto::PatinteroRules::defender_tags_tile(center_def, 6, 2) &&
+                  !kanto::PatinteroRules::defender_tags_tile(center_def, 6, 4),
+              "Patintero center defender does not tag off col 3");
+
+        r.set_defender_pos(3, 1, 3);
+        CHECK(!kanto::PatinteroRules::defender_tags_tile(r.defender(3), 0, 3),
+              "Patintero finish zone (row 0) stays safe from center defender");
+        r.set_defender_pos(3, 11, 3);
+        CHECK(!kanto::PatinteroRules::defender_tags_tile(r.defender(3), 12, 3),
+              "Patintero start zone (row 12) stays safe from center defender");
+    }
+
+    // 3. Round trip 12 -> 0 -> 12 wins for attackers, and Linya pips stay 3/3 on return
+    {
+        kanto::PatinteroRules r;
+        r.reset(kanto::PatinteroRole::Attacker, true, 3);
+        // Move defenders away from col 0 so player attacker (index 1) can make the round trip.
+        r.set_defender_pos(0, 3, 6);
+        r.set_defender_pos(1, 6, 6);
+        r.set_defender_pos(2, 9, 6);
+        r.set_defender_pos(3, 6, 3);
+        r.set_attacker_state(0, 12, 1, false, false);
+        r.set_attacker_state(2, 12, 5, false, false);
+        r.set_attacker_state(1, 12, 0, false, true);
+
+        for (int step = 0; step < 12; ++step) {
+            // Keep defenders pinned at col 6 so the path on col 0 stays clear.
+            r.set_defender_pos(0, 3, 6);
+            r.set_defender_pos(1, 6, 6);
+            r.set_defender_pos(2, 9, 6);
+            r.step_tick(kanto::PatinteroDir::Up);
+        }
+        CHECK(r.attacker(1).row == 0 && r.attacker(1).reached_top && r.lines_crossed_pips() == 3,
+              "Patintero attacker reaches row 0 with Linya 3/3");
+
+        for (int step = 0; step < 12 && !r.is_over(); ++step) {
+            r.set_defender_pos(0, 3, 6);
+            r.set_defender_pos(1, 6, 6);
+            r.set_defender_pos(2, 9, 6);
+            r.step_tick(kanto::PatinteroDir::Down);
+        }
+        CHECK(r.outcome() == kanto::PatinteroOutcome::AttackersWin &&
+                  r.player_won() && r.lines_crossed_pips() == 3,
+              "Patintero round trip 12 -> 0 -> 12 wins for attackers and keeps 3/3 pips");
+    }
+
+    // 4. All attackers tagged wins for defenders
+    {
+        kanto::PatinteroRules r;
+        r.reset(kanto::PatinteroRole::Defender, false, 2);  // player controls row-9 defender
+        r.set_defender_pos(2, 9, 4);                        // starts at (9, 4), does not cover (9, 2) yet
+        r.set_attacker_state(0, 12, 1, false, false);       // already tagged
+        r.set_attacker_state(2, 12, 5, false, false);       // already tagged
+        r.set_attacker_state(1, 10, 2, false, true);        // AI steps Up onto uncovered (9, 2)
+        r.step_tick(kanto::PatinteroDir::Left);             // defender slides to (9, 3), tagging (9, 2)
+        CHECK(r.alive_attacker_count() == 0 &&
+                  r.tagged_attacker_count() == 3 &&
+                  r.outcome() == kanto::PatinteroOutcome::DefendersWin &&
+                  r.player_won(),
+              "Patintero all attackers tagged wins for defenders");
+    }
+
+    // 5. 90 s timeout wins for defenders
+    {
+        kanto::PatinteroRules r;
+        r.reset(kanto::PatinteroRole::Attacker, false, 3);
+        r.set_elapsed_ms(kanto::kPatinteroDurationMs - kanto::kPatinteroTickMs);
+        r.step_tick(kanto::PatinteroDir::None);
+        CHECK(r.elapsed_ms() == kanto::kPatinteroDurationMs &&
+                  r.remaining_seconds() == 0 &&
+                  r.outcome() == kanto::PatinteroOutcome::DefendersWin &&
+                  !r.player_won(),
+              "Patintero 90 s timeout wins for defenders");
+    }
+
+    // 6. Crossing pause without Ice Candy vs skipped with Ice Candy
+    {
+        kanto::PatinteroRules no_buff;
+        no_buff.reset(kanto::PatinteroRole::Attacker, false, 3);
+        no_buff.set_defender_pos(2, 9, 6);
+        no_buff.set_attacker_state(0, 12, 1, false, false);
+        no_buff.set_attacker_state(2, 12, 5, false, false);
+        no_buff.set_attacker_state(1, 10, 0, false, true);
+
+        no_buff.step_tick(kanto::PatinteroDir::Up);  // 10 -> 9 (triggers 1-tick pause)
+        int row_after_step_onto = no_buff.attacker(1).row;
+        no_buff.set_defender_pos(2, 9, 6);
+        no_buff.step_tick(kanto::PatinteroDir::Up);  // paused on row 9
+        int row_during_pause = no_buff.attacker(1).row;
+        no_buff.set_defender_pos(2, 9, 6);
+        no_buff.step_tick(kanto::PatinteroDir::Up);  // resumes: 9 -> 8
+        int row_after_pause = no_buff.attacker(1).row;
+        CHECK(row_after_step_onto == 9 && row_during_pause == 9 && row_after_pause == 8,
+              "Patintero crossing pause holds attacker 1 tick on line row without Ice Candy");
+
+        kanto::PatinteroRules with_buff;
+        with_buff.reset(kanto::PatinteroRole::Attacker, true, 3);
+        with_buff.set_defender_pos(2, 9, 6);
+        with_buff.set_attacker_state(0, 12, 1, false, false);
+        with_buff.set_attacker_state(2, 12, 5, false, false);
+        with_buff.set_attacker_state(1, 10, 0, false, true);
+
+        with_buff.step_tick(kanto::PatinteroDir::Up);  // 10 -> 9 (no pause)
+        with_buff.set_defender_pos(2, 9, 6);
+        with_buff.step_tick(kanto::PatinteroDir::Up);  // 9 -> 8 immediately
+        CHECK(with_buff.attacker(1).row == 8 && with_buff.lines_crossed_pips() == 1,
+              "Patintero Ice Candy buff skips crossing pause");
+    }
+
+    // 7. No tile-swap phasing (attackers move -> check tags -> defenders move -> check tags)
+    {
+        kanto::PatinteroRules r;
+        r.reset(kanto::PatinteroRole::Attacker, true, 3);
+        r.set_defender_pos(0, 3, 6);
+        r.set_defender_pos(1, 6, 6);
+        r.set_defender_pos(2, 9, 6);
+        // Center defender at (6, 3). Controlled attacker at (5, 3) moves Down to (6, 3)
+        // while defender AI wants to move Up toward (1, 3). Pass 1 catches the tag before swap.
+        r.set_defender_pos(3, 6, 3);
+        r.set_attacker_state(0, 1, 3, false, true);
+        r.set_attacker_state(1, 5, 3, false, true);
+        r.set_attacker_state(2, 12, 5, false, false);
+        r.step_tick(kanto::PatinteroDir::Down);
+        CHECK(!r.attacker(1).alive,
+              "Patintero two-pass tag check prevents tile-swap phasing");
+    }
+
+    // 8. Auto-switch control to next alive attacker when controlled attacker is tagged
+    {
+        kanto::PatinteroRules r;
+        r.reset(kanto::PatinteroRole::Attacker, false, 3);
+        r.set_defender_pos(2, 9, 3);
+        r.set_attacker_state(0, 12, 1, false, true);
+        r.set_attacker_state(1, 10, 3, false, true);  // controlled (ID 2)
+        r.set_attacker_state(2, 12, 5, false, true);
+        CHECK(r.controlled_actor_id() == 2, "Patintero starts controlling attacker ID 2");
+        r.step_tick(kanto::PatinteroDir::Up);  // steps onto (9, 3) and gets tagged
+        CHECK(!r.attacker(1).alive && r.controlled_actor_id() == 3,
+              "Patintero auto-switches control to next alive attacker when tagged");
+    }
+}
+
 int main() {
     test_vector();
     test_stack();
@@ -269,6 +465,7 @@ int main() {
     test_pogs_rules();
     test_game_state_integration();
     test_fixed_array_and_grid();
+    test_patintero_rules();
 
     std::printf("\nSummary: %d passed, %d failed\n", g_tests_passed, g_tests_failed);
     return g_tests_failed == 0 ? 0 : 1;
