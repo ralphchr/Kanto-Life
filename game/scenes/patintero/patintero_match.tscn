@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/patintero/patintero_match.gd" id="1_ctrl"]
+[ext_resource type="PackedScene" path="res://scenes/patintero/patintero_view.tscn" id="2_view"]
+
+[node name="PatinteroMatch" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="PatinteroView" parent="." instance=ExtResource("2_view")]
+layout_mode = 1
+
+[node name="TickTimer" type="Timer" parent="."]
+wait_time = 0.15
+one_shot = false
+autostart = false
