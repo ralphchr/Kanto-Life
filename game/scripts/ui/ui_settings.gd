@@ -11,6 +11,7 @@ const QUALITY_NAMES: Array[String] = ["Low", "Medium", "High"]
 static var path: String = "user://settings.cfg"
 static var volumes: Dictionary = {&"master": 1.0, &"music": 0.8, &"sfx": 1.0, &"ambient": 0.8}
 static var show_controls: bool = true
+static var screen_shake: bool = true
 static var fullscreen: bool = false
 static var vsync: bool = true
 static var shadows: bool = true
@@ -27,6 +28,7 @@ static func load_and_apply(force: bool = false, tree: SceneTree = null) -> void:
 			for k: StringName in KEYS:
 				volumes[k] = clampf(float(cfg.get_value(SECTION, String(k), volumes[k])), 0.0, 1.0)
 			show_controls = bool(cfg.get_value(SECTION, "show_controls", show_controls))
+			screen_shake = bool(cfg.get_value(SECTION, "screen_shake", screen_shake))
 			fullscreen = bool(cfg.get_value(SECTION, "fullscreen", fullscreen))
 			vsync = bool(cfg.get_value(SECTION, "vsync", vsync))
 			shadows = bool(cfg.get_value(SECTION, "shadows", shadows))
@@ -101,6 +103,7 @@ static func apply_graphics(tree: SceneTree = null) -> void:
 static func reset_defaults(tree: SceneTree = null) -> void:
 	volumes = {&"master": 1.0, &"music": 0.8, &"sfx": 1.0, &"ambient": 0.8}
 	show_controls = true
+	screen_shake = true
 	fullscreen = false
 	vsync = true
 	shadows = true
@@ -116,6 +119,7 @@ static func save() -> void:
 	for k: StringName in KEYS:
 		cfg.set_value(SECTION, String(k), volumes[k])
 	cfg.set_value(SECTION, "show_controls", show_controls)
+	cfg.set_value(SECTION, "screen_shake", screen_shake)
 	cfg.set_value(SECTION, "fullscreen", fullscreen)
 	cfg.set_value(SECTION, "vsync", vsync)
 	cfg.set_value(SECTION, "shadows", shadows)

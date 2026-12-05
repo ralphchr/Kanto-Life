@@ -629,13 +629,15 @@ func _play_flip_animation(stack_before: PackedInt32Array, outcome: Dictionary,
 	_phase = Phase.FLIP_ANIM
 	var flipped: PackedInt32Array = outcome.get("flipped_ids", PackedInt32Array())
 	var actor: String = "You" if was_player else _opp_name()
+	var is_over: bool = bool(outcome.get("is_over", false))
+	var is_winning_slam: bool = is_over and int(outcome.get("player_won_count", 0)) > int(outcome.get("opponent_won_count", 0))
 	_hint_label.text = "%s flipped %d pog(s)!" % [actor, flipped.size()]
-	_stage.play_slam(stack_before, flipped, aim_acc, power_acc, slammer_kind, was_player, _session)
+	_stage.play_slam(stack_before, flipped, aim_acc, power_acc, slammer_kind, was_player, _session, is_winning_slam)
 	await _stage.outcome_finished
 	if not is_inside_tree():
 		return
+	Engine.time_scale = 1.0
 	_refresh_stack_display()
-	var is_over: bool = bool(outcome.get("is_over", false))
 	if not is_over:
 		if flipped.size() > 0:
 			_hint_label.text = ("%s flipped %d pog(s)! Hit again!" % [actor, flipped.size()]) if was_player \
@@ -689,8 +691,13 @@ func _on_play_again_pressed() -> void:
 		_enter_stake_phase()
 
 
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
 # Only Exit closes the screen: the hub frees this overlay on match_finished.
 func _on_exit_pressed() -> void:
+	Engine.time_scale = 1.0
 	var summary: Dictionary = _session.call("get_match_summary")
 	match_finished.emit(summary)
 
