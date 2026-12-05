@@ -82,6 +82,65 @@ var _flip_counter_panel: PanelContainer
 var _flip_counter_label: Label
 var _flip_tick_stream: AudioStreamWAV = null
 var _flip_counter_tween: Tween = null
+var _confetti: _ConfettiLayer = null
+
+
+class _ConfettiLayer extends Control:
+	const COLORS: Array[Color] = [
+		Color("f2c14e"), Color("d9453a"), Color("3aa6a0"), Color("f08a4b"), Color("f6e7c8"), Color("4caf6a"),
+	]
+	var _pieces: Array[Dictionary] = []
+	var _active: bool = false
+	var _timer: float = 0.0
+
+	func _init() -> void:
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+
+	func burst(count: int = 64) -> void:
+		_pieces.clear()
+		var w: float = size.x if size.x > 0.0 else 1280.0
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = Time.get_ticks_usec()
+		for i: int in range(count):
+			_pieces.append({
+				"x": rng.randf_range(0.0, w),
+				"y": rng.randf_range(-140.0, -10.0),
+				"vx": rng.randf_range(-55.0, 55.0),
+				"vy": rng.randf_range(130.0, 290.0),
+				"sz": rng.randf_range(6.0, 12.0),
+				"phase": rng.randf_range(0.0, TAU),
+				"col": COLORS[i % COLORS.size()],
+			})
+		_timer = 3.4
+		_active = true
+		visible = true
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if not _active:
+			return
+		_timer -= delta
+		if _timer <= 0.0:
+			_active = false
+			visible = false
+			return
+		for p: Dictionary in _pieces:
+			p["x"] = float(p["x"]) + float(p["vx"]) * delta + sin(_timer * 6.0 + float(p["phase"])) * 24.0 * delta
+			p["y"] = float(p["y"]) + float(p["vy"]) * delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if not _active:
+			return
+		var alpha: float = clampf(_timer / 0.8, 0.0, 1.0)
+		for p: Dictionary in _pieces:
+			var sz: float = float(p["sz"])
+			var wob: float = absf(cos(_timer * 8.0 + float(p["phase"])))
+			var col: Color = p["col"]
+			col.a = alpha
+			draw_rect(Rect2(float(p["x"]), float(p["y"]), maxf(2.0, sz * wob), sz), col)
 
 
 func _ready() -> void:
@@ -219,6 +278,8 @@ func _build_ui() -> void:
 	body.add_child(opp_box[0])
 	_tray_opp_label = opp_box[1]
 	_tray_opp = opp_box[2]
+	_confetti = _ConfettiLayer.new()
+	add_child(_confetti)
 
 
 ## Returns [panel, header label, flow container] for a "won pogs" tray.
@@ -766,18 +827,35 @@ func _enter_result_phase() -> void:
 	var p_won: PackedInt32Array = summary.get("player_won", PackedInt32Array())
 	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
 	var net: int = p_won.size() - _stake_n  # each side put in _stake_n pogs
+	_show_result_view(p_won, o_won, net)
+
+
+func _show_result_view(p_won: PackedInt32Array, o_won: PackedInt32Array, net: int) -> void:
+	var is_win: bool = p_won.size() > o_won.size()
+	var is_sweep: bool = is_win and o_won.is_empty()
 	var fill: Color = KantoTheme.GOLD
 	var word: String = "Draw!"
 	var jingle: StringName = &"pogs_match_tie"
-	if p_won.size() > o_won.size():
+	if is_sweep:
+		fill = KantoTheme.GOLD
+		word = "KANTO CHAMPION!"
+		jingle = &"pogs_match_win"
+	elif is_win:
 		fill = KantoTheme.GOOD
-		word = "You win!"
+		word = "WINNER!"
 		jingle = &"pogs_match_win"
 	elif p_won.size() < o_won.size():
 		fill = KantoTheme.BAD
-		word = "You lose!"
+		word = "Good game, try again!"
 		jingle = &"pogs_match_lose"
-	_sound(jingle)
+	if is_win:
+		SoundBank.duck_music(-7.0, 2.2)
+		_play_champion_fanfare(is_sweep)
+		if _confetti != null:
+			_confetti.burst(72 if is_sweep else 48)
+	else:
+		_sound(jingle)
+	_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_banner.add_theme_stylebox_override("panel", KantoTheme.box(fill, 3, 8))
 	_banner_label.text = word
 	_net_label.text = "Net: %s%d pog(s)   (you won %d, %s won %d)" % [
@@ -788,6 +866,57 @@ func _enter_result_phase() -> void:
 	_banner.modulate.a = 0.0
 	create_tween().tween_property(_banner, "modulate:a", 1.0, 0.18)
 	_pop(_banner)
+
+
+func _play_champion_fanfare(is_sweep: bool) -> void:
+	if not is_inside_tree():
+		return
+	var rate: int = 22050
+	var notes: Array = [
+		[0.00, 0.13, 523.25], [0.14, 0.27, 659.25], [0.28, 0.41, 783.99],
+		[0.42, 0.62, 1046.50], [0.66, 0.80, 783.99], [0.82, 1.35, 1046.50],
+	]
+	var total_sec: float = 1.45
+	var count: int = int(rate * total_sec)
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(count * 2)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 303
+	var cheer_lp: float = 0.0
+	for i: int in range(count):
+		var t: float = float(i) / float(rate)
+		var v: float = 0.0
+		for n: Array in notes:
+			var t0: float = float(n[0])
+			var t1: float = float(n[1])
+			if t >= t0 and t <= t1:
+				var k: float = (t - t0) / (t1 - t0)
+				var f: float = float(n[2])
+				var env: float = sin(minf(k * 5.0, 1.0) * PI * 0.5) * (1.0 - k * 0.4)
+				v += (sin(t * TAU * f) * 0.55 + (0.25 if sin(t * TAU * f * 0.5) >= 0.0 else -0.25)) * env * 0.42
+		if is_sweep and t > 0.35:
+			var c_env: float = sin(clampf((t - 0.35) / 1.05, 0.0, 1.0) * PI)
+			cheer_lp = cheer_lp * 0.88 + rng.randf_range(-1.0, 1.0) * 0.12
+			v += cheer_lp * c_env * 0.45
+		bytes.encode_s16(i * 2, clampi(int(v * 32767.0), -32767, 32767))
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.data = bytes
+	var p: AudioStreamPlayer = AudioStreamPlayer.new()
+	p.bus = AudioBuses.SFX
+	p.stream = wav
+	p.volume_db = -5.0
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.play()
+
+
+func demo_champion(clean_sweep: bool = true) -> void:
+	_phase = Phase.RESULT
+	var p_won: PackedInt32Array = PackedInt32Array([1, 5, 16, 24, 29, 30])
+	var o_won: PackedInt32Array = PackedInt32Array([] if clean_sweep else [2, 3])
+	_show_result_view(p_won, o_won, p_won.size() - 3)
 
 
 func _on_play_again_pressed() -> void:
