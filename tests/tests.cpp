@@ -2,6 +2,7 @@
 #include "../src/adt/hash_table.h"
 #include "../src/adt/heap.h"
 #include "../src/adt/bst.h"
+#include "../src/adt/fixed_array.h"
 #include "../src/adt/stack.h"
 #include "../src/adt/vector.h"
 #include "../src/rules/game_state.h"
@@ -612,6 +613,81 @@ static void test_rain_schedule() {
     CHECK(all_single_shower, "Every rainy day has exactly one deterministic shower");
 }
 
+static void test_fixed_array() {
+    kanto::FixedArray<int> arr(30, -1);
+    CHECK(arr.size() == 30 && arr[0] == -1 && arr[29] == -1,
+          "FixedArray allocates fixed size and fills initial value");
+
+    CHECK(arr.set(0, 10) && arr.set(29, 99), "FixedArray set succeeds in bounds");
+    int val = 0;
+    CHECK(arr.get(0, val) && val == 10 && arr.get(29, val) && val == 99,
+          "FixedArray get returns stored values");
+    CHECK(!arr.in_bounds(-1) && !arr.in_bounds(30),
+          "FixedArray in_bounds rejects negative and >= size indices");
+    CHECK(!arr.set(-1, 5) && !arr.set(30, 5) && !arr.get(-1, val) && !arr.get(30, val),
+          "FixedArray get/set return false out of bounds");
+
+    kanto::FixedArray<int> arr_copy(arr);
+    arr_copy[0] = 777;
+    CHECK(arr[0] == 10 && arr_copy[0] == 777,
+          "FixedArray copy constructor deep-copies");
+
+    kanto::FixedArray<int> arr_assigned(2, 0);
+    arr_assigned = arr;
+    arr_assigned.fill(42);
+    CHECK(arr[29] == 99 && arr_assigned.size() == 30 && arr_assigned[29] == 42,
+          "FixedArray copy assignment deep-copies and fill overwrites all slots");
+
+    const kanto::FixedArray<int>& const_arr = arr;
+    arr.at(0) = 17;
+    CHECK(arr.in_range(0) && arr.in_range(29) && !arr.in_range(-1) && !arr.in_range(30),
+          "FixedArray checks both ends of its index range");
+    CHECK(const_arr.at(0) == 17 && const_arr[29] == 99,
+          "FixedArray supports mutable and const indexed access");
+}
+
+static void test_grid() {
+    int val = 0;
+    kanto::Grid<int> grid(13, 7, 0);
+    for (int row = 0; row < grid.rows(); ++row) {
+        for (int col = 0; col < grid.cols(); ++col) {
+            grid.at(row, col) = row * grid.cols() + col;
+        }
+    }
+    const kanto::Grid<int>& const_grid = grid;
+    bool distinct = true;
+    for (int row = 0; row < grid.rows(); ++row) {
+        for (int col = 0; col < grid.cols(); ++col) {
+            distinct = distinct && const_grid.at(row, col) == row * grid.cols() + col;
+        }
+    }
+    CHECK(distinct, "Grid stores a distinct value at all 91 court coordinates");
+    CHECK(grid.rows() == 13 && grid.cols() == 7 && grid.size() == 91,
+          "Grid stores fixed 13x7 dimensions");
+    CHECK(grid.set(0, 0, 1) && grid.set(12, 6, 91),
+          "Grid set succeeds at corners");
+    CHECK(grid.get(0, 0, val) && val == 1 && grid.at(12, 6) == 91,
+          "Grid get/at return stored corner values");
+    CHECK(!grid.in_bounds(-1, 0) && !grid.in_bounds(13, 0) &&
+              !grid.in_bounds(0, -1) && !grid.in_bounds(0, 7),
+          "Grid in_bounds rejects out-of-bounds rows and cols");
+    CHECK(!grid.set(13, 0, 5) && !grid.set(0, 7, 5) &&
+              !grid.get(-1, 3, val) && !grid.get(6, 7, val),
+          "Grid get/set return false out of bounds");
+
+    kanto::Grid<int> grid_copy(grid);
+    grid_copy.at(0, 0) = 55;
+    CHECK(grid.at(0, 0) == 1 && grid_copy.at(0, 0) == 55,
+          "Grid copy constructor deep-copies");
+
+    kanto::Grid<int> grid_assigned(1, 1, 0);
+    grid_assigned = grid;
+    grid_assigned.fill(7);
+    CHECK(grid.at(12, 6) == 91 && grid_assigned.rows() == 13 &&
+              grid_assigned.cols() == 7 && grid_assigned.at(12, 6) == 7,
+          "Grid copy assignment deep-copies and fill overwrites all cells");
+}
+
 int main() {
     test_hash_table();
     test_heap();
@@ -628,9 +704,12 @@ int main() {
     test_clock_and_night();
     test_december_calendar();
     test_rain_schedule();
+    test_fixed_array();
+    test_grid();
 
     std::printf("\nSummary: %d passed, %d failed\n",
                 g_tests_passed, g_tests_failed);
+
 
     return g_tests_failed == 0 ? 0 : 1;
 }
