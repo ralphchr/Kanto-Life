@@ -1,0 +1,226 @@
+class_name LoadingScreen
+extends CanvasLayer
+## Cool, dynamic pixel-art loading screen with walking MC, swaying banderitas,
+## spinning pog emblem, scrolling road, threaded progress bar, and rotating tips.
+
+const TIPS: Array[String] = [
+	"Tip: Flip a pog to keep your turn — chain slams to sweep the stack!",
+	"Tip: Visit the Sari-Sari Store for heavier Bigat and wider Gilid slammers.",
+	"Tip: Bunot-Bunot is the only place to pull the 2 legendary pogs.",
+	"Tip: Win Patintero rounds at the chalk court for P20 each.",
+	"Tip: Watch the clock — head home to Bahay when night falls!",
+]
+
+const BANDERITAS_COLORS: Array[Color] = [
+	Color("d9453a"), Color("f2c14e"), Color("3aa6a0"), Color("f08a4b"), Color("f6e7c8"),
+]
+
+var _root: Control
+var _bg_draw: _BackdropDraw
+var _walker: AnimatedSprite2D
+var _pog_icon: TextureRect
+var _title_lbl: Label
+var _pct_lbl: Label
+var _tip_lbl: Label
+var _bar: KitProgress
+var _time: float = 0.0
+var _progress: float = 0.0
+var _target_progress: float = 0.0
+var _tip_idx: int = 0
+
+
+class _BackdropDraw extends Control:
+	var anim_time: float = 0.0
+
+	func _init() -> void:
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _draw() -> void:
+		var w: float = size.x
+		var h: float = size.y
+		# Warm kanto dusk sky bands
+		draw_rect(Rect2(0.0, 0.0, w, h), Color("1b1310"))
+		draw_rect(Rect2(0.0, 0.0, w, h * 0.55), Color("241914"))
+		draw_rect(Rect2(0.0, h * 0.55, w, h * 0.22), Color("342219"))
+
+		# Subtle scrolling diagonal pixel stripes in background
+		var stripe_w: float = 48.0
+		var offset: float = fmod(anim_time * 24.0, stripe_w * 2.0)
+		for sx: float in range(-int(h), int(w + h), int(stripe_w * 2.0)):
+			var x0: float = sx + offset
+			var pts: PackedVector2Array = PackedVector2Array([
+				Vector2(x0, 0.0),
+				Vector2(x0 + stripe_w, 0.0),
+				Vector2(x0 + stripe_w - h * 0.35, h * 0.77),
+				Vector2(x0 - h * 0.35, h * 0.77),
+			])
+			draw_colored_polygon(pts, Color(1.0, 0.9, 0.72, 0.025))
+
+		# Swaying fiesta banderitas along the top
+		var count: int = 24
+		var seg_w: float = w / float(count)
+		for i: int in range(count):
+			var x0: float = float(i) * seg_w
+			var x1: float = x0 + seg_w
+			var xm: float = (x0 + x1) * 0.5
+			var sag: float = sin(float(i) / float(count) * PI) * 14.0
+			var sway: float = sin(anim_time * 3.0 + float(i) * 0.45) * 3.0
+			var col: Color = BANDERITAS_COLORS[i % BANDERITAS_COLORS.size()]
+			var tri: PackedVector2Array = PackedVector2Array([
+				Vector2(x0 + 3.0, 12.0 + sag),
+				Vector2(x1 - 3.0, 12.0 + sag),
+				Vector2(xm + sway, 46.0 + sag),
+			])
+			draw_colored_polygon(tri, col)
+			draw_line(Vector2(x0, 12.0 + sag), Vector2(x1, 12.0 + sag), KantoTheme.INK, 3.0)
+
+		# Asphalt street + curb + scrolling dashes at bottom
+		var road_y: float = h * 0.77
+		draw_rect(Rect2(0.0, road_y - 10.0, w, 10.0), Color("8b7d6b"))
+		draw_rect(Rect2(0.0, road_y - 10.0, w, 2.0), KantoTheme.INK)
+		draw_rect(Rect2(0.0, road_y, w, h - road_y), Color("2b2625"))
+		draw_rect(Rect2(0.0, road_y, w, 3.0), KantoTheme.INK)
+		var dash_step: float = 96.0
+		var dash_scroll: float = fmod(anim_time * 160.0, dash_step)
+		var dash_y: float = road_y + (h - road_y) * 0.48
+		for dx: float in range(-int(dash_step), int(w + dash_step), int(dash_step)):
+			draw_rect(Rect2(dx - dash_scroll, dash_y, 44.0, 6.0), Color("e6b84c"))
+
+
+func _init() -> void:
+	layer = 100
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _ready() -> void:
+	_tip_idx = randi() % TIPS.size()
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.modulate.a = 0.0
+	KantoTheme.apply(_root)
+	add_child(_root)
+
+	_bg_draw = _BackdropDraw.new()
+	_root.add_child(_bg_draw)
+
+	# Center stage card
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(center)
+
+	var card: PanelContainer = PanelContainer.new()
+	card.add_theme_stylebox_override("panel", KantoTheme.box(Color(0.14, 0.10, 0.08, 0.88), 3, 24))
+	card.custom_minimum_size = Vector2(560, 0)
+	center.add_child(card)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 14)
+	card.add_child(vbox)
+
+	# Header row with spinning pog emblem + "Loading Kanto..."
+	var head_row: HBoxContainer = HBoxContainer.new()
+	head_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	head_row.add_theme_constant_override("separation", 14)
+	vbox.add_child(head_row)
+
+	_pog_icon = TextureRect.new()
+	_pog_icon.texture = PogFaces.texture_for(1, 3)
+	_pog_icon.custom_minimum_size = Vector2(44, 44)
+	_pog_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_pog_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_pog_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_pog_icon.pivot_offset = Vector2(22, 22)
+	head_row.add_child(_pog_icon)
+
+	_title_lbl = Label.new()
+	_title_lbl.text = "Loading Kanto."
+	_title_lbl.theme_type_variation = &"Heading"
+	_title_lbl.add_theme_font_size_override("font_size", 34)
+	_title_lbl.add_theme_color_override("font_color", KantoTheme.GOLD)
+	head_row.add_child(_title_lbl)
+
+	# Progress bar + percentage row
+	var bar_row: HBoxContainer = HBoxContainer.new()
+	bar_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(bar_row)
+
+	_bar = KitProgress.new()
+	_bar.kind = "gold"
+	_bar.value = 0.0
+	_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bar.custom_minimum_size = Vector2(0, 22)
+	bar_row.add_child(_bar)
+
+	_pct_lbl = Label.new()
+	_pct_lbl.text = "0%"
+	_pct_lbl.theme_type_variation = &"Heading"
+	_pct_lbl.add_theme_font_size_override("font_size", 24)
+	_pct_lbl.add_theme_color_override("font_color", KantoTheme.CREAM)
+	_pct_lbl.custom_minimum_size = Vector2(58, 0)
+	_pct_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bar_row.add_child(_pct_lbl)
+
+	# Rotating Kanto tip
+	_tip_lbl = Label.new()
+	_tip_lbl.text = TIPS[_tip_idx]
+	_tip_lbl.add_theme_font_override("font", KantoTheme.font_read())
+	_tip_lbl.add_theme_font_size_override("font_size", 18)
+	_tip_lbl.add_theme_color_override("font_color", KantoTheme.CREAM)
+	_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_tip_lbl)
+
+	# Walking MC on the street strip
+	_walker = AnimatedSprite2D.new()
+	_walker.sprite_frames = PixelSprites.character_frames(PixelSprites.preset_look(&"player"))
+	_walker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_walker.scale = Vector2(4.0, 4.0)
+	_walker.play(&"walk_right")
+	_root.add_child(_walker)
+	_position_walker()
+	_root.resized.connect(_position_walker)
+
+
+func _position_walker() -> void:
+	if _walker == null or _root == null:
+		return
+	var h: float = _root.size.y if _root.size.y > 0.0 else 720.0
+	var w: float = _root.size.x if _root.size.x > 0.0 else 1280.0
+	_walker.position = Vector2(w * 0.18, h * 0.77 - 48.0)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_bg_draw.anim_time = _time
+	_bg_draw.queue_redraw()
+	_progress = move_toward(_progress, _target_progress, delta * 1.6)
+	_bar.value = _progress
+	_pct_lbl.text = "%d%%" % roundi(_progress * 100.0)
+	var dots: int = int(floorf(_time * 2.5)) % 3 + 1
+	_title_lbl.text = "Loading Kanto" + ".".repeat(dots)
+	_pog_icon.scale.x = cos(_time * 4.0)
+	_pog_icon.position.y = sin(_time * 6.0) * 3.0
+
+
+func set_progress(p: float) -> void:
+	_target_progress = clampf(p, 0.0, 1.0)
+
+
+func play_in() -> void:
+	if not is_node_ready():
+		await ready
+	var tw: Tween = create_tween()
+	tw.tween_property(_root, "modulate:a", 1.0, 0.22)
+	await tw.finished
+
+
+func play_out() -> void:
+	_target_progress = 1.0
+	_progress = 1.0
+	_bar.value = 1.0
+	_pct_lbl.text = "100%"
+	var tw: Tween = create_tween()
+	tw.tween_property(_root, "modulate:a", 0.0, 0.28)
+	await tw.finished
