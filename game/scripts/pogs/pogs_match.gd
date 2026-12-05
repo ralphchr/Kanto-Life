@@ -78,6 +78,11 @@ var _banner_label: Label
 var _net_label: Label
 var _result_row: HFlowContainer
 
+var _flip_counter_panel: PanelContainer
+var _flip_counter_label: Label
+var _flip_tick_stream: AudioStreamWAV = null
+var _flip_counter_tween: Tween = null
+
 
 func _ready() -> void:
 	KantoTheme.apply(self)
@@ -203,6 +208,7 @@ func _build_ui() -> void:
 	_stage_frame.add_theme_stylebox_override("panel", KantoTheme.flat(KantoTheme.INK, KantoTheme.INK, 2, 2))
 	_stage = POG_STAGE_SCENE.instantiate() as PogStage
 	_stage_frame.add_child(_stage)
+	_build_flip_counter(_stage_frame)
 	center.add_child(_stage_frame)
 	_build_stake(center)
 	_build_rps(center)
@@ -411,7 +417,104 @@ func _show_only_panel(active: Control) -> void:
 	var show_stage: bool = (active != _stake_panel and active != _result_panel)
 	_stack_head.visible = show_stage
 	_stage_frame.visible = show_stage
+	if not show_stage and _flip_counter_panel != null:
+		_flip_counter_panel.visible = false
 	_pop(active)
+
+
+func _build_flip_counter(parent: Control) -> void:
+	var overlay: Control = Control.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(overlay)
+
+	_flip_counter_panel = PanelContainer.new()
+	_flip_counter_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flip_counter_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_flip_counter_panel.offset_left = -168.0
+	_flip_counter_panel.offset_top = 12.0
+	_flip_counter_panel.offset_right = -12.0
+	_flip_counter_panel.offset_bottom = 60.0
+	_flip_counter_panel.add_theme_stylebox_override("panel", KantoTheme.box(Color(0.14, 0.09, 0.07, 0.90), 3, 10))
+	_flip_counter_panel.visible = false
+	overlay.add_child(_flip_counter_panel)
+
+	_flip_counter_label = Label.new()
+	_flip_counter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_flip_counter_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_flip_counter_label.add_theme_font_override("font", KantoTheme.font_read())
+	_flip_counter_label.add_theme_font_size_override("font_size", 28)
+	_flip_counter_label.add_theme_color_override("font_color", KantoTheme.CREAM)
+	_flip_counter_label.add_theme_color_override("font_outline_color", KantoTheme.INK)
+	_flip_counter_label.add_theme_constant_override("outline_size", 4)
+	_flip_counter_panel.add_child(_flip_counter_label)
+	_flip_tick_stream = _make_flip_tick_sfx()
+
+
+func _make_flip_tick_sfx() -> AudioStreamWAV:
+	var rate: int = 22050
+	var count: int = int(rate * 0.075)
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(count * 2)
+	for i: int in range(count):
+		var t: float = float(i) / float(rate)
+		var env: float = pow(1.0 - float(i) / float(count), 2.0)
+		var v: float = sin(t * TAU * 660.0) * env * 0.55
+		bytes.encode_s16(i * 2, clampi(int(v * 32767.0), -32767, 32767))
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.data = bytes
+	return wav
+
+
+func _play_flip_tick(step: int) -> void:
+	if _flip_tick_stream == null or not is_inside_tree():
+		return
+	var p: AudioStreamPlayer = AudioStreamPlayer.new()
+	p.bus = AudioBuses.SFX
+	p.stream = _flip_tick_stream
+	p.pitch_scale = 1.0 + float(step) * 0.12
+	p.volume_db = -8.0
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.play()
+
+
+func _animate_flip_counter(total_flips: int) -> void:
+	if _flip_counter_panel == null:
+		return
+	if _flip_counter_tween != null and _flip_counter_tween.is_valid():
+		_flip_counter_tween.kill()
+	if total_flips <= 0:
+		_flip_counter_panel.visible = false
+		return
+	_flip_counter_panel.visible = true
+	_flip_counter_tween = create_tween()
+	_flip_counter_tween.tween_interval(PogStage.DROP_TIME + 0.06)
+	for i: int in range(1, total_flips + 1):
+		_flip_counter_tween.tween_callback(_set_flip_counter_step.bind(i))
+		if i < total_flips:
+			_flip_counter_tween.tween_interval(0.11)
+
+
+func _set_flip_counter_step(n: int) -> void:
+	if _flip_counter_panel == null or not is_instance_valid(_flip_counter_panel):
+		return
+	var is_combo: bool = n >= 3
+	_flip_counter_label.text = ("x%d FLIPS!" % n) if is_combo else ("x%d" % n)
+	_flip_counter_label.add_theme_color_override("font_color", KantoTheme.GOLD if is_combo else KantoTheme.CREAM)
+	_flip_counter_panel.pivot_offset = _flip_counter_panel.size * 0.5
+	_flip_counter_panel.scale = Vector2(1.28, 0.78)
+	create_tween().tween_property(_flip_counter_panel, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_play_flip_tick(n - 1)
+
+
+func demo_flip_counter(count: int = 3) -> void:
+	_enter_player_aim()
+	_set_flip_counter_step(count)
+	_flip_counter_panel.visible = true
+	_flip_counter_panel.scale = Vector2.ONE
 
 
 func _layout_bars() -> void:
@@ -632,6 +735,7 @@ func _play_flip_animation(stack_before: PackedInt32Array, outcome: Dictionary,
 	var is_over: bool = bool(outcome.get("is_over", false))
 	var is_winning_slam: bool = is_over and int(outcome.get("player_won_count", 0)) > int(outcome.get("opponent_won_count", 0))
 	_hint_label.text = "%s flipped %d pog(s)!" % [actor, flipped.size()]
+	_animate_flip_counter(flipped.size())
 	_stage.play_slam(stack_before, flipped, aim_acc, power_acc, slammer_kind, was_player, _session, is_winning_slam)
 	await _stage.outcome_finished
 	if not is_inside_tree():
