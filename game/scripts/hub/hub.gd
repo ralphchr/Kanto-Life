@@ -25,6 +25,10 @@ var _ambience: AudioStreamPlayer = null
 var _npc_manager: NpcManager = null
 var _weather: StreetWeather = null
 var _rain_duck: float = 0.0
+var _strays: StrayAnimals = null
+var _laundry: SwayingLaundry = null
+var _vehicle: PassingVehicle = null
+var _street_sounds: StreetSounds = null
 
 
 func _ready() -> void:
@@ -49,8 +53,18 @@ func _ready() -> void:
 	_weather.setup(_day_lighting, self)
 	_weather.rain_changed.connect(func(on: bool) -> void:
 		if _npc_manager != null:
-			_npc_manager.set_shelter(on))
+			_npc_manager.set_shelter(on)
+		if _laundry != null:
+			_laundry.set_raining(on))
 	add_child(_weather)
+	_strays = StrayAnimals.new()
+	add_child(_strays)
+	_laundry = SwayingLaundry.new()
+	add_child(_laundry)
+	_vehicle = PassingVehicle.new()
+	add_child(_vehicle)
+	_street_sounds = StreetSounds.new()
+	add_child(_street_sounds)
 	_apply_soundscape(false)
 	UiSettings.load_and_apply.call_deferred(false, get_tree())
 	_refresh_hud()
@@ -143,6 +157,10 @@ func _begin_activity() -> void:
 	_in_activity = true
 	if _weather != null:
 		_weather.set_blocked(true)
+	if _vehicle != null:
+		_vehicle.set_blocked(true)
+	if _street_sounds != null:
+		_street_sounds.set_blocked(true)
 	_player.set_physics_process(false)
 	_prompt.hide()
 	_hud.call("set_hud_visible", false)
@@ -152,6 +170,10 @@ func _end_activity() -> void:
 	_in_activity = false
 	if _weather != null:
 		_weather.set_blocked(false)
+	if _vehicle != null:
+		_vehicle.set_blocked(false)
+	if _street_sounds != null:
+		_street_sounds.set_blocked(false)
 	_player.set_physics_process(true)
 	_hud.call("set_hud_visible", true)
 
@@ -161,6 +183,8 @@ func _apply_soundscape(night: bool) -> void:
 	_is_night = night
 	if _weather != null:
 		_weather.set_night(night)
+	if _street_sounds != null:
+		_street_sounds.set_night(night)
 	_play_hub_music()
 	if _ambience != null:
 		_ambience.queue_free()
