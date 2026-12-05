@@ -29,6 +29,7 @@ var _strays: StrayAnimals = null
 var _laundry: SwayingLaundry = null
 var _vehicle: PassingVehicle = null
 var _street_sounds: StreetSounds = null
+var _last_unlocked_pog_id: int = 0
 
 
 func _ready() -> void:
@@ -220,7 +221,11 @@ func _open_pogs_match() -> void:
 	var match_ui: Control = POGS_MATCH_SCENE.instantiate() as Control
 	if _game_state != null and match_ui.has_method("set_game_state"):
 		match_ui.call("set_game_state", _game_state, 0)
-	match_ui.connect("match_finished", func(_summary: Dictionary) -> void: _close_overlay())
+	match_ui.connect("match_finished", func(summary: Dictionary) -> void:
+		var nid: int = int(summary.get("newest_id", 0))
+		if nid > 0:
+			_last_unlocked_pog_id = nid
+		_close_overlay())
 	_overlay_root.add_child(match_ui)
 	_active_overlay = match_ui
 
@@ -233,6 +238,9 @@ func _on_album_button_pressed() -> void:
 	var album_ui: Control = POGS_ALBUM_SCENE.instantiate() as Control
 	if _game_state != null and album_ui.has_method("set_game_state"):
 		album_ui.call("set_game_state", _game_state)
+	if _last_unlocked_pog_id > 0 and album_ui.has_method("highlight_design"):
+		album_ui.call("highlight_design", _last_unlocked_pog_id)
+		_last_unlocked_pog_id = 0
 	album_ui.connect("closed", _close_overlay)
 	_overlay_root.add_child(album_ui)
 	_active_overlay = album_ui

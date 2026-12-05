@@ -10,6 +10,7 @@ const OPPONENT_NAMES: Array[String] = ["Buboy", "Tisoy", "Ineng"]
 const HAND_NAMES: Array[String] = ["Rock", "Scissors", "Paper"]
 const AIM_ZONE: float = 0.2  # width of the green good zone (fraction of the bar)
 const POG_STAGE_SCENE: PackedScene = preload("res://scenes/pogs/pog_stage.tscn")
+const POG_REVEAL_SCENE: PackedScene = preload("res://scenes/pogs/pog_reveal.tscn")
 
 # C++ opponent strings from src/rules/pogs_opponents.h mapped to English for display.
 const CPP_TEXT_MAP: Dictionary = {
@@ -83,6 +84,9 @@ var _flip_counter_label: Label
 var _flip_tick_stream: AudioStreamWAV = null
 var _flip_counter_tween: Tween = null
 var _confetti: _ConfettiLayer = null
+var _album_before: Dictionary = {}
+var _newest_unlocked_id: int = 0
+var _revealing: bool = false
 
 
 class _ConfettiLayer extends Control:
@@ -639,8 +643,20 @@ func _on_confirm_stake_pressed() -> void:
 		_sound(&"ui_confirm")
 		_stake_error.text = "Could not start match."
 		return
+	_snapshot_album_before()
 	_sound(&"pogs_shuffle")
 	_enter_rps_phase()
+
+
+func _snapshot_album_before() -> void:
+	_album_before.clear()
+	_newest_unlocked_id = 0
+	if _game_state == null or not ClassDB.class_exists(&"PogsAlbumView"):
+		return
+	var av: Object = ClassDB.instantiate(&"PogsAlbumView")
+	av.call("bind_game_state", _game_state)
+	for id_val: int in range(1, 31):
+		_album_before[id_val] = bool(av.call("has_design", id_val))
 
 
 func _enter_rps_phase() -> void:
@@ -828,6 +844,57 @@ func _enter_result_phase() -> void:
 	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
 	var net: int = p_won.size() - _stake_n  # each side put in _stake_n pogs
 	_show_result_view(p_won, o_won, net)
+	if not p_won.is_empty():
+		_play_won_reveals(p_won)
+
+
+func _play_won_reveals(p_won: PackedInt32Array) -> void:
+	if _revealing or not is_inside_tree():
+		return
+	_revealing = true
+	await get_tree().create_timer(0.65).timeout
+	if not is_inside_tree():
+		_revealing = false
+		return
+
+	var seen_new: Dictionary = {}
+	var any_new: bool = false
+	for id_val: int in p_won:
+		var was_had: bool = bool(_album_before.get(id_val, true))
+		if not was_had and not seen_new.has(id_val):
+			seen_new[id_val] = true
+			_album_before[id_val] = true
+			_newest_unlocked_id = id_val
+			any_new = true
+			await _run_one_reveal(id_val, true, 1)
+			if not is_inside_tree():
+				_revealing = false
+				return
+	if not any_new and not p_won.is_empty():
+		var first_id: int = p_won[0]
+		var cnt: int = 0
+		for id_val: int in p_won:
+			if id_val == first_id:
+				cnt += 1
+		await _run_one_reveal(first_id, false, maxi(2, cnt + 1))
+	_revealing = false
+
+
+func _run_one_reveal(pog_id: int, is_new: bool, dup_count: int) -> void:
+	var info: Dictionary = _session.call("get_design_info", pog_id)
+	var rev: PogReveal = POG_REVEAL_SCENE.instantiate() as PogReveal
+	add_child(rev)
+	rev.show_card(
+		pog_id,
+		String(info.get("name", "Pog #%d" % pog_id)),
+		String(info.get("rarity", "Common")),
+		int(info.get("rarity_index", 0)),
+		is_new,
+		dup_count
+	)
+	await rev.finished
+	if is_instance_valid(rev):
+		rev.queue_free()
 
 
 func _show_result_view(p_won: PackedInt32Array, o_won: PackedInt32Array, net: int) -> void:
@@ -932,6 +999,7 @@ func _exit_tree() -> void:
 func _on_exit_pressed() -> void:
 	Engine.time_scale = 1.0
 	var summary: Dictionary = _session.call("get_match_summary")
+	summary["newest_id"] = _newest_unlocked_id
 	match_finished.emit(summary)
 
 
