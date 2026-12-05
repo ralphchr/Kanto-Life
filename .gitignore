@@ -4,6 +4,9 @@
 export_presets.cfg
 /build/
 
+# Screenshots from game/scripts/tools/screenshot.gd
+/shots/
+
 # SCons
 .sconsign*.dblite
 compile_commands.json
