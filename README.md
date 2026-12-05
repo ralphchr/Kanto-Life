@@ -12,8 +12,9 @@ DSA project: Godot 4.6.2 with all data structures and game rules written from sc
 | New to the project | [docs/BRIEF.md](docs/BRIEF.md): what the game is |
 | Setting up a Windows PC | [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md) |
 | Setting up a Mac | [docs/SETUP-MACOS.md](docs/SETUP-MACOS.md) |
-| Looking for your tasks | [docs/TEAM.md](docs/TEAM.md), then your file in [docs/tasks/](docs/tasks/) |
-| Using Claude Code or another AI agent | [CLAUDE.md](CLAUDE.md) |
+| Looking for your tasks | [docs/TEAM.md](docs/TEAM.md), then your file: [Ralph](docs/tasks/ralph.md), [Yesha](docs/tasks/yesha.md), [Alyanna](docs/tasks/alyanna.md) or [Kevin](docs/tasks/kevin.md) |
+| Working with Codex, Antigravity, Gemini or ChatGPT | [docs/guides/WORKING-WITH-AI.md](docs/guides/WORKING-WITH-AI.md) |
+| An AI agent starting a session | [AGENTS.md](AGENTS.md) (Claude Code: [CLAUDE.md](CLAUDE.md)) |
 
 ## Build and run (after setup)
 

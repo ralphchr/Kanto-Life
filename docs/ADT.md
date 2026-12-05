@@ -1,10 +1,10 @@
 # Kanto Life: Data Structures (`docs/ADT.md`)
 
-> Drafted Member B's structures (`Stack`, `BST`, `AVL`). Members A, C, and D add their own sections here.
+> Written so far: Ralph's structures (`Stack`, `BST`, `AVL`). Everyone adds a section for each structure they write (Vector, Fixed Array and Grid, Hash Table, Heap, Deque, Circular linked list); Kevin collects and proofreads them (see `docs/tasks/kevin.md`).
 
 ---
 
-## Stack (`src/adt/stack.h` — Owner: B)
+## Stack (`src/adt/stack.h` — Owner: Ralph)
 
 Dynamic-array LIFO stack (`new[]` / `delete[]`, doubles capacity on overflow).
 
@@ -23,7 +23,7 @@ Dynamic-array LIFO stack (`new[]` / `delete[]`, doubles capacity on overflow).
 
 ---
 
-## BST → AVL (`src/adt/bst.h`, `src/adt/avl.h` — Owner: B)
+## BST → AVL (`src/adt/bst.h`, `src/adt/avl.h` — Owner: Ralph)
 
 ### Why AVL is needed instead of a plain BST
 
