@@ -28,10 +28,10 @@ const DEPTH_SQUASH: float = 0.65
 const EDGE_TILT: float = PI * 5.0 / 12.0
 const EDGE_YAW: float = PI * 7.0 / 18.0
 
-const SHAKE_BASE: float = 0.008
-const SHAKE_PER_FLIP: float = 0.0025
-const SHAKE_MAX: float = 0.024
-const SHAKE_TIME: float = 0.16
+const SHAKE_BASE: float = 0.006
+const SHAKE_PER_FLIP: float = 0.004
+const SHAKE_MAX: float = 0.032
+const SHAKE_TIME: float = 0.22
 const SQUASH_SCALE_Y: float = 0.82
 const SQUASH_TIME: float = 0.12
 
@@ -46,6 +46,7 @@ var _pogs_root: Node3D
 var _slammer: MeshInstance3D
 var _aim_ring: MeshInstance3D
 var _dust: CPUParticles3D
+var _sparks: CPUParticles3D
 var _camera_home: Vector3 = Vector3.ZERO
 
 var _pog_mesh: CylinderMesh = null
@@ -55,6 +56,7 @@ var _mat_cache: Dictionary = {}
 
 var _tween: Tween = null
 var _fx_tween: Tween = null
+var _slow_tween: Tween = null
 var _fast_forward: bool = false
 
 
@@ -76,6 +78,8 @@ func _ready() -> void:
 	_setup_shared_meshes()
 	_dust = _make_dust()
 	_stage.add_child(_dust)
+	_sparks = _make_sparks()
+	_stage.add_child(_sparks)
 	_slammer.visible = false
 	_aim_ring.visible = false
 
@@ -144,7 +148,7 @@ func show_stack(ids: PackedInt32Array, session: Object = null) -> void:
 
 func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 		aim_accuracy: float, power_accuracy: float, slammer_kind: StringName,
-		by_player: bool, session: Object = null) -> void:
+		by_player: bool, session: Object = null, is_winning_slam: bool = false) -> void:
 	show_stack(stack_before, session)
 	_configure_slammer(slammer_kind)
 
@@ -168,11 +172,12 @@ func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 	_tween.tween_property(_slammer, ^"position", rebound_pos, FLIGHT_TIME * 0.65) \
 		.from(hit).set_delay(DROP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-	_tween.tween_callback(_play_sfx.bind(&"slam")).set_delay(DROP_TIME)
-
 	var flipped_count: int = flipped_ids.size()
-	var strength: float = _shake_strength(power_accuracy, flipped_count)
-	_tween.tween_callback(_on_hit.bind(hit, strength, flipped_count == 0)).set_delay(DROP_TIME)
+	var heavy: bool = is_winning_slam or flipped_count >= 3
+	_tween.tween_callback(_play_slam_impact.bind(heavy)).set_delay(DROP_TIME)
+
+	var strength: float = _shake_strength(power_accuracy, flipped_count, is_winning_slam)
+	_tween.tween_callback(_on_hit.bind(hit, strength, flipped_count == 0, is_winning_slam)).set_delay(DROP_TIME)
 
 	if flipped_count > 0:
 		_tween.tween_callback(_play_sfx.bind(&"flip")).set_delay(DROP_TIME + STAGGER_TIME * 0.5)
@@ -275,7 +280,7 @@ func _fly(t: float, pog: Node3D, from: Transform3D, to: Transform3D, arc: float)
 	pog.transform = pose
 
 
-func _on_hit(point: Vector3, strength: float, is_whiff: bool) -> void:
+func _on_hit(point: Vector3, strength: float, is_whiff: bool, is_winning_slam: bool = false) -> void:
 	var active_tween: Tween = _tween
 	if active_tween != null and active_tween.is_valid():
 		active_tween.pause()
@@ -283,8 +288,22 @@ func _on_hit(point: Vector3, strength: float, is_whiff: bool) -> void:
 	_slammer.position.y -= _top_center().y * (1.0 - _pogs_root.scale.y)
 	_dust.position = point
 	_dust.emitting = true
-	var stop_dur: float = HIT_STOP_TIME / (3.0 if _fast_forward else 1.0)
+	if _sparks != null and (not is_whiff or is_winning_slam):
+		_sparks.position = point
+		_sparks.emitting = true
+	if is_winning_slam:
+		_trigger_slow_mo()
+	var stop_dur: float = (HIT_STOP_TIME * (1.4 if is_winning_slam else 1.0)) / (3.0 if _fast_forward else 1.0)
 	get_tree().create_timer(stop_dur, true, false, true).timeout.connect(_end_hit_stop.bind(active_tween, strength))
+
+
+func _trigger_slow_mo() -> void:
+	if _slow_tween != null and _slow_tween.is_valid():
+		_slow_tween.kill()
+	Engine.time_scale = 0.25
+	_slow_tween = create_tween().set_ignore_time_scale(true)
+	_slow_tween.tween_interval(0.45)
+	_slow_tween.tween_property(Engine, "time_scale", 1.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _end_hit_stop(active_tween: Tween, strength: float) -> void:
@@ -318,6 +337,13 @@ func _kill_tweens() -> void:
 		_tween.kill()
 	if _fx_tween != null and _fx_tween.is_valid():
 		_fx_tween.kill()
+	if _slow_tween != null and _slow_tween.is_valid():
+		_slow_tween.kill()
+	Engine.time_scale = 1.0
+
+
+func _exit_tree() -> void:
+	_kill_tweens()
 
 
 func _configure_slammer(kind: StringName) -> void:
@@ -350,10 +376,13 @@ func _slam_point(aim_accuracy: float) -> Vector3:
 	return _top_center() + miss + Vector3.UP * 0.03
 
 
-static func _shake_strength(power_accuracy: float, flipped: int) -> float:
-	if flipped <= 0:
+static func _shake_strength(power_accuracy: float, flipped: int, is_winning_slam: bool = false) -> float:
+	if not UiSettings.screen_shake:
 		return 0.0
-	return minf(clampf(power_accuracy, 0.0, 1.0) * (SHAKE_BASE + SHAKE_PER_FLIP * float(flipped)), SHAKE_MAX)
+	if flipped <= 0 and not is_winning_slam:
+		return 0.004
+	var base: float = SHAKE_BASE + SHAKE_PER_FLIP * float(flipped) + (0.01 if is_winning_slam else 0.0)
+	return minf(maxf(0.45, clampf(power_accuracy, 0.0, 1.0)) * base, SHAKE_MAX)
 
 
 func _spot(angle: float, ring: Vector2) -> Vector3:
@@ -433,6 +462,57 @@ func _make_dust() -> CPUParticles3D:
 	dust.gravity = Vector3.DOWN * 1.6
 	dust.color = Color(0.92, 0.85, 0.74, 0.9)
 	return dust
+
+
+func _make_sparks() -> CPUParticles3D:
+	var sparks: CPUParticles3D = CPUParticles3D.new()
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE * 0.032
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.vertex_color_use_as_albedo = true
+	quad.material = mat
+	sparks.mesh = quad
+	sparks.emitting = false
+	sparks.one_shot = true
+	sparks.explosiveness = 1.0
+	sparks.amount = 18
+	sparks.lifetime = 0.36
+	sparks.direction = Vector3.UP
+	sparks.spread = 95.0
+	sparks.initial_velocity_min = 0.9
+	sparks.initial_velocity_max = 2.0
+	sparks.gravity = Vector3.DOWN * 3.2
+	sparks.color = Color(1.0, 0.82, 0.32, 1.0)
+	return sparks
+
+
+func _play_slam_impact(heavy: bool) -> void:
+	_play_sfx(&"slam")
+	if not heavy:
+		return
+	var thump: AudioStreamPlayer = AudioStreamPlayer.new()
+	thump.bus = AudioBuses.SFX
+	var rate: int = 22050
+	var count: int = int(rate * 0.24)
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(count * 2)
+	for i: int in range(count):
+		var t: float = float(i) / float(rate)
+		var freq: float = lerpf(110.0, 42.0, minf(t / 0.18, 1.0))
+		var env: float = pow(1.0 - float(i) / float(count), 1.8)
+		var v: float = sin(t * TAU * freq) * env * 0.7
+		bytes.encode_s16(i * 2, clampi(int(v * 32767.0), -32767, 32767))
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.data = bytes
+	thump.stream = wav
+	thump.volume_db = -4.0
+	thump.finished.connect(thump.queue_free)
+	add_child(thump)
+	thump.play()
 
 
 func _play_sfx(id: StringName) -> void:

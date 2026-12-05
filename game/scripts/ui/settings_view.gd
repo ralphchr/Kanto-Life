@@ -16,6 +16,7 @@ var _quality_btn: KitMenuButton
 var _fullscreen_toggle: KitToggle
 var _vsync_toggle: KitToggle
 var _shadows_toggle: KitToggle
+var _shake_toggle: KitToggle
 var _controls_toggle: KitToggle
 var _back_btn: KitMenuButton
 var _focus_items: Array[Control] = []
@@ -119,6 +120,12 @@ func _ready() -> void:
 	gfx_col.add_child(_shadows_toggle)
 	_focus_items.append(_shadows_toggle)
 
+	_shake_toggle = _make_toggle("Screen shake", UiSettings.screen_shake, func(on: bool) -> void:
+		UiSettings.screen_shake = on
+		_apply_and_save())
+	gfx_col.add_child(_shake_toggle)
+	_focus_items.append(_shake_toggle)
+
 	_controls_toggle = _make_toggle("Show controls", UiSettings.show_controls, func(on: bool) -> void:
 		UiSettings.show_controls = on
 		_apply_and_save())
@@ -186,6 +193,7 @@ func sync_from_settings() -> void:
 	_fullscreen_toggle.set_pressed_no_signal(UiSettings.fullscreen)
 	_vsync_toggle.set_pressed_no_signal(UiSettings.vsync)
 	_shadows_toggle.set_pressed_no_signal(UiSettings.shadows)
+	_shake_toggle.set_pressed_no_signal(UiSettings.screen_shake)
 	_controls_toggle.set_pressed_no_signal(UiSettings.show_controls)
 
 
