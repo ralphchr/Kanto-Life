@@ -23,6 +23,8 @@ var _active_overlay: Control = null
 var _is_night: bool = false
 var _ambience: AudioStreamPlayer = null
 var _npc_manager: NpcManager = null
+var _weather: StreetWeather = null
+var _rain_duck: float = 0.0
 
 
 func _ready() -> void:
@@ -43,6 +45,12 @@ func _ready() -> void:
 	_prompt.hide()
 	_npc_manager = NpcManager.new()
 	add_child(_npc_manager)
+	_weather = StreetWeather.new()
+	_weather.setup(_day_lighting, self)
+	_weather.rain_changed.connect(func(on: bool) -> void:
+		if _npc_manager != null:
+			_npc_manager.set_shelter(on))
+	add_child(_weather)
 	_apply_soundscape(false)
 	UiSettings.load_and_apply.call_deferred(false, get_tree())
 	_refresh_hud()
@@ -133,6 +141,8 @@ func _sleep() -> void:
 
 func _begin_activity() -> void:
 	_in_activity = true
+	if _weather != null:
+		_weather.set_blocked(true)
 	_player.set_physics_process(false)
 	_prompt.hide()
 	_hud.call("set_hud_visible", false)
@@ -140,6 +150,8 @@ func _begin_activity() -> void:
 
 func _end_activity() -> void:
 	_in_activity = false
+	if _weather != null:
+		_weather.set_blocked(false)
 	_player.set_physics_process(true)
 	_hud.call("set_hud_visible", true)
 
@@ -147,11 +159,32 @@ func _end_activity() -> void:
 ## Hub music and the quiet ambient loop for day or night.
 func _apply_soundscape(night: bool) -> void:
 	_is_night = night
+	if _weather != null:
+		_weather.set_night(night)
 	_play_hub_music()
 	if _ambience != null:
 		_ambience.queue_free()
 	_ambience = SoundBank.play_sfx(&"amb_night" if night else &"amb_day", self)
-	_ambience.volume_db = -14.0
+	if _ambience != null:
+		_ambience.volume_db = -14.0 - _rain_duck * 10.0
+
+
+func set_rain_duck(amount: float) -> void:
+	_rain_duck = clampf(amount, 0.0, 1.0)
+	if is_instance_valid(_ambience):
+		_ambience.volume_db = -14.0 - _rain_duck * 10.0
+
+
+func demo_set_state(t: float, rain_on: bool = false) -> void:
+	var night: bool = t >= 0.85
+	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
+		_day_lighting.call("apply_time_of_day", t)
+	if _npc_manager != null:
+		_npc_manager.update_clock(t, night)
+		_npc_manager.set_shelter(rain_on)
+	if _weather != null:
+		_weather.set_night(night)
+		_weather.force_rain(rain_on, true)
 
 
 func _play_hub_music() -> void:
