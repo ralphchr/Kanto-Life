@@ -83,6 +83,14 @@ static func preset_look(id: StringName) -> CharacterLook:
 			var kk: CharacterLook = CharacterLook.make(Color("e6b288"), Color("4a2e1e"), Color("e86858"), Color("4a6852"), 8, false)
 			kk.height_offset = -2; kk.outfit_style = 0; kk.accessory = &"kite"
 			return kk
+		&"aling_nena":
+			var an: CharacterLook = CharacterLook.make(Color("cfa074"), Color("2e201a"), Color("3aa6a0"), Color("5a4438"), 9, true)
+			an.outfit_style = 5; an.bottom_style = 2; an.shoe_style = 1; an.accessory = &"market_bag"; an.idle_quirk = 2
+			return an
+		&"mang_tonyo":
+			var mt: CharacterLook = CharacterLook.make(Color("b6784c"), Color("1e1a18"), Color("3d6cb8"), Color("323846"), 14, true)
+			mt.build = 2; mt.face_style = 6; mt.outfit_style = 2; mt.bottom_style = 1; mt.shoe_style = 1; mt.accessory = &"towel"
+			return mt
 		_:
 			var p: CharacterLook = CharacterLook.make(Color("e8ae80"), Color("4e2e1a"), Color("e87828"), Color("466052"), 0, false)
 			p.outfit_style = 0; p.bottom_style = 3; p.accessory = &"backpack"

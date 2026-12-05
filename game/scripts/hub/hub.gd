@@ -22,6 +22,7 @@ var _in_activity: bool = false
 var _active_overlay: Control = null
 var _is_night: bool = false
 var _ambience: AudioStreamPlayer = null
+var _npc_manager: NpcManager = null
 
 
 func _ready() -> void:
@@ -40,6 +41,8 @@ func _ready() -> void:
 	_hud.connect("map_pressed", _on_map_button_pressed)
 	_pause_menu.visibility_changed.connect(_on_pause_visibility_changed)
 	_prompt.hide()
+	_npc_manager = NpcManager.new()
+	add_child(_npc_manager)
 	_apply_soundscape(false)
 	UiSettings.load_and_apply.call_deferred(false, get_tree())
 	_refresh_hud()
@@ -238,6 +241,8 @@ func _refresh_hud() -> void:
 	var s: Dictionary = _game_state.call("get_hud_summary")
 	_hud.call("update_summary", s)
 	var night: bool = bool(s.get("is_night", false))
+	if _npc_manager != null:
+		_npc_manager.update_clock(float(s.get("time_of_day", 0.0)), night)
 	if night != _is_night:
 		if night:
 			SoundBank.play_sfx(&"night_fall", self)
