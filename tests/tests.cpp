@@ -482,6 +482,35 @@ static void test_patintero_court_and_starting_positions() {
     }
 }
 
+static void test_patintero_movement_per_tick() {
+    using Role = kanto::PatinteroRole;
+    using Dir = kanto::PatinteroDir;
+    const Role roles[] = {Role::Attacker, Role::Defender};
+    const Dir inputs[] = {Dir::Up, Dir::Left, Dir::Right, Dir::Down, Dir::None};
+
+    auto check_step = [](const auto& previous, const auto& current) {
+        int distance = std::abs(current.row - previous.row) + std::abs(current.col - previous.col);
+        const std::string label = "Patintero player " + std::to_string(current.id) +
+                                  " moves at most one tile per tick";
+        CHECK(distance <= 1, label.c_str());
+    };
+
+    for (Role role : roles) {
+        kanto::PatinteroRules match;
+        match.reset(role, false);
+        for (Dir input : inputs) {
+            const kanto::PatinteroRules before = match;
+            match.step_tick(input);
+            for (int i = 0; i < kanto::kPatinteroAttackerCount; ++i) {
+                check_step(before.attacker(i), match.attacker(i));
+            }
+            for (int i = 0; i < kanto::kPatinteroDefenderCount; ++i) {
+                check_step(before.defender(i), match.defender(i));
+            }
+        }
+    }
+}
+
 static void test_patintero_rules() {
     // 1. Defender line locking (row defender and center-column defender)
     {
@@ -728,6 +757,7 @@ int main() {
     test_fixed_array();
     test_grid();
     test_patintero_court_and_starting_positions();
+    test_patintero_movement_per_tick();
     test_patintero_rules();
     test_patintero_payout();
     test_clock_and_night();
