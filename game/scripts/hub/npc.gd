@@ -37,6 +37,7 @@ var _bubble_show_timer: float = 0.0
 var _line_idx: int = 0
 var _heading_home: bool = false
 var _sheltering: bool = false
+var _sheltered_hidden: bool = false
 var _at_home_hidden: bool = false
 var _active_block_idx: int = -1
 var _last_footstep_frame: int = -1
@@ -91,10 +92,18 @@ func _ready() -> void:
 
 func set_shelter(on: bool) -> void:
 	_sheltering = on
-	if on and _at_home_hidden:
-		return
 	if on:
+		if _at_home_hidden:
+			return
 		_wait_timer = 0.0
+		_set_prop_visible(false)
+		if _bubble != null:
+			_bubble.visible = false
+	else:
+		_sheltered_hidden = false
+		if not _at_home_hidden and not _heading_home:
+			visible = true
+			_wait_timer = _rng.randf_range(0.2, 1.0)
 
 
 func apply_time_of_day(t: float, is_night: bool) -> void:
@@ -103,7 +112,8 @@ func apply_time_of_day(t: float, is_night: bool) -> void:
 		return
 	_heading_home = false
 	_at_home_hidden = false
-	visible = true
+	if not _sheltered_hidden:
+		visible = true
 	for i: int in range(schedule_blocks.size()):
 		var blk: Dictionary = schedule_blocks[i]
 		if t >= float(blk.get("from", 0.0)) and t < float(blk.get("to", 1.0)):
@@ -122,7 +132,7 @@ func apply_time_of_day(t: float, is_night: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if _at_home_hidden:
+	if _at_home_hidden or _sheltered_hidden:
 		return
 	_idle_time += delta
 	_update_bubble(delta)
@@ -130,6 +140,7 @@ func _process(delta: float) -> void:
 	var dest: Vector3 = home_pos if _heading_home else (shelter_pos if _sheltering else _current_waypoint())
 	var to_target: Vector3 = dest - position
 	var dist: float = to_target.length()
+	var target_speed: float = walk_speed * (1.45 if _sheltering else 1.0)
 	var arrive_eps: float = maxf(_current_speed * delta, 0.04)
 
 	if _wait_timer > 0.0 and not _heading_home and not _sheltering:
@@ -146,7 +157,10 @@ func _process(delta: float) -> void:
 			visible = false
 			return
 		if _sheltering:
-			_play_idle(delta)
+			_sheltered_hidden = true
+			visible = false
+			if _bubble != null:
+				_bubble.visible = false
 			return
 		if _waypoints.size() > 1:
 			_wp_idx = (_wp_idx + 1) % _waypoints.size()
@@ -155,7 +169,7 @@ func _process(delta: float) -> void:
 		return
 
 	_set_prop_visible(false)
-	_current_speed = move_toward(_current_speed, minf(walk_speed, sqrt(2.0 * ACCEL * dist)), ACCEL * delta)
+	_current_speed = move_toward(_current_speed, minf(target_speed, sqrt(2.0 * ACCEL * dist)), ACCEL * delta)
 	position += to_target.normalized() * _current_speed * delta
 	position = _clamp_pos(position, _bounds)
 	var anim: StringName = _walk_anim(to_target)
@@ -242,7 +256,7 @@ func _find_player() -> Node3D:
 
 
 func _on_sprite_frame_changed() -> void:
-	if _sprite == null or _at_home_hidden:
+	if _sprite == null or _at_home_hidden or _sheltered_hidden:
 		return
 	var anim: String = String(_sprite.animation)
 	if not anim.begins_with("walk_"):

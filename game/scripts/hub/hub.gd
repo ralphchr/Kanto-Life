@@ -27,7 +27,6 @@ var _weather: StreetWeather = null
 var _rain_duck: float = 0.0
 var _strays: StrayAnimals = null
 var _laundry: SwayingLaundry = null
-var _vehicle: PassingVehicle = null
 var _street_sounds: StreetSounds = null
 var _last_unlocked_pog_id: int = 0
 
@@ -52,18 +51,12 @@ func _ready() -> void:
 	add_child(_npc_manager)
 	_weather = StreetWeather.new()
 	_weather.setup(_day_lighting, self)
-	_weather.rain_changed.connect(func(on: bool) -> void:
-		if _npc_manager != null:
-			_npc_manager.set_shelter(on)
-		if _laundry != null:
-			_laundry.set_raining(on))
+	_weather.rain_changed.connect(_on_rain_changed)
 	add_child(_weather)
 	_strays = StrayAnimals.new()
 	add_child(_strays)
 	_laundry = SwayingLaundry.new()
 	add_child(_laundry)
-	_vehicle = PassingVehicle.new()
-	add_child(_vehicle)
 	_street_sounds = StreetSounds.new()
 	add_child(_street_sounds)
 	_apply_soundscape(false)
@@ -158,8 +151,6 @@ func _begin_activity() -> void:
 	_in_activity = true
 	if _weather != null:
 		_weather.set_blocked(true)
-	if _vehicle != null:
-		_vehicle.set_blocked(true)
 	if _street_sounds != null:
 		_street_sounds.set_blocked(true)
 	if _player != null and _player.has_method("stop_walking"):
@@ -173,8 +164,6 @@ func _end_activity() -> void:
 	_in_activity = false
 	if _weather != null:
 		_weather.set_blocked(false)
-	if _vehicle != null:
-		_vehicle.set_blocked(false)
 	if _street_sounds != null:
 		_street_sounds.set_blocked(false)
 	_player.set_physics_process(true)
@@ -202,13 +191,28 @@ func set_rain_duck(amount: float) -> void:
 		_ambience.volume_db = -14.0 - _rain_duck * 10.0
 
 
+func _on_rain_changed(on: bool) -> void:
+	if _npc_manager != null:
+		_npc_manager.set_shelter(on)
+	if _laundry != null:
+		_laundry.set_raining(on)
+	var dressing: Node = get_node_or_null("StreetDressing")
+	if dressing != null and dressing.has_method("set_raining"):
+		dressing.call("set_raining", on)
+	var npcs_node: Node = get_node_or_null("Npcs")
+	if npcs_node != null:
+		for npc: Node in npcs_node.get_children():
+			if npc.has_method("set_raining"):
+				npc.call("set_raining", on)
+
+
 func demo_set_state(t: float, rain_on: bool = false) -> void:
 	var night: bool = t >= 0.85
 	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
 		_day_lighting.call("apply_time_of_day", t)
 	if _npc_manager != null:
 		_npc_manager.update_clock(t, night)
-		_npc_manager.set_shelter(rain_on)
+	_on_rain_changed(rain_on)
 	if _weather != null:
 		_weather.set_night(night)
 		_weather.force_rain(rain_on, true)
