@@ -13,7 +13,7 @@ signal sfx(id: StringName)
 
 const ART_VIEW: Vector2 = Vector2(640, 360)
 const UI_VIEW: Vector2 = Vector2(1280, 720)
-const TAGLINE: String = "Games, laughs, and summer stories!"
+const TAGLINE: String = "Christmas Break"
 const JEEP_SPEED: float = 38.0  # art px per second
 const TRIKE_SPEED: float = 30.0
 const DOG_SPEED: float = 20.0
@@ -174,16 +174,16 @@ func _build_backdrop() -> void:
 	_stage = Control.new()
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_stage)
-	_add_picture(TitleArt.sky())
+	_add_picture(TitleArt.night_sky())
 	_sun_glow = _add_picture(_glow_image())
 	var add_mat: CanvasItemMaterial = CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_sun_glow.material = add_mat
-	_sun_glow.position = Vector2(TitleArt.SUN) - _sun_glow.size * 0.5
+	_sun_glow.position = Vector2(96.0, 74.0) - _sun_glow.size * 0.5  # a pale moon
 	var band: Vector2i = Vector2i(TitleArt.VIEW.x, 190)
 	for layer: Image in [
-		CloudKit.layer(band, CloudKit.Kind.CUMULUS, 6, 5, CloudKit.Tone.DAY, 80, 180, 48),
-		CloudKit.layer(band, CloudKit.Kind.CUMULUS, 4, 3, CloudKit.Tone.DAY, 40, 120, 96),
+		CloudKit.layer(band, CloudKit.Kind.CUMULUS, 6, 5, CloudKit.Tone.NIGHT, 80, 180, 48),
+		CloudKit.layer(band, CloudKit.Kind.CUMULUS, 4, 3, CloudKit.Tone.NIGHT, 40, 120, 96),
 	]:
 		for i: int in range(2):
 			_clouds.append(_add_picture(layer))
@@ -203,12 +203,35 @@ func _build_backdrop() -> void:
 	SceneKit.rim(jeep, Color(Color("fff6cc"), 0.8))
 	_jeep = _add_picture(jeep)
 	_dog = _add_dog()
+	_add_night_tint()
+	_stage.add_child(XmasTitle.new())
 	_move_street(0.0)
+
+
+## Multiplies the street (not the sky) with a deep blue, so the daytime houses read as a night street.
+func _add_night_tint() -> void:
+	var ramp: Gradient = Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.45, 0.62, 1.0])
+	ramp.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(0.40, 0.46, 0.76), Color(0.34, 0.40, 0.70)])
+	var texture: GradientTexture2D = GradientTexture2D.new()
+	texture.gradient = ramp
+	texture.fill_from = Vector2(0.0, 0.0)
+	texture.fill_to = Vector2(0.0, 1.0)
+	texture.width = int(ART_VIEW.x)
+	texture.height = int(ART_VIEW.y)
+	var tint: TextureRect = TextureRect.new()
+	tint.texture = texture
+	tint.size = ART_VIEW
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var multiply: CanvasItemMaterial = CanvasItemMaterial.new()
+	multiply.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+	tint.material = multiply
+	_stage.add_child(tint)
 
 
 func _glow_image() -> Image:
 	var img: Image = Image.create_empty(240, 160, false, Image.FORMAT_RGBA8)
-	PixelPaint.glow(img, 120, 80, 118, Color("fff0a0", 0.35), 0.7, 0.65, 8)
+	PixelPaint.glow(img, 120, 80, 118, Color("c9d8ff", 0.35), 0.7, 0.65, 8)
 	return img
 
 

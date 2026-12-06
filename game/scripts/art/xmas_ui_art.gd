@@ -39,9 +39,9 @@ static func parol_icon(color: Color) -> ImageTexture:
 	_outline(image, points, color.darkened(0.55))
 	_disc(image, 13, 13, 2.4, XmasArt.BULB_WHITE)
 	for x: int in [8, 13, 18]:
-		for y: int in range(25, 34):
+		for y: int in range(22, 33):
 			_px(image, x, y, XmasArt.GOLD)
-		_px(image, x, 34, XmasArt.RED)
+		_px(image, x, 33, XmasArt.RED)
 	_px(image, 13, 25, XmasArt.DEEP_GOLD)
 	return _remember(key, image)
 
