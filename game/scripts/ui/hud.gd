@@ -33,6 +33,9 @@ var _hud_wanted: bool = true
 var _last_album_count: int = -1
 
 
+const OUTLINE_PX: int = 16
+
+
 static func build_base_label_settings() -> LabelSettings:
 	var px_base: FontFile = load("res://assets/fonts/PixelifySans.ttf") as FontFile
 	var wght_tag: int = TextServerManager.get_primary_interface().name_to_tag("wght")
@@ -44,10 +47,10 @@ static func build_base_label_settings() -> LabelSettings:
 	ls.font = px_bold
 	ls.font_size = 36
 	ls.font_color = INK
-	ls.outline_size = 8
+	ls.outline_size = OUTLINE_PX
 	ls.outline_color = Color.WHITE
-	ls.shadow_size = 1
-	ls.shadow_color = Color(INK.r, INK.g, INK.b, 0.45)
+	ls.shadow_size = OUTLINE_PX
+	ls.shadow_color = Color(0.169, 0.114, 0.078, 0.45)
 	ls.shadow_offset = Vector2(0.0, 4.0)
 	return ls
 
@@ -91,7 +94,7 @@ func _build_top_left() -> void:
 
 	var album_row: HBoxContainer = _make_counter_row(Vector2(278.0, 20.0), "hud_icon_album.png")
 	var num_box: HBoxContainer = HBoxContainer.new()
-	num_box.add_theme_constant_override("separation", 1)
+	num_box.add_theme_constant_override("separation", 0)
 	num_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	num_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_album_label = _make_sticker_label("0", 36, INK)
@@ -104,7 +107,7 @@ func _build_top_left() -> void:
 
 func _make_counter_row(pos: Vector2, icon_name: String) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", -2)
 	row.position = pos
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 

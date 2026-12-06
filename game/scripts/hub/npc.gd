@@ -18,9 +18,8 @@ var speech_lines: Array[String] = []
 
 var _sprite: AnimatedSprite3D = null
 var _prop: MeshInstance3D = null
-var _bubble: Node3D = null
-var _bubble_label: Label3D = null
-var _bubble_bg: Sprite3D = null
+var _bubble_parts: Dictionary = {}
+var _bubble_root: Control = null
 var _step_player: AudioStreamPlayer3D = null
 var _player_ref: Node3D = null
 
@@ -97,8 +96,8 @@ func set_shelter(on: bool) -> void:
 			return
 		_wait_timer = 0.0
 		_set_prop_visible(false)
-		if _bubble != null:
-			_bubble.visible = false
+		if _bubble_root != null:
+			_bubble_root.visible = false
 	else:
 		_sheltered_hidden = false
 		if not _at_home_hidden and not _heading_home:
@@ -155,12 +154,14 @@ func _process(delta: float) -> void:
 		if _heading_home:
 			_at_home_hidden = true
 			visible = false
+			if _bubble_root != null:
+				_bubble_root.visible = false
 			return
 		if _sheltering:
 			_sheltered_hidden = true
 			visible = false
-			if _bubble != null:
-				_bubble.visible = false
+			if _bubble_root != null:
+				_bubble_root.visible = false
 			return
 		if _waypoints.size() > 1:
 			_wp_idx = (_wp_idx + 1) % _waypoints.size()
@@ -297,60 +298,27 @@ func _set_prop_visible(on: bool) -> void:
 
 
 func _build_bubble() -> void:
-	_bubble = Node3D.new()
-	_bubble.position = Vector3(0.0, 2.05, 0.0)
-	add_child(_bubble)
-
-	_bubble_bg = Sprite3D.new()
-	_bubble_bg.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_bubble_bg.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_bubble_bg.pixel_size = 0.015
-	_bubble_bg.shaded = false
-	_bubble_bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_bubble_bg.render_priority = 10
-	var img: Image = Image.create(64, 20, false, Image.FORMAT_RGBA8)
-	img.fill(KantoTheme.CREAM)
-	for x: int in range(64):
-		img.set_pixel(x, 0, KantoTheme.INK)
-		img.set_pixel(x, 19, KantoTheme.INK)
-	for y: int in range(20):
-		img.set_pixel(0, y, KantoTheme.INK)
-		img.set_pixel(63, y, KantoTheme.INK)
-	_bubble_bg.texture = ImageTexture.create_from_image(img)
-	_bubble.add_child(_bubble_bg)
-
-	_bubble_label = Label3D.new()
-	_bubble_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_bubble_label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_bubble_label.pixel_size = 0.0075
-	_bubble_label.font = KantoTheme.font_read()
-	_bubble_label.font_size = 28
-	_bubble_label.modulate = KantoTheme.INK
-	_bubble_label.outline_size = 0
-	_bubble_label.shaded = false
-	_bubble_label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_bubble_label.render_priority = 11
-	_bubble.add_child(_bubble_label)
-	_bubble.visible = false
+	_bubble_parts = SpeechBubble.create_sticker_bubble(self)
+	_bubble_root = _bubble_parts["root"] as Control
 
 
 func _update_bubble(delta: float) -> void:
-	if speech_lines.is_empty():
+	if speech_lines.is_empty() or _bubble_root == null:
 		return
 	if _bubble_show_timer > 0.0:
 		_bubble_show_timer -= delta
 		if _bubble_show_timer <= 0.0:
-			_bubble.visible = false
+			_bubble_root.visible = false
+			return
+		SpeechBubble.position_bubble_over_world(_bubble_parts, get_viewport(), global_position + Vector3(0.0, 2.05, 0.0))
 		return
 	_bubble_timer -= delta
 	if _bubble_timer <= 0.0:
 		_bubble_timer = _rng.randf_range(BUBBLE_INTERVAL_MIN, BUBBLE_INTERVAL_MAX)
 		var text: String = speech_lines[_line_idx % speech_lines.size()]
 		_line_idx += 1
-		_bubble_label.text = text
-		var width_px: float = maxf(68.0, float(text.length()) * 8.6 + 16.0)
-		_bubble_bg.scale = Vector3(width_px / 64.0, 1.0, 1.0)
-		_bubble.visible = true
+		SpeechBubble.update_bubble_layout(_bubble_parts, text)
+		SpeechBubble.position_bubble_over_world(_bubble_parts, get_viewport(), global_position + Vector3(0.0, 2.05, 0.0))
 		_bubble_show_timer = BUBBLE_DURATION
 
 

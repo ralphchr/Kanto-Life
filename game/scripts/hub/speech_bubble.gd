@@ -1,49 +1,156 @@
 class_name SpeechBubble
 extends Node3D
-## One-line billboard bark shown when the player is within ~3 units.
-## Attached from npc_patrol.gd; zero per-frame allocations.
+## One-line 2D sticker speech bubble projected above the NPC's head when the player is within ~3 units.
+## Attached from npc_patrol.gd; reuses the 9-slice + tail sticker assets.
 
 const SHOW_RADIUS: float = 3.2
 const HIDE_RADIUS: float = 3.6
+const TAIL_X: float = 30.0
+const INK := Color("2b1d14")
+
+static var _cached_style: StyleBoxTexture = null
+static var _cached_font: FontVariation = null
+static var _cached_tail_tex: Texture2D = null
 
 var npc_id: StringName = &"buboy"
 
-var _label: Label3D = null
-var _bg: Sprite3D = null
+var _layer: CanvasLayer = null
+var _bubble_root: Control = null
+var _panel: PanelContainer = null
+var _label: Label = null
+var _tail: TextureRect = null
 var _player: Node3D = null
 var _line_index: int = 0
 var _showing: bool = false
 
 
+static func _get_bubble_style() -> StyleBoxTexture:
+	if _cached_style == null:
+		var sb := StyleBoxTexture.new()
+		sb.texture = load("res://assets/ui/hud/speech_bubble_9slice.png") as Texture2D
+		sb.texture_margin_left = 8.0
+		sb.texture_margin_top = 8.0
+		sb.texture_margin_right = 8.0
+		sb.texture_margin_bottom = 12.0
+		sb.content_margin_left = 14.0
+		sb.content_margin_right = 14.0
+		sb.content_margin_top = 6.0
+		sb.content_margin_bottom = 10.0
+		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		_cached_style = sb
+	return _cached_style
+
+
+static func _get_bubble_font() -> FontVariation:
+	if _cached_font == null:
+		var px_base: FontFile = load("res://assets/fonts/PixelifySans.ttf") as FontFile
+		var wght_tag: int = TextServerManager.get_primary_interface().name_to_tag("wght")
+		var fv := FontVariation.new()
+		fv.base_font = px_base
+		fv.variation_opentype = {wght_tag: 600}
+		_cached_font = fv
+	return _cached_font
+
+
+static func _get_tail_tex() -> Texture2D:
+	if _cached_tail_tex == null:
+		_cached_tail_tex = load("res://assets/ui/hud/speech_bubble_tail.png") as Texture2D
+	return _cached_tail_tex
+
+
+## Builds a reusable sticker speech bubble hierarchy on a CanvasLayer(layer=0).
+static func create_sticker_bubble(owner_node: Node) -> Dictionary:
+	var layer := CanvasLayer.new()
+	layer.layer = 0
+	owner_node.add_child(layer)
+
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	root.visible = false
+	layer.add_child(root)
+
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	panel.add_theme_stylebox_override("panel", _get_bubble_style())
+	root.add_child(panel)
+
+	var lbl := Label.new()
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lbl.add_theme_font_override("font", _get_bubble_font())
+	lbl.add_theme_font_size_override("font_size", 17)
+	lbl.add_theme_color_override("font_color", INK)
+	lbl.add_theme_constant_override("outline_size", 0)
+	lbl.add_theme_constant_override("shadow_offset_x", 0)
+	lbl.add_theme_constant_override("shadow_offset_y", 0)
+	lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	panel.add_child(lbl)
+
+	var tail := TextureRect.new()
+	tail.texture = _get_tail_tex()
+	tail.stretch_mode = TextureRect.STRETCH_KEEP
+	tail.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tail)
+
+	return {
+		"layer": layer,
+		"root": root,
+		"panel": panel,
+		"label": lbl,
+		"tail": tail,
+	}
+
+
+static func update_bubble_layout(parts: Dictionary, text: String) -> void:
+	var panel: PanelContainer = parts["panel"] as PanelContainer
+	var lbl: Label = parts["label"] as Label
+	var tail: TextureRect = parts["tail"] as TextureRect
+	if lbl.text != text:
+		lbl.text = text
+	panel.reset_size()
+	var psz: Vector2 = panel.get_combined_minimum_size()
+	panel.size = psz
+	tail.position = Vector2(TAIL_X, psz.y - 7.0)
+
+
+static func position_bubble_over_world(parts: Dictionary, viewport: Viewport, world_pos: Vector3) -> void:
+	var root: Control = parts["root"] as Control
+	var panel: PanelContainer = parts["panel"] as PanelContainer
+	if viewport == null:
+		root.visible = false
+		return
+	var cam: Camera3D = viewport.get_camera_3d()
+	if cam == null or cam.is_position_behind(world_pos):
+		root.visible = false
+		return
+	var psz: Vector2 = panel.size
+	if psz == Vector2.ZERO:
+		psz = panel.get_combined_minimum_size()
+	var screen_pt: Vector2 = cam.unproject_position(world_pos)
+	# Tail x = 30, tail width = 18 (tip ~x+4), tail height = 17, overlap = 7 -> tip at (34, psz.y + 10)
+	root.position = (screen_pt - Vector2(TAIL_X + 4.0, psz.y + 10.0)).round()
+	root.visible = true
+
+
 func _ready() -> void:
 	position = Vector3(0.0, 2.05, 0.0)
-	_bg = Sprite3D.new()
-	_bg.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_bg.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_bg.pixel_size = 0.015
-	_bg.shaded = false
-	_bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_bg.texture = _bubble_bg_tex()
-	_bg.render_priority = 10
-	add_child(_bg)
-
-	_label = Label3D.new()
-	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_label.pixel_size = 0.0075
-	_label.font = KantoTheme.font_read()
-	_label.font_size = 30
-	_label.modulate = PixelTextures.CHALK
-	_label.outline_modulate = PixelTextures.INK
-	_label.outline_size = 2
-	_label.shaded = false
-	_label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_label.render_priority = 11
-	add_child(_label)
-	visible = false
+	var parts: Dictionary = create_sticker_bubble(self)
+	_layer = parts["layer"] as CanvasLayer
+	_bubble_root = parts["root"] as Control
+	_panel = parts["panel"] as PanelContainer
+	_label = parts["label"] as Label
+	_tail = parts["tail"] as TextureRect
 
 
 func _process(_delta: float) -> void:
+	if not is_visible_in_tree():
+		if _bubble_root != null:
+			_bubble_root.visible = false
+		return
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group(&"player") as Node3D
 		if _player == null:
@@ -57,10 +164,14 @@ func _process(_delta: float) -> void:
 	if not _showing and dist <= SHOW_RADIUS:
 		_showing = true
 		_advance_line()
-		visible = true
 	elif _showing and dist >= HIDE_RADIUS:
 		_showing = false
-		visible = false
+		if _bubble_root != null:
+			_bubble_root.visible = false
+
+	if _showing:
+		var parts: Dictionary = {"root": _bubble_root, "panel": _panel, "label": _label, "tail": _tail}
+		position_bubble_over_world(parts, get_viewport(), global_position)
 
 
 func _current_phase() -> StringName:
@@ -80,18 +191,5 @@ func _advance_line() -> void:
 	var pool: Array[String] = Dialogue.get_barks(npc_id, _current_phase())
 	var text: String = pool[_line_index % pool.size()]
 	_line_index += 1
-	_label.text = text
-	var width_px: float = maxf(64.0, float(text.length()) * 9.0 + 16.0)
-	_bg.scale = Vector3(width_px / 64.0, 1.0, 1.0)
-
-
-static func _bubble_bg_tex() -> ImageTexture:
-	var img: Image = Image.create(64, 20, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.10, 0.06, 0.14, 0.88))
-	for x: int in range(64):
-		img.set_pixel(x, 0, PixelTextures.CHALK)
-		img.set_pixel(x, 19, PixelTextures.CHALK)
-	for y: int in range(20):
-		img.set_pixel(0, y, PixelTextures.CHALK)
-		img.set_pixel(63, y, PixelTextures.CHALK)
-	return ImageTexture.create_from_image(img)
+	var parts: Dictionary = {"root": _bubble_root, "panel": _panel, "label": _label, "tail": _tail}
+	update_bubble_layout(parts, text)
