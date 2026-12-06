@@ -432,6 +432,56 @@ static void test_grid() {
           "Grid copy assignment deep-copies and fill overwrites all cells");
 }
 
+static void test_patintero_court_and_starting_positions() {
+    using Tile = kanto::PatinteroTile;
+    const kanto::PatinteroRules match;
+    const auto& court = match.court();
+    CHECK(court.rows() == 13 && court.cols() == 7, "Patintero court has 13 rows and 7 columns");
+
+    for (int row = 0; row < 13; ++row) {
+        bool row_matches = true;
+        for (int col = 0; col < 7; ++col) {
+            Tile expected = Tile::Road;
+            if (row == 0) {
+                expected = Tile::FinishZone;
+            } else if (row == 12) {
+                expected = Tile::StartZone;
+            } else if (row == 3 || row == 6 || row == 9) {
+                expected = (col == 3) ? Tile::Intersection : Tile::HorizontalLine;
+            } else if (col == 3) {
+                expected = Tile::CenterLine;
+            }
+
+            Tile actual;
+            if (!court.get(row, col, actual) || actual != expected) {
+                row_matches = false;
+            }
+        }
+        const std::string label = "Patintero court layout on row " + std::to_string(row);
+        CHECK(row_matches, label.c_str());
+    }
+
+    struct StartTile {
+        int id;
+        int row;
+        int col;
+    };
+    const StartTile attackers[] = {{1, 12, 1}, {2, 12, 3}, {3, 12, 5}};
+    const StartTile defenders[] = {{11, 3, 1}, {12, 6, 5}, {13, 9, 3}, {14, 6, 3}};
+    for (int i = 0; i < 3; ++i) {
+        const auto& player = match.attacker(i);
+        const auto& start = attackers[i];
+        const std::string label = "Patintero starting tile for attacker " + std::to_string(start.id);
+        CHECK(player.id == start.id && player.row == start.row && player.col == start.col, label.c_str());
+    }
+    for (int i = 0; i < 4; ++i) {
+        const auto& player = match.defender(i);
+        const auto& start = defenders[i];
+        const std::string label = "Patintero starting tile for defender " + std::to_string(start.id);
+        CHECK(player.id == start.id && player.row == start.row && player.col == start.col, label.c_str());
+    }
+}
+
 static void test_patintero_rules() {
     // 1. Defender line locking (row defender and center-column defender)
     {
@@ -677,6 +727,7 @@ int main() {
     test_game_state_integration();
     test_fixed_array();
     test_grid();
+    test_patintero_court_and_starting_positions();
     test_patintero_rules();
     test_patintero_payout();
     test_clock_and_night();
