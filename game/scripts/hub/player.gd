@@ -16,6 +16,7 @@ const RAMP_DOWN: float = 0.08
 const STOP_SPEED: float = 0.12
 
 var _anim_sprite: AnimatedSprite3D = null
+var _steps: Footsteps = null
 var _facing: String = "down"
 
 
@@ -36,10 +37,19 @@ func _ready() -> void:
 	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
 	_anim_sprite.add_to_group(&"char_sprites")
 	add_child(_anim_sprite)
-	var steps: Footsteps = Footsteps.new()
-	steps.setup(_anim_sprite, self)
-	add_child(steps)
+	_steps = Footsteps.new()
+	_steps.setup(_anim_sprite, self)
+	add_child(_steps)
 	_anim_sprite.play(&"idle_down")
+
+
+func stop_walking() -> void:
+	velocity = Vector3.ZERO
+	if _anim_sprite != null:
+		_anim_sprite.play(StringName("idle_" + _facing))
+		_anim_sprite.speed_scale = 1.0
+	if _steps != null:
+		_steps.stop_all()
 
 
 func _physics_process(delta: float) -> void:

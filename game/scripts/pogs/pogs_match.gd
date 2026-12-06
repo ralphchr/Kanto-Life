@@ -53,9 +53,17 @@ var _tray_opp: HFlowContainer
 
 var _stake_panel: VBoxContainer
 var _opp_option: OptionButton
+var _opp_pills: Array[Button] = []
+var _you_bag_lbl: Label
+var _opp_portrait: TextureRect
+var _opp_bag_lbl: Label
+var _vs_accept_lbl: Label
 var _card_label: Label
 var _bag_label: Label
 var _stake_spin: SpinBox
+var _stake_chips: Array[Button] = []
+var _pot_label: Label
+var _pot_icons: HBoxContainer
 var _stake_error: Label
 var _confirm_btn: Button
 
@@ -314,38 +322,147 @@ func _tray(title: String, accent: Color) -> Array:
 
 
 func _build_stake(parent: Control) -> void:
-	_stake_panel = _vbox(8)
+	_stake_panel = _vbox(10)
+	_stake_panel.custom_minimum_size = Vector2(620, 0)
 	parent.add_child(_stake_panel)
+
+	# Hidden OptionButton kept in sync for compatibility
 	_opp_option = OptionButton.new()
+	_opp_option.visible = false
 	for opp_name: String in OPPONENT_NAMES:
 		_opp_option.add_item(opp_name)
 	_opp_option.item_selected.connect(_setup_standalone)
 	_stake_panel.add_child(_opp_option)
-	var card := PanelContainer.new()
-	card.theme_type_variation = &"Inset"
-	_stake_panel.add_child(card)
-	var cv := _vbox(4)
-	card.add_child(cv)
-	_card_label = _label("", 24)
-	cv.add_child(_card_label)
-	_bag_label = _label("", 24)
-	cv.add_child(_bag_label)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_stake_panel.add_child(row)
-	row.add_child(PixelIcons.rect("pog", 2))
-	row.add_child(_label(" Stake (pogs per side): ", 24))
+
+	# Opponent selector pills
+	var opp_row: HBoxContainer = HBoxContainer.new()
+	opp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	opp_row.add_theme_constant_override("separation", 10)
+	_stake_panel.add_child(opp_row)
+	_opp_pills.clear()
+	for i: int in range(OPPONENT_NAMES.size()):
+		var b: Button = _button(OPPONENT_NAMES[i], _setup_standalone.bind(i), Vector2(140, 42))
+		opp_row.add_child(b)
+		_opp_pills.append(b)
+
+	# Versus Matchup Card: YOU vs OPPONENT
+	var vs_row: HBoxContainer = HBoxContainer.new()
+	vs_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vs_row.add_theme_constant_override("separation", 14)
+	_stake_panel.add_child(vs_row)
+
+	var you_card: PanelContainer = PanelContainer.new()
+	you_card.custom_minimum_size = Vector2(210, 0)
+	you_card.add_theme_stylebox_override("panel", KantoTheme.flat(Color("e8f5f3"), KantoTheme.TEAL, 3, 10))
+	vs_row.add_child(you_card)
+	var yv: VBoxContainer = _vbox(2)
+	you_card.add_child(yv)
+	var you_pic: TextureRect = TextureRect.new()
+	you_pic.texture = PixelSprites.character_frames(PixelSprites.preset_look(&"player")).get_frame_texture(&"idle_down", 0)
+	you_pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	you_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	you_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	you_pic.custom_minimum_size = Vector2(72, 72)
+	you_pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	yv.add_child(you_pic)
+	var you_name: Label = _label("YOU", 22)
+	you_name.add_theme_color_override("font_color", KantoTheme.TEAL.darkened(0.3))
+	yv.add_child(you_name)
+	_you_bag_lbl = _label("Bag: 10 pogs", 18)
+	_you_bag_lbl.add_theme_font_override("font", KantoTheme.font_read())
+	yv.add_child(_you_bag_lbl)
+
+	var vs_col: VBoxContainer = _vbox(6)
+	vs_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	vs_row.add_child(vs_col)
+	var vs_badge: PanelContainer = PanelContainer.new()
+	vs_badge.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.GOLD, 3, 10))
+	var vs_lbl: Label = _label("VS", 28)
+	vs_lbl.add_theme_color_override("font_color", KantoTheme.INK)
+	vs_badge.add_child(vs_lbl)
+	vs_col.add_child(vs_badge)
+	_vs_accept_lbl = _label("Bet: 1-3", 16)
+	_vs_accept_lbl.add_theme_font_override("font", KantoTheme.font_read())
+	vs_col.add_child(_vs_accept_lbl)
+
+	var opp_card: PanelContainer = PanelContainer.new()
+	opp_card.custom_minimum_size = Vector2(210, 0)
+	opp_card.add_theme_stylebox_override("panel", KantoTheme.flat(Color("fdf1e8"), KantoTheme.ORANGE, 3, 10))
+	vs_row.add_child(opp_card)
+	var ov: VBoxContainer = _vbox(2)
+	opp_card.add_child(ov)
+	_opp_portrait = TextureRect.new()
+	_opp_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_opp_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_opp_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_opp_portrait.custom_minimum_size = Vector2(72, 72)
+	_opp_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ov.add_child(_opp_portrait)
+	_card_label = _label("Buboy (newbie)", 20)
+	_card_label.add_theme_color_override("font_color", KantoTheme.ORANGE.darkened(0.3))
+	ov.add_child(_card_label)
+	_opp_bag_lbl = _label("Bag: 6 pogs", 18)
+	_opp_bag_lbl.add_theme_font_override("font", KantoTheme.font_read())
+	ov.add_child(_opp_bag_lbl)
+
+	# Hidden bag label kept for compatibility
+	_bag_label = _label("", 16)
+	_bag_label.visible = false
+	_stake_panel.add_child(_bag_label)
+
+	# Stake chips 1..5 + hidden SpinBox
+	var stake_box: PanelContainer = PanelContainer.new()
+	stake_box.theme_type_variation = &"Inset"
+	_stake_panel.add_child(stake_box)
+	var sv: VBoxContainer = _vbox(6)
+	stake_box.add_child(sv)
+
+	var chip_row: HBoxContainer = HBoxContainer.new()
+	chip_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	chip_row.add_theme_constant_override("separation", 8)
+	sv.add_child(chip_row)
+	chip_row.add_child(PixelIcons.rect("pog", 2))
+	var stake_lbl: Label = _label("Stake per side:", 20)
+	stake_lbl.add_theme_font_override("font", KantoTheme.font_read())
+	chip_row.add_child(stake_lbl)
+
+	_stake_chips.clear()
+	for n: int in range(1, 6):
+		var cb: Button = _button(str(n), _on_stake_chip_pressed.bind(n), Vector2(46, 42))
+		chip_row.add_child(cb)
+		_stake_chips.append(cb)
+
 	_stake_spin = SpinBox.new()
+	_stake_spin.visible = false
 	_stake_spin.min_value = 1
 	_stake_spin.max_value = 5
 	_stake_spin.get_line_edit().text_submitted.connect(func(_t: String) -> void: _on_confirm_stake_pressed())
-	row.add_child(_stake_spin)
-	_confirm_btn = _button("Bet! [Enter]", _on_confirm_stake_pressed)
+	_stake_panel.add_child(_stake_spin)
+
+	var pot_row: HBoxContainer = HBoxContainer.new()
+	pot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	pot_row.add_theme_constant_override("separation", 8)
+	sv.add_child(pot_row)
+	_pot_label = _label("Total Pot: 2 pogs", 18)
+	_pot_label.add_theme_font_override("font", KantoTheme.font_read())
+	pot_row.add_child(_pot_label)
+	_pot_icons = HBoxContainer.new()
+	_pot_icons.add_theme_constant_override("separation", 2)
+	pot_row.add_child(_pot_icons)
+
+	_confirm_btn = _button("CHALLENGE! [Enter]", _on_confirm_stake_pressed, Vector2(0, 52))
+	_confirm_btn.theme_type_variation = &"OrangeButton"
 	_confirm_btn.icon = PixelIcons.icon("pog", 1)
 	_stake_panel.add_child(_confirm_btn)
-	_stake_error = _label("", 24)
+	_stake_error = _label("", 20)
+	_stake_error.add_theme_font_override("font", KantoTheme.font_read())
 	_stake_error.add_theme_color_override("font_color", KantoTheme.BAD)
 	_stake_panel.add_child(_stake_error)
+
+
+func _on_stake_chip_pressed(n: int) -> void:
+	_stake_spin.value = n
+	_refresh_stake_chips()
 
 
 func _build_rps(parent: Control) -> void:
@@ -609,23 +726,54 @@ func _enter_stake_phase() -> void:
 	var info: Dictionary = _session.call("get_opponent_info", _opponent_index)
 	var lo: int = int(info.get("min_stake", 1))
 	var hi: int = int(info.get("max_stake", 3))
-	var accepted: PackedStringArray = PackedStringArray()
-	for n: int in range(lo, hi + 1):
-		accepted.append(str(n))
 	_opp_option.select(_opponent_index)
 	_title_label.text = "Pogs vs %s" % _opp_name()
 	_hint_label.text = _tr_cpp(String(info.get("challenge_splash", "Pick your bet, then press Enter.")))
-	_card_label.text = "%s  |  %s\nAccepts bets: %s" % [
-		String(info.get("display_name", "Opponent")), String(info.get("template", "")), ", ".join(accepted)]
-	_bag_label.text = "Your bag: %d pog(s)   |   %s's bag: %d" % [
-		int(info.get("player_bag_count", 0)), _opp_name(), int(info.get("opponent_bag_count", 0))]
+	var opp_key: StringName = StringName(_opp_name().to_lower())
+	if _opp_portrait != null:
+		_opp_portrait.texture = PixelSprites.character_frames(PixelSprites.preset_look(opp_key)).get_frame_texture(&"idle_down", 0)
+	_card_label.text = "%s (%s)" % [String(info.get("display_name", "Opponent")), String(info.get("template", ""))]
+	var p_bag: int = int(info.get("player_bag_count", 0))
+	var o_bag: int = int(info.get("opponent_bag_count", 0))
+	if _you_bag_lbl != null:
+		_you_bag_lbl.text = "Bag: %d pog(s)" % p_bag
+	if _opp_bag_lbl != null:
+		_opp_bag_lbl.text = "Bag: %d pog(s)" % o_bag
+	if _vs_accept_lbl != null:
+		_vs_accept_lbl.text = "Bets: %d - %d" % [lo, hi]
+	_bag_label.text = "Your bag: %d pog(s)   |   %s's bag: %d" % [p_bag, _opp_name(), o_bag]
+	for i: int in range(_opp_pills.size()):
+		var active: bool = i == _opponent_index
+		_opp_pills[i].add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.ORANGE if active else KantoTheme.PAPER, 3, 6))
+		_opp_pills[i].add_theme_color_override("font_color", KantoTheme.CREAM if active else KantoTheme.INK)
 	_stake_spin.min_value = lo
 	_stake_spin.max_value = hi
 	_stake_spin.value = lo
+	_refresh_stake_chips()
 	_stake_error.text = ""
 	_stage.set_aim_preview(Vector2.ZERO, false)
 	_show_only_panel(_stake_panel)
 	_refresh_stack_display()
+
+
+func _refresh_stake_chips() -> void:
+	var lo: int = int(_stake_spin.min_value)
+	var hi: int = int(_stake_spin.max_value)
+	var cur: int = int(_stake_spin.value)
+	for i: int in range(_stake_chips.size()):
+		var n: int = i + 1
+		var b: Button = _stake_chips[i]
+		var allowed: bool = n >= lo and n <= hi
+		b.disabled = not allowed
+		var sel: bool = n == cur
+		b.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.GOLD if sel else (KantoTheme.PAPER if allowed else KantoTheme.PAPER_DARK), 3, 6))
+		b.add_theme_color_override("font_color", KantoTheme.INK)
+	if _pot_label != null:
+		_pot_label.text = "Total Pot: %d pogs (%d each)" % [cur * 2, cur]
+	if _pot_icons != null:
+		_clear(_pot_icons)
+		for _i: int in range(mini(cur * 2, 10)):
+			_pot_icons.add_child(PixelIcons.rect("pog", 1))
 
 
 func _tr_cpp(s: String) -> String:

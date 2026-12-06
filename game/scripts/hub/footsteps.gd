@@ -43,6 +43,14 @@ static func surface_id(z: float) -> StringName:
 	return &"step_sidewalk" if z < -1.45 else &"step_road"
 
 
+func stop_all() -> void:
+	for c: Node in get_children():
+		var p: AudioStreamPlayer = c as AudioStreamPlayer
+		if p != null:
+			p.stop()
+			p.queue_free()
+
+
 func _on_frame_changed() -> void:
 	var walking: bool = String(_sprite.animation).begins_with("walk_")
 	var blob: Node3D = _body.get_node_or_null("ShadowBlob") as Node3D

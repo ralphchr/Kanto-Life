@@ -162,6 +162,8 @@ func _begin_activity() -> void:
 		_vehicle.set_blocked(true)
 	if _street_sounds != null:
 		_street_sounds.set_blocked(true)
+	if _player != null and _player.has_method("stop_walking"):
+		_player.call("stop_walking")
 	_player.set_physics_process(false)
 	_prompt.hide()
 	_hud.call("set_hud_visible", false)
