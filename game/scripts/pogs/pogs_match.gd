@@ -276,9 +276,11 @@ func _pvb_style(file: String, bottom: int = 18) -> StyleBoxTexture:
 
 func _build_ui() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var dim := ColorRect.new()
 	dim.color = Color(0.08, 0.06, 0.05, 0.58)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 
 	var root := Control.new()
@@ -338,9 +340,11 @@ func _build_ui() -> void:
 	_stage_frame = Control.new()
 	_stage_frame.position = Vector2(501, 252)
 	_stage_frame.size = Vector2(990, 420)
+	_stage_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage = POG_STAGE_SCENE.instantiate() as PogStage
 	_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage_frame.add_child(_stage)
 	_build_flip_counter(_stage_frame)
 	root.add_child(_stage_frame)
@@ -770,6 +774,7 @@ func _make_track(pos: Vector2) -> Panel:
 	t.position = pos
 	t.size = Vector2(705, 39)
 	t.custom_minimum_size = Vector2(705, 39)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxTexture.new()
 	sb.texture = _tex("meter_track.png")
 	sb.texture_margin_left = 6.0
@@ -1323,6 +1328,7 @@ func _enter_player_power() -> void:
 	_aim_value.text = "AIM locked: %d%%" % roundi(_locked_aim * 100.0)
 	_set_slam_btn_textures("btn_slam")
 	_hint_label.text = "Hit the gold sweet spot for POWER!"
+	_slam_button.grab_focus()
 
 
 func _norm(t: float) -> float:
@@ -1358,7 +1364,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_confirm_stake_pressed()
 		get_viewport().set_input_as_handled()
 	elif (_phase == Phase.PLAYER_AIM or _phase == Phase.PLAYER_POWER) \
-			and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
+			and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact") \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
 		_on_slam_button_pressed()
 		get_viewport().set_input_as_handled()
 	elif _phase == Phase.BATO_BATO_PIK and event is InputEventKey:
