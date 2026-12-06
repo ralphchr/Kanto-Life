@@ -107,3 +107,16 @@ Bells and glockenspiel, soft pad, sleigh-bell shakers, music-box feel at night. 
 - Loading screen: night-blue backdrop, bulb string and four swaying parols, the line "Christmas break has begun. The whole street is lit up. What will you do today?".
 - Credits: same text and group info, framed by `XmasFrame` (part 3).
 - Screenshot tool: a `.gd` path works as the first argument for screens that build their own UI (`res://scripts/ui/loading_screen.gd`), and `call=show_credits` calls a method after the scene loads.
+
+## Sound and music (part 5)
+
+- **Music:** `MusicScore._festive()` adds Christmas layers on top of the finished scores (after their dynamics), then `tools/bake_music.gd` baked new WAVs for hub day, hub night, title, store, minigame (Patintero) and Pogs. All original, no tune is quoted. Lengths and keys are unchanged, so the hub day and night still crossfade bar for bar.
+  - hub day and title: glockenspiel sparkles on chord tones plus sleigh-bell jingles on beats 2 and 4 (new instrument `MusicVoices.SLEIGH`)
+  - hub night: a quiet music-box arpeggio (a bar of rest after every three) and one soft jingle every eight bars
+  - store: a bell ding on beats 2 and 4, jingles on the offbeats in the B section
+  - Patintero: a high bell ping on the offbeat
+  - Pogs: minor-key bell ticks, rising bells in the bridge
+  - measured with the baked WAVs: the bell layer sits about 15 dB under the mix, RMS stays at -20 dBFS, peaks stay at or under -2.5 dBFS (nothing clips)
+- **Sound effects** (`SfxWorld`, quiet): `xmas_far_carol`, `xmas_radio` (a made-up jingle on a tiny radio), `xmas_firecracker`, `xmas_chime` (plays once when the lights come on, about 17:30), plus the street ones from part 2. `XmasCarolers` plays one far-away sound every 22 to 42 s between 17:30 and 22:30.
+- **UI:** `ui_open` and `ui_confirm` now have a soft bell timbre; `ui_error` is unchanged.
+- Peak of the new effects (headless render): -12 to -4 dBFS.

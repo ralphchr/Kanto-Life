@@ -25,6 +25,8 @@ var _hanger_kid: AmbientKid = null
 var _sparks: Array[MeshInstance3D] = []
 var _clock: float = 0.0
 var _sing_in: float = 1.0
+var _hour: float = 12.0
+var _ambient_in: float = 12.0
 
 
 ## store_x: the store's spot, the carolers stand to its right, the sparkler kid beside the court.
@@ -58,6 +60,9 @@ func setup(store_x: float) -> void:
 
 
 func set_hour(hour: float) -> void:
+	if _hour < 17.5 and hour >= 17.5 and hour < 19.0:
+		SoundBank.play_sfx(&"xmas_chime", self)  # the lights come on
+	_hour = hour
 	_carolers.visible = hour >= CAROL_FROM and hour < CAROL_TO
 	_hanger.visible = hour >= LADDER_FROM and hour < LADDER_TO
 	_sparkler.visible = hour >= SPARKLER_FROM and hour < SPARKLER_TO
@@ -72,6 +77,20 @@ func _process(delta: float) -> void:
 		_hanger_kid.position.x = sin(_clock * 0.9) * 0.05
 	if _sparkler.visible:
 		_animate_sparks()
+	_ambient_in -= delta
+	if _ambient_in <= 0.0 and _hour >= 17.5 and _hour < 22.5:
+		_ambient_in = 22.0 + float(randi() % 20)
+		_ambient_sound()
+
+
+## Something far away on the street at dusk: carolers in the next barangay, a radio, a few firecrackers.
+func _ambient_sound() -> void:
+	var pool: Array[StringName] = [&"xmas_far_carol"]
+	if _hour >= 18.5:
+		pool.append(&"xmas_radio")
+	if _hour < 21.0:
+		pool.append(&"xmas_firecracker")
+	SoundBank.play_sfx(pool[randi() % pool.size()], self)
 
 
 func _make_kid(at: Vector3, shirt: Color, festive: StringName, index: int) -> AmbientKid:

@@ -19,6 +19,8 @@ const IDS: Array[StringName] = [
 	&"ui_error", &"ui_coin", &"pat_dash",
 	# christmas street: kids singing (no words), a tin-can tambourine, a sparkler
 	&"xmas_caroling", &"xmas_tambourine", &"xmas_sparkler",
+	# christmas ambience: far carolers, a radio, firecrackers, the chime when the lights come on
+	&"xmas_far_carol", &"xmas_radio", &"xmas_firecracker", &"xmas_chime",
 ]
 
 
@@ -83,6 +85,14 @@ static func length(id: StringName) -> float:
 			return 0.7
 		&"xmas_sparkler":
 			return 1.6
+		&"xmas_far_carol":
+			return 4.0
+		&"xmas_radio":
+			return 3.2
+		&"xmas_firecracker":
+			return 2.0
+		&"xmas_chime":
+			return 1.8
 	return 1.0
 
 
@@ -108,6 +118,22 @@ static func build(id: StringName, b: PackedFloat32Array) -> void:
 	match id:
 		&"xmas_caroling":
 			_caroling(b)
+		&"xmas_far_carol":
+			_caroling(b)
+			SfxVoices.lowpass(b, 0.25)
+			SfxVoices.reverb(b, 0.7)
+		&"xmas_radio":
+			_radio(b)
+		&"xmas_firecracker":
+			for k: int in range(7):
+				var pop_at: float = 0.1 + SfxVoices.rng.randf() * 1.5
+				SfxVoices.bandnoise(b, pop_at, 0.03, 0.9, 2500.0, 900.0, 0.8, 0.0005, 0.012)
+				SfxVoices.modal(b, pop_at, _p([140.0, 320.0]), _p([1.0, 0.5]), _p([0.05, 0.03]), 0.5)
+			SfxVoices.lowpass(b, 0.4)
+		&"xmas_chime":
+			var rise: Array = [1568.0, 1976.0, 2349.0, 2637.0]
+			for k: int in range(rise.size()):
+				SfxVoices.ding(b, 0.0 + k * 0.2, float(rise[k]), 0.5 - k * 0.07, 0.35)
 		&"xmas_tambourine":
 			for k: int in range(5):
 				var t0: float = float(k) * 0.07
@@ -480,3 +506,15 @@ static func _caroling(b: PackedFloat32Array) -> void:
 		for k: int in range(tune.size()):
 			var f: float = float(tune[k]) * lift
 			SfxVoices.vowel(b, late + k * 0.33, 0.3, 0.22, f, f, vowels[k], 0.04, 0.08, 5.5 + voice, 0.015)
+
+
+## A small radio in a far window: a made-up little jingle on thin plucks, with the highs and lows cut off and a hiss.
+static func _radio(b: PackedFloat32Array) -> void:
+	var tune: Array = [72.0, 76.0, 79.0, 76.0, 74.0, 77.0, 81.0, 77.0, 76.0, 79.0, 84.0, 79.0]
+	var voice: PackedFloat32Array = SfxVoices.buf(3.0)
+	for k: int in range(tune.size()):
+		SfxVoices.pluck(voice, k * 0.24, SfxVoices.hz(float(tune[k])), 0.6, 0.25, 0.8)
+	SfxVoices.bandnoise(voice, 0.0, 3.0, 0.03, 3000.0, 3000.0, 0.7, 0.2, 0.0)
+	SfxVoices.lowpass(voice, 0.35)
+	SfxVoices.highpass(voice, 0.25)
+	SfxVoices.mix(b, voice, 0.0)

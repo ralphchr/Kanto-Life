@@ -122,7 +122,11 @@ static func _legacy(id: StringName) -> AudioStreamWAV:
 		&"ui_move":
 			samples = _notes([660.0], 0.0, 0.006, 0.03)
 		&"ui_confirm":
-			samples = _notes([880.0], 0.0, 0.012, 0.06)
+			# a small soft bell: the note and a quiet bright overtone
+			samples = _notes([1047.0], 0.0, 0.05, 0.3)
+			var overtone: PackedFloat32Array = _notes([2890.0], 0.0, 0.018, 0.3)
+			for i: int in range(samples.size()):
+				samples[i] += overtone[i] * 0.3
 		&"ui_back":
 			samples = _notes([440.0], 0.0, 0.015, 0.07)
 		&"pickup":
