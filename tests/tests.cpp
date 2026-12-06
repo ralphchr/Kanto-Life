@@ -27,6 +27,7 @@ static int g_tests_failed = 0;
         }                                                                   \
     } while (0)
 
+#include "kevin_tests.h"
 static bool approx_eq(double a, double b, double eps = 1e-6) {
     return std::fabs(a - b) <= eps;
 }
@@ -212,10 +213,14 @@ static void test_game_state_integration() {
 int main() {
     test_vector();
     test_stack();
+    test_deque();
+    test_circular_dll();
     test_bst_and_avl();
     test_pogs_rules();
     test_game_state_integration();
 
-    std::printf("\nSummary: %d passed, %d failed\n", g_tests_passed, g_tests_failed);
+    std::printf("\nSummary: %d passed, %d failed\n",
+                g_tests_passed, g_tests_failed);
+
     return g_tests_failed == 0 ? 0 : 1;
 }
