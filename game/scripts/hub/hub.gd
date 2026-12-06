@@ -121,9 +121,9 @@ func _handle_spot(spot_id: StringName) -> void:
 		_sleep()
 		return
 
-	if _game_state != null and bool(_game_state.call("is_night")):
+	if _game_state != null and not bool(_game_state.call("is_npc_available", String(spot_id))):
 		SoundBank.play_sfx(&"ui_error", self)
-		_hud.call("show_toast", "It is too late to play. Head home and get some sleep.", "", &"normal")
+		_hud.call("show_toast", String(_game_state.call("get_closed_hint", String(spot_id))), "", &"normal")
 		return
 
 	SoundBank.play_sfx(&"ui_confirm", self)
@@ -372,14 +372,27 @@ func _refresh_hud() -> void:
 	var night: bool = bool(s.get("is_night", false))
 	if _npc_manager != null:
 		_npc_manager.update_clock(float(s.get("time_of_day", 0.0)), night)
+		_npc_manager.update_availability(_game_state)
+	var shed_avail: bool = bool(_game_state.call("is_npc_available", "shed"))
+	var npcs_node: Node = get_node_or_null("Npcs")
+	if npcs_node != null:
+		for npc: Node in npcs_node.get_children():
+			if npc is Node3D:
+				(npc as Node3D).visible = shed_avail
+				npc.set_process(shed_avail)
 	if night != _is_night:
 		if night:
 			SoundBank.play_sfx(&"night_fall", self)
 		_apply_soundscape(night)
+	if _current_spot != null and not _in_activity:
+		_update_interact_prompt()
 
 
 func _update_interact_prompt() -> void:
 	if _hud == null or _current_spot == null or _in_activity:
+		return
+	if _game_state != null and not bool(_game_state.call("is_npc_available", String(_current_spot.spot_id))):
+		_hud.call("hide_interact_prompt")
 		return
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam == null:
@@ -394,6 +407,8 @@ func _update_interact_prompt() -> void:
 func _on_spot_entered(spot: Spot) -> void:
 	_current_spot = spot
 	_update_interact_prompt()
+	if _game_state != null and not bool(_game_state.call("is_npc_available", String(spot.spot_id))):
+		_hud.call("show_toast", String(_game_state.call("get_closed_hint", String(spot.spot_id))), "", &"normal")
 	SoundBank.play_sfx(&"ui_open", self).volume_db = -10.0
 
 

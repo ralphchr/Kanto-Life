@@ -27,6 +27,10 @@ public:
     float get_time_of_day() const;
     int get_minute_of_day() const;
     bool is_night() const;
+    bool is_npc_available(const String& p_id) const;
+    bool is_npc_available_at(const String& p_id, int p_minute) const;
+    bool any_activity_available() const;
+    String get_closed_hint(const String& p_spot_id) const;
     bool is_curfew_reached() const;
     bool consume_curfew_reached();
     void advance_time(float p_dt_seconds);

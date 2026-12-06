@@ -249,6 +249,25 @@ static void test_game_state_integration() {
     gs_jump.apply_activity_time(20);
     CHECK(gs_jump.curfew_reached() && gs_jump.consume_curfew_reached(),
           "9:50 PM + 20 min jump triggers curfew");
+
+    // Per-NPC availability schedule tests
+    CHECK(kanto::npc_available("buboy", 9 * 60) && kanto::npc_available("court", 9 * 60) &&
+          kanto::npc_available("bench", 9 * 60) && kanto::npc_available("aling_nena", 9 * 60),
+          "All activity NPCs available at 9:00 AM");
+    CHECK(!kanto::npc_available("court", 18 * 60) && kanto::npc_available("bench", 18 * 60),
+          "At 6:00 PM Patintero court closes while bench stays open");
+    CHECK(!kanto::npc_available("bench", 19 * 60) && kanto::npc_available("shed", 19 * 60) &&
+          kanto::npc_available("store", 19 * 60),
+          "At 7:00 PM bench closes while Buboy (shed) and Aling Nena (store) stay open");
+    CHECK(!kanto::npc_available("shed", 20 * 60) && kanto::npc_available("store", 20 * 60),
+          "At 8:00 PM Buboy goes home while Aling Nena stays open");
+    CHECK(!kanto::npc_available("store", 21 * 60) && !kanto::any_activity_available(21 * 60),
+          "At 9:00 PM Aling Nena closes and no activities remain available");
+    CHECK(kanto::npc_available("bahay", 21 * 60), "Bahay is always available");
+    CHECK(kanto::npc_closed_hint("shed", 20 * 60) == "Buboy went home. Come back tomorrow.",
+          "Closed hint names Buboy while store is still open");
+    CHECK(kanto::npc_closed_hint("shed", 21 * 60) == "It is too late to play. Head home and get some sleep.",
+          "Closed hint falls back to too-late line when nobody is available");
 }
 
 int main() {
