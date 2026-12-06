@@ -59,6 +59,13 @@ func set_sunset_or_night(lights_on: bool) -> void:
 	_tint_sprites()
 
 
+func set_raining(on: bool) -> void:
+	var kids: Node3D = get_node_or_null("AmbientKids") as Node3D
+	if kids != null:
+		kids.visible = not on
+		kids.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+
+
 func _spawn_tambay(bench_x: float) -> void:
 	var npcs: Node = get_node_or_null("../Npcs")
 	if npcs == null:

@@ -11,6 +11,7 @@ const FADE_SECONDS: float = 0.12
 var _album: Object = null
 var _game_state: Object = null
 var _page_index: int = 0
+var _highlight_id: int = 0
 var _tween: Tween = null
 
 @onready var _counter_label: Label = %CounterLabel
@@ -52,6 +53,15 @@ func set_game_state(gs: Object) -> void:
 	_game_state = gs
 	if _album != null:
 		_album.call("bind_game_state", _game_state)
+		_render_page()
+
+
+func highlight_design(design_id: int) -> void:
+	if design_id <= 0:
+		return
+	_highlight_id = design_id
+	_page_index = clampi((design_id - 1) / PAGE_SIZE, 0, TOTAL_PAGES - 1)
+	if _album != null:
 		_render_page()
 
 
@@ -115,7 +125,12 @@ func _make_card(entry: Dictionary) -> PanelContainer:
 	card.custom_minimum_size = Vector2(150, 128)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.PAPER if is_unlocked else KantoTheme.PAPER_DARK, 3, 8, not is_unlocked))
+	var is_hi: bool = is_unlocked and id_num == _highlight_id
+	card.add_theme_stylebox_override("panel", KantoTheme.box(Color("fff3cc") if is_hi else (KantoTheme.PAPER if is_unlocked else KantoTheme.PAPER_DARK), 4 if is_hi else 3, 8, not is_unlocked))
+	if is_hi:
+		card.modulate = Color(1.15, 1.1, 0.95)
+		var tw: Tween = create_tween()
+		tw.tween_property(card, "modulate", Color.WHITE, 1.2)
 
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)

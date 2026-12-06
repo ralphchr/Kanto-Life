@@ -14,6 +14,18 @@ const ACCEL: float = 6.0
 
 var _sprite: AnimatedSprite3D = null
 var _current: float = 0.0
+var _raining: bool = false
+var _evacuated: bool = false
+
+
+func set_raining(on: bool) -> void:
+	_raining = on
+	if not on:
+		_evacuated = false
+		visible = true
+		_wait_timer = 0.3
+	else:
+		_wait_timer = 0.0
 
 
 func _ready() -> void:
@@ -35,6 +47,27 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _evacuated:
+		return
+	if _raining:
+		var shelter: Vector3 = Vector3(position.x, StreetKit.SIDEWALK_TOP, StreetKit.FACADE_Z + 0.55)
+		var to_shelter: Vector3 = shelter - position
+		var dist_s: float = to_shelter.length()
+		var evac_speed: float = maxf(speed, 1.3) * 1.45
+		_current = move_toward(_current, minf(evac_speed, sqrt(2.0 * ACCEL * dist_s)), ACCEL * delta)
+		if dist_s <= maxf(_current * delta, 0.05):
+			position = shelter
+			_current = 0.0
+			_evacuated = true
+			visible = false
+			return
+		position += to_shelter.normalized() * _current * delta
+		if _sprite != null:
+			var s_anim: StringName = &"walk_up" if absf(to_shelter.z) >= absf(to_shelter.x) else (&"walk_right" if to_shelter.x >= 0.0 else &"walk_left")
+			if _sprite.animation != s_anim:
+				_sprite.play(s_anim)
+			_sprite.speed_scale = HubPlayer.walk_scale(_current)
+		return
 	if speed <= 0.0 or point_a.is_equal_approx(point_b):
 		if _sprite != null and _sprite.animation != &"idle_down":
 			_sprite.play(&"idle_down")

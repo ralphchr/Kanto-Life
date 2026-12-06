@@ -22,6 +22,13 @@ var _in_activity: bool = false
 var _active_overlay: Control = null
 var _is_night: bool = false
 var _ambience: AudioStreamPlayer = null
+var _npc_manager: NpcManager = null
+var _weather: StreetWeather = null
+var _rain_duck: float = 0.0
+var _strays: StrayAnimals = null
+var _laundry: SwayingLaundry = null
+var _street_sounds: StreetSounds = null
+var _last_unlocked_pog_id: int = 0
 
 
 func _ready() -> void:
@@ -31,16 +38,27 @@ func _ready() -> void:
 		var spot := node as Spot
 		spot.player_entered.connect(_on_spot_entered)
 		spot.player_left.connect(_on_spot_left)
-	KantoTheme.apply(_prompt)
-	_prompt.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.PAPER, 3, 12))
-	_prompt.add_theme_font_override("font", KantoTheme.font_bold())
+	_prompt.hide()
 	_hud.connect("album_pressed", _on_album_button_pressed)
 	_hud.connect("settings_pressed", _on_settings_button_pressed)
 	_hud.connect("bag_pressed", _on_bag_button_pressed)
 	_hud.connect("map_pressed", _on_map_button_pressed)
 	_pause_menu.visibility_changed.connect(_on_pause_visibility_changed)
 	_prompt.hide()
+	_npc_manager = NpcManager.new()
+	add_child(_npc_manager)
+	_weather = StreetWeather.new()
+	_weather.setup(_day_lighting, self)
+	_weather.rain_changed.connect(_on_rain_changed)
+	add_child(_weather)
+	_strays = StrayAnimals.new()
+	add_child(_strays)
+	_laundry = SwayingLaundry.new()
+	add_child(_laundry)
+	_street_sounds = StreetSounds.new()
+	add_child(_street_sounds)
 	_apply_soundscape(false)
+	UiSettings.load_and_apply.call_deferred(false, get_tree())
 	_refresh_hud()
 
 
@@ -52,6 +70,7 @@ func _process(delta: float) -> void:
 	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
 		_day_lighting.call("apply_time_of_day", t)
 	_refresh_hud()
+	_update_interact_prompt()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -96,8 +115,7 @@ func _handle_spot(spot_id: StringName) -> void:
 
 	if _game_state != null and bool(_game_state.call("is_night")):
 		SoundBank.play_sfx(&"ui_error", self)
-		_prompt.text = "It is too late to play. Head home and get some sleep."
-		_prompt.show()
+		_hud.call("show_toast", "It is too late to play. Head home and get some sleep.", "", &"normal")
 		return
 
 	SoundBank.play_sfx(&"ui_confirm", self)
@@ -119,8 +137,7 @@ func _sleep() -> void:
 		_game_state.call("sleep_to_dawn")
 		_day_lighting.call("apply_time_of_day", 0.0)
 		_refresh_hud()
-	_prompt.text = "Good morning! A new day on the Kanto."
-	_prompt.show()
+	_hud.call("show_toast", "Good morning! A new day on the Kanto.", "sun", &"good")
 	SoundBank.play_sfx(&"dawn_chime", self)
 	await fx.play_out(&"fade")
 	fx.queue_free()
@@ -129,13 +146,24 @@ func _sleep() -> void:
 
 func _begin_activity() -> void:
 	_in_activity = true
+	if _weather != null:
+		_weather.set_blocked(true)
+	if _street_sounds != null:
+		_street_sounds.set_blocked(true)
+	if _player != null and _player.has_method("stop_walking"):
+		_player.call("stop_walking")
 	_player.set_physics_process(false)
 	_prompt.hide()
+	_hud.call("hide_interact_prompt")
 	_hud.call("set_hud_visible", false)
 
 
 func _end_activity() -> void:
 	_in_activity = false
+	if _weather != null:
+		_weather.set_blocked(false)
+	if _street_sounds != null:
+		_street_sounds.set_blocked(false)
 	_player.set_physics_process(true)
 	_hud.call("set_hud_visible", true)
 
@@ -143,11 +171,49 @@ func _end_activity() -> void:
 ## Hub music and the quiet ambient loop for day or night.
 func _apply_soundscape(night: bool) -> void:
 	_is_night = night
+	if _weather != null:
+		_weather.set_night(night)
+	if _street_sounds != null:
+		_street_sounds.set_night(night)
 	_play_hub_music()
 	if _ambience != null:
 		_ambience.queue_free()
 	_ambience = SoundBank.play_sfx(&"amb_night" if night else &"amb_day", self)
-	_ambience.volume_db = -14.0
+	if _ambience != null:
+		_ambience.volume_db = -14.0 - _rain_duck * 10.0
+
+
+func set_rain_duck(amount: float) -> void:
+	_rain_duck = clampf(amount, 0.0, 1.0)
+	if is_instance_valid(_ambience):
+		_ambience.volume_db = -14.0 - _rain_duck * 10.0
+
+
+func _on_rain_changed(on: bool) -> void:
+	if _npc_manager != null:
+		_npc_manager.set_shelter(on)
+	if _laundry != null:
+		_laundry.set_raining(on)
+	var dressing: Node = get_node_or_null("StreetDressing")
+	if dressing != null and dressing.has_method("set_raining"):
+		dressing.call("set_raining", on)
+	var npcs_node: Node = get_node_or_null("Npcs")
+	if npcs_node != null:
+		for npc: Node in npcs_node.get_children():
+			if npc.has_method("set_raining"):
+				npc.call("set_raining", on)
+
+
+func demo_set_state(t: float, rain_on: bool = false) -> void:
+	var night: bool = t >= 0.85
+	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
+		_day_lighting.call("apply_time_of_day", t)
+	if _npc_manager != null:
+		_npc_manager.update_clock(t, night)
+	_on_rain_changed(rain_on)
+	if _weather != null:
+		_weather.set_night(night)
+		_weather.force_rain(rain_on, true)
 
 
 func _play_hub_music() -> void:
@@ -159,7 +225,11 @@ func _open_pogs_match() -> void:
 	var match_ui: Control = POGS_MATCH_SCENE.instantiate() as Control
 	if _game_state != null and match_ui.has_method("set_game_state"):
 		match_ui.call("set_game_state", _game_state, 0)
-	match_ui.connect("match_finished", func(_summary: Dictionary) -> void: _close_overlay())
+	match_ui.connect("match_finished", func(summary: Dictionary) -> void:
+		var nid: int = int(summary.get("newest_id", 0))
+		if nid > 0:
+			_last_unlocked_pog_id = nid
+		_close_overlay())
 	_overlay_root.add_child(match_ui)
 	_active_overlay = match_ui
 
@@ -172,6 +242,9 @@ func _on_album_button_pressed() -> void:
 	var album_ui: Control = POGS_ALBUM_SCENE.instantiate() as Control
 	if _game_state != null and album_ui.has_method("set_game_state"):
 		album_ui.call("set_game_state", _game_state)
+	if _last_unlocked_pog_id > 0 and album_ui.has_method("highlight_design"):
+		album_ui.call("highlight_design", _last_unlocked_pog_id)
+		_last_unlocked_pog_id = 0
 	album_ui.connect("closed", _close_overlay)
 	_overlay_root.add_child(album_ui)
 	_active_overlay = album_ui
@@ -237,20 +310,34 @@ func _refresh_hud() -> void:
 	var s: Dictionary = _game_state.call("get_hud_summary")
 	_hud.call("update_summary", s)
 	var night: bool = bool(s.get("is_night", false))
+	if _npc_manager != null:
+		_npc_manager.update_clock(float(s.get("time_of_day", 0.0)), night)
 	if night != _is_night:
 		if night:
 			SoundBank.play_sfx(&"night_fall", self)
 		_apply_soundscape(night)
 
 
+func _update_interact_prompt() -> void:
+	if _hud == null or _current_spot == null or _in_activity:
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var world_pos: Vector3 = _current_spot.global_position + Vector3(0.0, 1.85, 0.0)
+	if cam.is_position_behind(world_pos):
+		_hud.call("hide_interact_prompt")
+		return
+	_hud.call("show_interact_prompt", cam.unproject_position(world_pos), _current_spot.title)
+
+
 func _on_spot_entered(spot: Spot) -> void:
 	_current_spot = spot
-	_prompt.text = "[E]  %s" % spot.title
-	_prompt.show()
+	_update_interact_prompt()
 	SoundBank.play_sfx(&"ui_open", self).volume_db = -10.0
 
 
 func _on_spot_left(spot: Spot) -> void:
 	if _current_spot == spot:
 		_current_spot = null
-		_prompt.hide()
+		_hud.call("hide_interact_prompt")

@@ -5,9 +5,7 @@ extends Control
 
 enum View { MAIN, SETTINGS, CONTROLS }
 
-const SLIDERS: Array = [
-	[&"master", "Master"], [&"music", "Music"], [&"sfx", "SFX"], [&"ambient", "Ambient"],
-]
+const SLIDERS: Array = SettingsView.SLIDERS
 
 @onready var _dim: ColorRect = %Dim
 @onready var _panel: PanelContainer = %Panel
@@ -20,10 +18,7 @@ var _first_focus: Array[Control] = []
 var _main_items: Array[Control] = []
 var _resume_btn: KitMenuButton
 var _quit_dialog: KitDialog
-var _value_labels: Dictionary = {}
-var _sliders: Dictionary = {}
-var _toggle: KitToggle
-var _save_pending: bool = false
+var _settings_view: SettingsView
 var _tw: Tween
 
 
@@ -98,55 +93,11 @@ func _build_main() -> Control:
 
 
 func _build_settings() -> Control:
-	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	var items: Array[Control] = []
-	for pair: Array in SLIDERS:
-		var key: StringName = pair[0]
-		var row: HBoxContainer = HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var name_label: Label = Label.new()
-		name_label.text = String(pair[1])
-		name_label.custom_minimum_size = Vector2(96, 0)
-		row.add_child(name_label)
-		var s: KitSlider = KitSlider.new()
-		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		s.custom_minimum_size = Vector2(200, 36)
-		s.value = UiSettings.get_volume(key)
-		s.sfx.connect(_sfx)
-		s.value_changed.connect(func(x: float) -> void: _on_slider(key, x))
-		s.drag_ended.connect(func(_changed: bool) -> void:
-			_save_now()
-			if key == &"sfx":
-				_sfx(&"ui_click"))
-		row.add_child(s)
-		var pct: Label = Label.new()
-		pct.custom_minimum_size = Vector2(56, 0)
-		pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		pct.text = "%d%%" % roundi(s.value * 100.0)
-		row.add_child(pct)
-		_value_labels[key] = pct
-		_sliders[key] = s
-		v.add_child(row)
-		items.append(s)
-	_toggle = KitToggle.new()
-	_toggle.label = "Show controls"
-	_toggle.button_pressed = UiSettings.show_controls
-	_toggle.sfx.connect(_sfx)
-	_toggle.toggled.connect(func(on: bool) -> void:
-		UiSettings.show_controls = on
-		_save_now())
-	v.add_child(_toggle)
-	items.append(_toggle)
-	var gap: Control = Control.new()
-	gap.custom_minimum_size = Vector2(0, 4)
-	v.add_child(gap)
-	var back: KitMenuButton = _btn("Back", &"teal", "left", func() -> void: _set_view(View.MAIN))
-	v.add_child(back)
-	items.append(back)
-	_wrap(items)
-	_first_focus.append(items[0])
-	return v
+	_settings_view = SettingsView.new()
+	_settings_view.sfx.connect(_sfx)
+	_settings_view.back_pressed.connect(func() -> void: _set_view(View.MAIN))
+	_first_focus.append(_settings_view.first_focus_control())
+	return _settings_view
 
 
 func _build_controls() -> Control:
@@ -161,30 +112,6 @@ func _build_controls() -> Control:
 	_wrap(items)
 	_first_focus.append(back)
 	return v
-
-
-func _on_slider(key: StringName, v: float) -> void:
-	UiSettings.set_volume(key, v)
-	(_value_labels[key] as Label).text = "%d%%" % roundi(v * 100.0)
-	_queue_save()
-
-
-func _queue_save() -> void:
-	if _save_pending:
-		return
-	_save_pending = true
-	await get_tree().create_timer(0.5, true).timeout
-	_save_now()
-
-
-func _save_now() -> void:
-	_save_pending = false
-	UiSettings.save()
-
-
-func _exit_tree() -> void:
-	if _save_pending:
-		UiSettings.save()
 
 
 func _set_view(v: int, sound: bool = true) -> void:
@@ -202,11 +129,8 @@ func _set_view(v: int, sound: bool = true) -> void:
 		# coming back to the main list, focus lands on the button that opened the view
 		var target: Control = _main_items[from] if v == View.MAIN and from != View.MAIN else _first_focus[v]
 		target.grab_focus.call_deferred()
-	if v == View.SETTINGS:  # re-read, in case the file was loaded after the sliders were built
-		for pair: Array in SLIDERS:
-			(_sliders[pair[0]] as KitSlider).set_value_no_signal(UiSettings.get_volume(pair[0]))
-			(_value_labels[pair[0]] as Label).text = "%d%%" % roundi(UiSettings.get_volume(pair[0]) * 100.0)
-		_toggle.set_pressed_no_signal(UiSettings.show_controls)
+	if v == View.SETTINGS and _settings_view != null:
+		_settings_view.sync_from_settings()
 
 
 func _on_quit_confirmed() -> void:
@@ -241,8 +165,8 @@ func open_settings() -> void:
 
 
 func close() -> void:
-	if _save_pending:
-		_save_now()
+	if _settings_view != null:
+		_settings_view.flush_save()
 	hide()
 	get_tree().paused = false
 	_sfx(&"ui_close")
