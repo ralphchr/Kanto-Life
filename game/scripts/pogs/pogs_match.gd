@@ -29,6 +29,7 @@ const CPP_TEXT_MAP: Dictionary = {
 var _session: Object = null
 var _game_state: Object = null
 var _phase: Phase = Phase.STAKE
+var _phase_enter_frame: int = -1
 var _opponent_index: int = 0
 var _stake_n: int = 1
 
@@ -983,6 +984,7 @@ func _build_slam(parent: Control) -> void:
 	_slam_button.size = Vector2(412, 111)
 	_slam_button.stretch_mode = TextureButton.STRETCH_KEEP
 	_slam_button.focus_mode = Control.FOCUS_ALL
+	_slam_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_set_slam_btn_textures("btn_lock_aim")
 	_slam_button.pressed.connect(func() -> void:
 		_pop(_slam_button)
@@ -1466,6 +1468,7 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 
 func _enter_player_aim() -> void:
 	_phase = Phase.PLAYER_AIM
+	_phase_enter_frame = Engine.get_process_frames()
 	_aim_t = 0.0
 	_power_t = 0.0
 	_sweet_spot_width = float(_session.call("get_sweet_spot_width"))
@@ -1484,6 +1487,7 @@ func _enter_player_aim() -> void:
 
 func _enter_player_power() -> void:
 	_phase = Phase.PLAYER_POWER
+	_phase_enter_frame = Engine.get_process_frames()
 	_power_t = 0.0
 	_aim_row.modulate.a = 0.45
 	_power_row.modulate.a = 1.0
@@ -1539,6 +1543,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_slam_button_pressed() -> void:
+	if Engine.get_process_frames() == _phase_enter_frame:
+		return
 	if _phase == Phase.PLAYER_AIM:
 		_sound(&"pogs_aim_lock")
 		var n: float = _norm(_aim_t)
