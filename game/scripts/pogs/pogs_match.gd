@@ -1594,6 +1594,13 @@ func _exit_tree() -> void:
 
 
 # Only Exit closes the screen: the hub frees this overlay on match_finished.
+func get_slam_count() -> int:
+	if _session == null:
+		return 0
+	var summary: Dictionary = _session.call("get_match_summary")
+	return int(summary.get("slam_count", 0))
+
+
 func _on_exit_pressed() -> void:
 	Engine.time_scale = 1.0
 	var summary: Dictionary = _session.call("get_match_summary")

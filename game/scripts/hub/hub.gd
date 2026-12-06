@@ -70,7 +70,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _in_activity or _game_state == null:
+	if _in_activity or _game_state == null or (_pause_menu != null and _pause_menu.visible):
 		return
 	_game_state.call("advance_time", delta)
 	var t: float = float(_game_state.call("get_time_of_day"))
@@ -315,8 +315,21 @@ func _close_overlay() -> void:
 	if _active_overlay == null:
 		return
 	var was_match: bool = _active_overlay.has_signal("match_finished")
+	var match_slams: int = 0
+	if was_match and _active_overlay.has_method("get_slam_count"):
+		match_slams = int(_active_overlay.call("get_slam_count"))
 	_active_overlay.queue_free()
 	_active_overlay = null
+
+	var added_minutes: int = 0
+	var old_t: float = 0.0
+	var new_t: float = 0.0
+	if was_match and match_slams > 0 and _game_state != null:
+		old_t = float(_game_state.call("get_time_of_day"))
+		added_minutes = int(_game_state.call("minutes_for_hits", match_slams))
+		_game_state.call("apply_activity_time", added_minutes)
+		new_t = float(_game_state.call("get_time_of_day"))
+
 	_play_hub_music()  # no-op unless the overlay changed the music
 	_refresh_hud()
 	if was_match:
@@ -324,6 +337,14 @@ func _close_overlay() -> void:
 		await fx.play_out(&"flash")  # starts covered, then reveals the street
 		fx.queue_free()
 	_end_activity()
+
+	if added_minutes > 0:
+		if _day_lighting != null and _day_lighting.has_method("apply_time_of_day") and new_t > old_t:
+			var tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.tween_method(func(val: float) -> void:
+				_day_lighting.call("apply_time_of_day", val), old_t, new_t, 0.85)
+		if _hud != null and _hud.has_method("show_clock_toast"):
+			_hud.call("show_clock_toast", "+%d min" % added_minutes)
 
 
 func _refresh_hud() -> void:

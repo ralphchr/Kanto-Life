@@ -7,6 +7,16 @@ constexpr float kDayLengthSeconds = 600.0f;  // 10 real minutes = 1 day (BRIEF ย
 constexpr float kNightThreshold = 0.75f;
 }  // namespace
 
+int minutes_for_hits(int hits) {
+    if (hits < 10) {
+        return 10;
+    }
+    if (hits < 20) {
+        return 20;
+    }
+    return 30;
+}
+
 GameState::GameState() {
     // Start with P50 and 10 commons across 6 designs so album opens at 6/30 (BRIEF ยง5).
     static const int kStarterPogs[10] = {1, 1, 2, 2, 3, 3, 4, 4, 5, 6};
@@ -166,6 +176,30 @@ void GameState::advance_time(float dt_seconds) {
     if (time_of_day_ > 1.0f) {
         time_of_day_ = 1.0f;
     }
+}
+
+void GameState::apply_activity_time(int minutes) {
+    if (minutes <= 0) {
+        return;
+    }
+    const float span = static_cast<float>(kDayEndMinutes - kDayStartMinutes);
+    time_of_day_ += static_cast<float>(minutes) / span;
+    if (time_of_day_ > 1.0f) {
+        time_of_day_ = 1.0f;
+    }
+}
+
+void GameState::set_minute_of_day(int minute) {
+    if (minute <= kDayStartMinutes) {
+        time_of_day_ = kStartOfDay;
+        return;
+    }
+    if (minute >= kDayEndMinutes) {
+        time_of_day_ = 1.0f;
+        return;
+    }
+    const float span = static_cast<float>(kDayEndMinutes - kDayStartMinutes);
+    time_of_day_ = static_cast<float>(minute - kDayStartMinutes) / span;
 }
 
 bool GameState::is_night() const {

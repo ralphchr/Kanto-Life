@@ -19,6 +19,8 @@ struct ItemEntry {
     int qty = 0;
 };
 
+int minutes_for_hits(int hits);
+
 // Shared game state read and written by all activities (BRIEF §4–6, TEAM.md).
 class GameState {
 public:
@@ -59,6 +61,8 @@ public:
     float time_of_day() const;         // 0..1, 9:00 AM -> 10:00 PM
     int minute_of_day() const;         // 540..1320 (minutes since midnight)
     void advance_time(float dt_seconds);
+    void apply_activity_time(int minutes);
+    void set_minute_of_day(int minute);  // debug/test helper clamped to day range
     bool is_night() const;
     void sleep_to_dawn();
 
