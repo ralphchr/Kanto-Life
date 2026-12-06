@@ -8,6 +8,7 @@ const POGS_MATCH_SCENE: PackedScene = preload("res://scenes/pogs/pogs_match.tscn
 const POGS_ALBUM_SCENE: PackedScene = preload("res://scenes/pogs/pogs_album.tscn")
 const MAP_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/map_overlay.tscn")
 const BAG_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/bag_overlay.tscn")
+const STORE_SCREEN_SCRIPT = preload("res://scripts/store/store_screen.gd")
 
 @onready var _player: HubPlayer = $Player
 @onready var _prompt: Label = $UI/Prompt
@@ -18,6 +19,7 @@ const BAG_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/bag_overlay.tscn
 
 var _current_spot: Spot = null
 var _game_state: Object = null
+var _store_session: Object = null
 var _in_activity: bool = false
 var _active_overlay: Control = null
 var _is_night: bool = false
@@ -34,6 +36,9 @@ var _last_unlocked_pog_id: int = 0
 func _ready() -> void:
 	if ClassDB.class_exists(&"KantoGameState"):
 		_game_state = ClassDB.instantiate(&"KantoGameState")
+	if _game_state != null and ClassDB.class_exists(&"StoreSession"):
+		_store_session = ClassDB.instantiate(&"StoreSession")
+		_store_session.call("bind_game_state", _game_state)
 	for node: Node in $Spots.get_children():
 		var spot := node as Spot
 		spot.player_entered.connect(_on_spot_entered)
@@ -119,6 +124,13 @@ func _handle_spot(spot_id: StringName) -> void:
 		return
 
 	SoundBank.play_sfx(&"ui_confirm", self)
+	if spot_id == &"store":
+		if _store_session == null:
+			_hud.call("show_toast", "Store extension unavailable.", "", &"normal")
+			return
+		_begin_activity()
+		_open_store()
+		return
 	if spot_id == &"shed":
 		_begin_activity()
 		var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
@@ -219,6 +231,14 @@ func demo_set_state(t: float, rain_on: bool = false) -> void:
 func _play_hub_music() -> void:
 	# Fades from whatever is playing (day, night, Pogs) and just starts if nothing is.
 	SoundBank.crossfade_music(&"bgm_hub_night" if _is_night else &"bgm_hub_day", self)
+
+
+func _open_store() -> void:
+	var store_ui: Control = STORE_SCREEN_SCRIPT.new() as Control
+	store_ui.call("set_store_session", _store_session)
+	store_ui.connect("closed", _close_overlay)
+	_overlay_root.add_child(store_ui)
+	_active_overlay = store_ui
 
 
 func _open_pogs_match() -> void:
