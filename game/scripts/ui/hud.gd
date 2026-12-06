@@ -37,11 +37,7 @@ const OUTLINE_PX: int = 16
 
 
 static func build_base_label_settings() -> LabelSettings:
-	var px_base: FontFile = load("res://assets/fonts/PixelifySans.ttf") as FontFile
-	var wght_tag: int = TextServerManager.get_primary_interface().name_to_tag("wght")
-	var px_bold: FontVariation = FontVariation.new()
-	px_bold.base_font = px_base
-	px_bold.variation_opentype = {wght_tag: 700}
+	var px_bold: FontFile = load("res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf") as FontFile
 
 	var ls: LabelSettings = LabelSettings.new()
 	ls.font = px_bold

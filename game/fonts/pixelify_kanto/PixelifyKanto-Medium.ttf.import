@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ctnu43d3u8wn4"
-path="res://.godot/imported/PixelifySans.ttf-4613dc276f227b5d31d032a4586e3281.fontdata"
+uid="uid://1fdlhxts8k00"
+path="res://.godot/imported/PixelifyKanto-Medium.ttf-4a1bb54e0b1f1a9ec48d6d0662c16316.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/PixelifySans.ttf"
-dest_files=["res://.godot/imported/PixelifySans.ttf-4613dc276f227b5d31d032a4586e3281.fontdata"]
+source_file="res://fonts/pixelify_kanto/PixelifyKanto-Medium.ttf"
+dest_files=["res://.godot/imported/PixelifyKanto-Medium.ttf-4a1bb54e0b1f1a9ec48d6d0662c16316.fontdata"]
 
 [params]
 

@@ -40,8 +40,8 @@ const POG_COMBOS: Array = [
 	[Color("4caf6a"), Color("f6c445"), Color("fbefd5")],
 ]
 
-var _px_bold: FontVariation
-var _px_reg: FontVariation
+var _px_bold: Font
+var _px_reg: Font
 var _silk_reg: FontVariation
 var _silk_bold: FontVariation
 
@@ -79,15 +79,8 @@ func _init() -> void:
 
 
 func _load_fonts() -> void:
-	var px_base: FontFile = load("res://assets/fonts/PixelifySans.ttf") as FontFile
-	var wght_tag: int = TextServerManager.get_primary_interface().name_to_tag("wght")
-	_px_bold = FontVariation.new()
-	_px_bold.base_font = px_base
-	_px_bold.variation_opentype = {wght_tag: 700}
-
-	_px_reg = FontVariation.new()
-	_px_reg.base_font = px_base
-	_px_reg.variation_opentype = {wght_tag: 500}
+	_px_bold = load("res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf") as FontFile
+	_px_reg = load("res://fonts/pixelify_kanto/PixelifyKanto-Medium.ttf") as FontFile
 
 	var silk_r: FontFile = load("res://assets/fonts/Silkscreen-Regular.ttf") as FontFile
 	_silk_reg = FontVariation.new()

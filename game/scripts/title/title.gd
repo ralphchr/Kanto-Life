@@ -54,6 +54,7 @@ var _how_btn: KitIconButton
 var _settings_panel: Control
 var _settings_view: SettingsView
 var _how_panel: Control
+var _how_view: HowToPlayView
 var _credits_panel: Control
 var _time: float = 0.0
 var _jeep_x: float = 250.0
@@ -137,7 +138,7 @@ func _open(panel: Control) -> void:
 	_menu.hide()
 	panel.show()
 	sfx.emit(&"ui_open")
-	var dlg: Control = panel.get_child(1).get_child(0)  # the Dialog panel inside the CenterContainer
+	var dlg: Control = panel.get_child(1).get_child(0) if panel == _credits_panel else panel.get_child(1)
 	dlg.pivot_offset = dlg.get_combined_minimum_size() * 0.5
 	dlg.scale = Vector2(0.92, 0.92)
 	dlg.modulate.a = 0.0
@@ -146,6 +147,8 @@ func _open(panel: Control) -> void:
 	tw.tween_property(dlg, "modulate:a", 1.0, 0.12)
 	if panel == _settings_panel and _settings_view != null:
 		_settings_view.first_focus_control().grab_focus()
+	elif panel == _how_panel and _how_view != null:
+		_how_view.first_focus_control().grab_focus()
 	else:
 		(panel.find_child("Close", true, false) as Button).grab_focus()
 
@@ -308,9 +311,7 @@ func _build_menu() -> void:
 	logo.material = _logo_mat
 	_menu.add_child(logo)
 
-	var pixel: FontVariation = FontVariation.new()
-	pixel.base_font = LogoArt.pixel_font("res://assets/fonts/PixelifySans.ttf")
-	pixel.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600}
+	var pixel: FontFile = LogoArt.pixel_font("res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf")
 
 	_tag = PanelContainer.new()
 	_tag.add_theme_stylebox_override("panel", KantoTheme.box(Color("23807c"), 3, 8))
@@ -456,53 +457,39 @@ func _panel_shell(title: String) -> Array:
 
 
 func _build_settings() -> Control:
-	var shell: Array = _panel_shell("Settings")
-	var body: VBoxContainer = shell[1]
-	var close_btn: Control = (shell[0] as Control).find_child("Close", true, false) as Control
-	if close_btn != null:
-		close_btn.hide()
+	var root: Control = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = ColorRect.new()
+	dim.color = Color(0.08, 0.03, 0.1, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
 	_settings_view = SettingsView.new()
 	_settings_view.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
 	_settings_view.back_pressed.connect(func() -> void:
 		sfx.emit(&"ui_close")
 		hide_panels())
-	body.add_child(_settings_view)
-	return shell[0]
+	root.add_child(_settings_view)
+	add_child(root)
+	root.hide()
+	return root
 
 
 func _build_how_to_play() -> Control:
-	var shell: Array = _panel_shell("How to Play")
-	var body: VBoxContainer = shell[1]
-	var cols: HBoxContainer = HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 22)
-	body.add_child(cols)
-	cols.add_child(KitControlsHelp.new())
-	var acts: VBoxContainer = VBoxContainer.new()
-	acts.add_theme_constant_override("separation", 10)
-	cols.add_child(acts)
-	for a: Array in ACTIVITIES:
-		var line: HBoxContainer = HBoxContainer.new()
-		line.add_theme_constant_override("separation", 12)
-		line.add_child(PixelIcons.rect(a[0], 2))
-		var text: VBoxContainer = VBoxContainer.new()
-		text.add_theme_constant_override("separation", -2)
-		var name_label: Label = Label.new()
-		name_label.text = a[1]
-		text.add_child(name_label)
-		var desc: Label = Label.new()
-		desc.text = a[2]
-		desc.theme_type_variation = &"Hint"
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.custom_minimum_size = Vector2(390, 0)
-		desc.add_theme_constant_override("line_spacing", -2)
-		text.add_child(desc)
-		line.add_child(text)
-		acts.add_child(line)
-	var goal: Label = Label.new()
-	goal.text = "Goal: collect all 30 pogs for your album!"
-	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(goal)
-	return shell[0]
+	var root: Control = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = ColorRect.new()
+	dim.color = Color(0.08, 0.03, 0.1, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	_how_view = HowToPlayView.new()
+	_how_view.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
+	_how_view.back_pressed.connect(func() -> void:
+		sfx.emit(&"ui_close")
+		hide_panels())
+	root.add_child(_how_view)
+	add_child(root)
+	root.hide()
+	return root
 
 
 func _build_credits() -> Control:
@@ -512,7 +499,7 @@ func _build_credits() -> Control:
 	for pair: Array in [
 		["Group Name", "RCB Collectibles"],
 		["Core, Art, and Sound", "Made with all our creativity, our nostalgia, and the wish to be kids again, just one more summer on the kanto."],
-		["Fonts", "Jersey 10, Bungee, Pixelify Sans, and Atkinson Hyperlegible (SIL Open Font License)."],
+		["Fonts", "Jersey 10, Bungee, Pixelify Kanto (modified from Pixelify Sans, SIL Open Font License), and Atkinson Hyperlegible (SIL Open Font License)."],
 		["Engine", "Godot 4, GDExtension"],
 	]:
 		var head: Label = Label.new()

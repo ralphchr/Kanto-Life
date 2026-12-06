@@ -9,7 +9,7 @@ const TAIL_X: float = 30.0
 const INK := Color("2b1d14")
 
 static var _cached_style: StyleBoxTexture = null
-static var _cached_font: FontVariation = null
+static var _cached_font: Font = null
 static var _cached_tail_tex: Texture2D = null
 
 var npc_id: StringName = &"buboy"
@@ -42,14 +42,9 @@ static func _get_bubble_style() -> StyleBoxTexture:
 	return _cached_style
 
 
-static func _get_bubble_font() -> FontVariation:
+static func _get_bubble_font() -> Font:
 	if _cached_font == null:
-		var px_base: FontFile = load("res://assets/fonts/PixelifySans.ttf") as FontFile
-		var wght_tag: int = TextServerManager.get_primary_interface().name_to_tag("wght")
-		var fv := FontVariation.new()
-		fv.base_font = px_base
-		fv.variation_opentype = {wght_tag: 600}
-		_cached_font = fv
+		_cached_font = load("res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf") as FontFile
 	return _cached_font
 
 

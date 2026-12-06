@@ -35,8 +35,11 @@ func _ready() -> void:
 	bar.add_child(_title)
 	_box.add_child(bar)
 	_views = [_build_main(), _build_settings(), _build_controls()]
-	for v: Control in _views:
-		_box.add_child(v)
+	for i: int in range(_views.size()):
+		if i == View.SETTINGS:
+			add_child(_views[i])
+		else:
+			_box.add_child(_views[i])
 	_quit_dialog = KitDialog.new()
 	_quit_dialog.sfx.connect(_sfx)
 	_quit_dialog.confirmed.connect(_on_quit_confirmed)
@@ -119,6 +122,7 @@ func _set_view(v: int, sound: bool = true) -> void:
 	_view = v
 	for i: int in range(_views.size()):
 		_views[i].visible = i == v
+	_panel.visible = (v != View.SETTINGS)
 	_title.text = ["PAUSED", "SETTINGS", "CONTROLS"][v]
 	_panel.reset_size()
 	if sound and v != View.MAIN:
