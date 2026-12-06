@@ -33,13 +33,14 @@ static func _intro() -> Array[Dictionary]:
 	PixelPaint.tint(clouds, Rect2i(0, 0, clouds.get_width(), clouds.get_height()), Color(Color("ffd9a8"), 0.45))
 	return [
 		_layer("sky", [_intro_sky()], 0.0),
-		_layer("clouds", [clouds], 0.15, 0.0, &"scroll"),
-		_layer("far", [_intro_far()], 0.3),
-		_layer("street", [_intro_street()], 0.7),
-		_layer("neighbors", [_neighbors(0), _neighbors(1)], 0.7, 3.0),
-		_layer("flags", [_intro_flags()], 0.9),
-		_layer("jeepney", [_intro_jeep(0), _intro_jeep(1)], 0.0, 8.0, &"depart"),
-		_layer("hero", [_intro_hero()], 1.4),
+		_layer("clouds", [clouds], 0.0),
+		_layer("far", [_intro_far()], 0.0),
+		_layer("street", [_intro_street()], 0.0),
+		_layer("neighbors", [_neighbors(0)], 0.0),
+		_layer("poles", [_intro_poles()], 0.0),
+		_layer("flags", [_intro_flags(0), _intro_flags(1)], 0.0, 2.5),
+		_layer("jeepney", [_intro_jeep(0)], 0.0),
+		_layer("hero", [_intro_hero()], 0.0),
 		_layer("light", [_intro_light()], 0.0, 0.0, &"", true),
 	]
 
@@ -260,7 +261,7 @@ static func _neighbors(pose: int) -> Image:
 	return img
 
 
-static func _intro_flags() -> Image:
+static func _intro_poles() -> Image:
 	var img: Image = _blank()
 	var pole: Color = Color("5a3438")
 	var a: Array[Vector2i] = SceneKit.poste(img, 196, STREET_Y + 16, 178, pole, pole)
@@ -271,10 +272,16 @@ static func _intro_flags() -> Image:
 	SceneKit.wires(img, left, a, wc, 10)
 	SceneKit.wires(img, a, b, wc, 14)
 	SceneKit.wires(img, b, right, wc, 8)
-	SceneKit.banderitas(img, Vector2i(-8, 18), Vector2i(196, 82), 22, 11, 10, pole)
-	SceneKit.banderitas(img, Vector2i(196, 94), Vector2i(556, 70), 34, 12, 8, pole)
-	SceneKit.banderitas(img, Vector2i(196, 128), Vector2i(556, 116), 22, 13, 6, pole)
-	SceneKit.banderitas(img, Vector2i(556, 80), Vector2i(664, 30), 12, 14, 10, pole)
+	return img
+
+
+static func _intro_flags(frame: int = 0) -> Image:
+	var img: Image = _blank()
+	var pole: Color = Color("5a3438")
+	SceneKit.banderitas(img, Vector2i(-8, 18), Vector2i(196, 82), 22, 11, 10, pole, Color(0, 0, 0, 0), frame)
+	SceneKit.banderitas(img, Vector2i(196, 94), Vector2i(556, 70), 34, 12, 8, pole, Color(0, 0, 0, 0), frame)
+	SceneKit.banderitas(img, Vector2i(196, 128), Vector2i(556, 116), 22, 13, 6, pole, Color(0, 0, 0, 0), frame)
+	SceneKit.banderitas(img, Vector2i(556, 80), Vector2i(664, 30), 12, 14, 10, pole, Color(0, 0, 0, 0), frame)
 	return img
 
 
