@@ -50,9 +50,14 @@ public:
     const Vector<int>& betting_history() const;
     void record_bet(int stake_n);
 
-    // Clock & daily state (10 real minutes = 1 day)
+    // Clock & daily state (10 real minutes = 1 day, 9:00 AM to 10:00 PM)
+    static constexpr int kDayStartMinutes = 9 * 60;   // 9:00 AM
+    static constexpr int kDayEndMinutes = 22 * 60;    // 10:00 PM
+    static constexpr float kStartOfDay = 0.0f;        // 9:00 AM
+
     int day() const;
-    float time_of_day() const;         // 0..1, afternoon -> night
+    float time_of_day() const;         // 0..1, 9:00 AM -> 10:00 PM
+    int minute_of_day() const;         // 540..1320 (minutes since midnight)
     void advance_time(float dt_seconds);
     bool is_night() const;
     void sleep_to_dawn();
@@ -74,7 +79,7 @@ private:
     Vector<int> betting_history_;
 
     int day_ = 1;
-    float time_of_day_ = 0.0f;
+    float time_of_day_ = kStartOfDay;
     int patintero_wins_today_ = 0;
     bool buffs_[2]{false, false};
 };
