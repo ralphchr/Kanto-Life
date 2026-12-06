@@ -104,7 +104,7 @@ Make each of these instantly distinguishable by **silhouette first, color second
 
 | id | Who | Design direction |
 |---|---|---|
-| `player` | the kid on summer vacation (fixed protagonist, the player picks only a name) | friendly and neutral so players project onto them: a backpack, a bright orange tee with a small pog print, rolled-up shorts, sneakers worn at the heel, short tousled hair |
+| `player` | the kid on Christmas break (fixed protagonist, the player picks only a name) | friendly and neutral so players project onto them: a backpack, a bright orange tee with a small pog print, rolled-up shorts, sneakers worn at the heel, short tousled hair |
 | `buboy` | newbie pogs kid, 1-3 pog stakes, overeager | the smallest and bounciest: oversized cap worn backward, a missing front tooth grin, a yellow basketball jersey far too big for him, one shoe untied, pockets stuffed with pogs |
 | `tisoy` | steady, reliable pogs kid | solid and calm: stocky build, neat side part, green polo tucked in, glasses, clean tsinelas, a slammer hanging on a string around the neck, a patient smile |
 | `ineng` | sharp, intense rival, plays with a gilid slammer | tall and lean, sharp: long hair in a high ponytail with a red hair tie, red sleeveless top, dark shorts, a confident smirk, arms crossed idle, a tiny scar on the chin |

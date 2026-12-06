@@ -1,6 +1,6 @@
 # Kanto Life
 
-A 2.5D pixel-art Filipino neighborhood sandbox. Walk one kanto street on a summer day, play
+A 2.5D pixel-art Filipino neighborhood sandbox. Walk one kanto street during the Christmas break, play
 **Pogs**, **Patintero**, the **Sari-Sari Store** and **Bunot-Bunot**, and complete a 30-design Pog album.
 
 DSA project: Godot 4.6.2 with all data structures and game rules written from scratch in C++ (GDExtension).

@@ -18,6 +18,7 @@ Everything is drawn in code (pixel art) and synthesized (audio). No outside file
 | Dark green | `#134A30` | green shadow |
 | Cream | `#FFF1D6` | paper, capiz, text panels |
 | Bulb white | `#FFE2A0` | warm white bulbs |
+| Violet | `#6B63D6` | blue-violet parol accent |
 
 Ink for text stays `#2B1D14` (existing). Never put text on a busy decoration: text sits on cream or on a dark panel.
 
