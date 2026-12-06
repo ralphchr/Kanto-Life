@@ -19,6 +19,17 @@ struct ItemEntry {
     int qty = 0;
 };
 
+struct DayWeather {
+    bool has_rain = false;
+    int start_minute = 0;
+    int end_minute = 0;
+};
+
+DayWeather weather_for_day(int day);
+bool is_raining_at(int day, int minute_of_day);
+float rain_amount_at(int day, int minute_of_day);
+float overcast_amount_at(int day, int minute_of_day);
+
 int minutes_for_hits(int hits);
 bool npc_available(const std::string& id, int minute_of_day);
 bool any_activity_available(int minute_of_day);
@@ -71,6 +82,9 @@ public:
     void apply_activity_time(int minutes);
     void set_minute_of_day(int minute);  // debug/test helper in 0..1439
     bool is_night() const;
+    bool is_raining() const;
+    float rain_amount() const;
+    float overcast_amount() const;
     bool curfew_reached() const;
     bool consume_curfew_reached();
     void sleep_to_dawn();

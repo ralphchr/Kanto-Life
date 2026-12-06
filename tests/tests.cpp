@@ -306,6 +306,55 @@ static void test_clock_and_night() {
     }
 }
 
+static void test_rain_schedule() {
+    const kanto::DayWeather day1 = kanto::weather_for_day(1);
+    CHECK(!day1.has_rain, "Day 1 is always sunny");
+
+    int rainy_days = 0;
+    bool prev_rainy = false;
+    bool all_non_adjacent = true;
+    bool all_windows_valid = true;
+    bool all_single_shower = true;
+
+    for (int d = 1; d <= 28; ++d) {
+        const kanto::DayWeather w = kanto::weather_for_day(d);
+        const kanto::DayWeather w_repeat = kanto::weather_for_day(d);
+        if (w.has_rain != w_repeat.has_rain || w.start_minute != w_repeat.start_minute ||
+            w.end_minute != w_repeat.end_minute) {
+            all_single_shower = false;
+        }
+        if (w.has_rain) {
+            ++rainy_days;
+            if (prev_rainy) {
+                all_non_adjacent = false;
+            }
+            const int dur = w.end_minute - w.start_minute;
+            if (w.start_minute < 11 * 60 || w.start_minute > 16 * 60 ||
+                dur < 60 || dur > 120 || w.end_minute > 17 * 60 + 30) {
+                all_windows_valid = false;
+            }
+            int transitions = 0;
+            bool was_rain = false;
+            for (int m = 0; m < kanto::GameState::kMinutesPerDay; ++m) {
+                const bool r = kanto::is_raining_at(d, m);
+                if (r && !was_rain) {
+                    ++transitions;
+                }
+                was_rain = r;
+            }
+            if (transitions != 1) {
+                all_single_shower = false;
+            }
+        }
+        prev_rainy = w.has_rain;
+    }
+
+    CHECK(rainy_days >= 4 && rainy_days <= 8, "28 days have 4..8 rainy days");
+    CHECK(all_non_adjacent, "No two rainy days are adjacent across 28 days");
+    CHECK(all_windows_valid, "All showers start 11:00..16:00, last 60..120m, end before golden hour");
+    CHECK(all_single_shower, "Every rainy day has exactly one deterministic shower");
+}
+
 int main() {
     test_vector();
     test_stack();
@@ -315,6 +364,7 @@ int main() {
     test_pogs_rules();
     test_game_state_integration();
     test_clock_and_night();
+    test_rain_schedule();
 
     std::printf("\nSummary: %d passed, %d failed\n",
                 g_tests_passed, g_tests_failed);
