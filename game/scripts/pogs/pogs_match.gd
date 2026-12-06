@@ -1417,19 +1417,19 @@ func _play_flip_animation(stack_before: PackedInt32Array, outcome: Dictionary,
 		return
 	Engine.time_scale = 1.0
 	_refresh_stack_display()
+	var next_is_player: bool = int(outcome.get("next_turn", 0)) == 0
 	if not is_over:
+		var next_turn_text: String = "Your turn!" if next_is_player else ("%s's turn!" % _opp_name())
 		if flipped.size() > 0:
-			_hint_label.text = ("%s flipped %d pog(s)! Hit again!" % [actor, flipped.size()]) if was_player \
-				else ("%s flipped %d pog(s)! %s hits again!" % [actor, flipped.size(), actor])
+			_hint_label.text = "%s flipped %d pog(s)! %s" % [actor, flipped.size(), next_turn_text]
 		else:
-			_hint_label.text = ("No flips! %s's turn." % _opp_name()) if was_player \
-				else ("%s missed! Your turn." % actor)
+			_hint_label.text = "No flips! %s" % next_turn_text
 	await get_tree().create_timer(1.0).timeout
 	if not is_inside_tree():
 		return
 	if is_over:
 		_enter_result_phase()
-	elif int(outcome.get("next_turn", 0)) == 0:
+	elif next_is_player:
 		_enter_player_aim()
 	else:
 		_enter_opponent_turn()

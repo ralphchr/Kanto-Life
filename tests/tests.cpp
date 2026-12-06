@@ -161,32 +161,37 @@ static void test_pogs_rules() {
     CHECK(m1.is_over() && (m1.player_won_count + m1.opponent_won_count == 6),
           "Match ends when stack is empty and all pogs are accounted for");
 
+    // Strict turn alternation tests (never grants extra turn on flips)
+    int p_pogs5[5] = {1, 2, 3, 4, 5};
+    int o_pogs5[5] = {6, 7, 8, 9, 10};
+    std::mt19937 rng_alt(42u);
     kanto::PogsMatchState turn_state;
     turn_state.turn = kanto::MatchSide::Player;
-    turn_state.stack = kanto::build_stack(p_pogs, 3, o_pogs, 3, rng1);
-    bool saw_keep = false;
-    bool saw_switch = false;
-    for (int i = 0; i < 40 && !turn_state.is_over(); ++i) {
+    turn_state.stack = kanto::build_stack(p_pogs5, 5, o_pogs5, 5, rng_alt);
+    bool always_alternated = true;
+    bool saw_multi_flip_switch = false;
+    bool saw_zero_flip_switch = false;
+    for (int i = 0; i < 60 && !turn_state.is_over(); ++i) {
         kanto::MatchSide before = turn_state.turn;
-        kanto::SlamOutcome step = kanto::resolve_slam(turn_state, {0.5, 0.5}, rng1);
-        if (step.flipped_count > 0) {
-            if (turn_state.turn == before) {
-                saw_keep = true;
-            }
-            if (saw_switch) {
-                break;
-            }
-        } else {
-            if (turn_state.turn != before) {
-                saw_switch = true;
-            }
-            if (saw_keep) {
-                break;
-            }
+        kanto::SlamAttempt att = (i == 0) ? kanto::SlamAttempt{1.0, 1.0} : kanto::SlamAttempt{0.0, 0.0};
+        kanto::SlamOutcome step = kanto::resolve_slam(turn_state, att, rng_alt);
+        kanto::MatchSide expected_next = (before == kanto::MatchSide::Player)
+                                             ? kanto::MatchSide::Opponent
+                                             : kanto::MatchSide::Player;
+        if (turn_state.turn != expected_next) {
+            always_alternated = false;
+        }
+        if (step.flipped_count >= 3 && turn_state.turn == expected_next) {
+            saw_multi_flip_switch = true;
+        }
+        if (step.flipped_count == 0 && turn_state.turn == expected_next) {
+            saw_zero_flip_switch = true;
         }
     }
-    CHECK(saw_keep && saw_switch,
-          "Hitter keeps turn on flip and switches turn when 0 pogs flip");
+    CHECK(always_alternated && turn_state.is_over(),
+          "Turns strictly alternate on every slam through the last slam of the match");
+    CHECK(saw_multi_flip_switch, "Turn passes even after flipping 3+ pogs");
+    CHECK(saw_zero_flip_switch, "Turn passes after flipping 0 pogs");
 }
 
 static void test_game_state_integration() {
