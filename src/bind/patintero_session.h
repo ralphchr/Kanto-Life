@@ -51,7 +51,6 @@ private:
 
     // Session payout tracking (used until GameState exposes patintero_wins_left()).
     int integrated_session_paid_wins_ = 0;
-    bool payout_applied_ = false;
     int last_paid_pesos_ = 0;
     String last_result_text_;
 
@@ -60,7 +59,7 @@ private:
     bool can_pay_today() const;
     int current_wins_left() const;
     int current_pesos() const;
-    void apply_match_payout();
+    void finish_match(int paid_pesos);
 
     Dictionary build_snapshot(const kanto::PatinteroTickEvents* events) const;
     static StringName dir_to_facing(kanto::PatinteroDir dir);

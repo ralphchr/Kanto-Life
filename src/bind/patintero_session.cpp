@@ -41,7 +41,6 @@ void PatinteroSession::setup_fake_session(bool p_ice_candy_buff, int p_fake_wins
     fake_wins_today_ = p_fake_wins_today;
     fake_pesos_ = 50;
     integrated_session_paid_wins_ = 0;
-    payout_applied_ = false;
     last_paid_pesos_ = 0;
     last_result_text_ = "";
 }
@@ -53,7 +52,6 @@ void PatinteroSession::setup_from_game_state(const Ref<KantoGameState>& p_game_s
     }
     game_state_ = p_game_state;
     integrated_session_paid_wins_ = 0;
-    payout_applied_ = false;
     last_paid_pesos_ = 0;
     last_result_text_ = "";
 }
@@ -118,7 +116,6 @@ Dictionary PatinteroSession::start_match(bool p_is_attacker, int p_defender_inde
     kanto::PatinteroRole role = p_is_attacker ? kanto::PatinteroRole::Attacker
                                               : kanto::PatinteroRole::Defender;
     rules_.reset(role, ice_candy, p_defender_index);
-    payout_applied_ = false;
     last_paid_pesos_ = 0;
     last_result_text_ = "";
     return build_snapshot(nullptr);
@@ -130,9 +127,11 @@ Dictionary PatinteroSession::step_tick(int p_input_dir) {
         dir = static_cast<kanto::PatinteroDir>(p_input_dir);
     }
 
-    kanto::PatinteroTickEvents events = rules_.step_tick(dir);
-    if (rules_.is_over() && !payout_applied_) {
-        apply_match_payout();
+    kanto::PatinteroTickEvents events = game_state_.is_valid()
+        ? rules_.step_tick(dir, game_state_->raw())
+        : rules_.step_tick(dir);
+    if (events.match_ended_this_tick) {
+        finish_match(events.paid_pesos);
     }
     return build_snapshot(&events);
 }
@@ -189,35 +188,23 @@ int PatinteroSession::current_pesos() const {
     return fake_pesos_;
 }
 
-void PatinteroSession::apply_match_payout() {
-    payout_applied_ = true;
-    last_paid_pesos_ = 0;
-
-    if (rules_.player_won()) {
-        if (game_state_.is_valid()) {
-            kanto::GameState& gs = game_state_->raw();
-            if (gs.can_pay_patintero()) {
-                gs.earn(kanto::kPatinteroRewardPesos);
-                gs.record_patintero_win();
-                ++integrated_session_paid_wins_;
-                last_paid_pesos_ = kanto::kPatinteroRewardPesos;
-                last_result_text_ = String("You win! +P20");
-            } else {
-                last_result_text_ = String("You win! We're tired, come back tomorrow!");
-            }
-        } else {
-            if (fake_wins_today_ < 3) {
-                fake_pesos_ += kanto::kPatinteroRewardPesos;
-                ++fake_wins_today_;
-                last_paid_pesos_ = kanto::kPatinteroRewardPesos;
-                last_result_text_ = String("You win! +P20");
-            } else {
-                last_result_text_ = String("You win! We're tired, come back tomorrow!");
-            }
-        }
-    } else {
+void PatinteroSession::finish_match(int paid_pesos) {
+    last_paid_pesos_ = paid_pesos;
+    if (!rules_.player_won()) {
         last_result_text_ = "You lose.";
+        return;
     }
+
+    if (game_state_.is_valid()) {
+        if (paid_pesos > 0) {
+            ++integrated_session_paid_wins_;
+        }
+    } else if (fake_wins_today_ < 3) {
+        ++fake_wins_today_;
+        last_paid_pesos_ = kanto::kPatinteroRewardPesos;
+        fake_pesos_ += last_paid_pesos_;
+    }
+    last_result_text_ = last_paid_pesos_ > 0 ? "You win! +P20" : "You win! We're tired, come back tomorrow!";
 }
 
 Dictionary PatinteroSession::build_snapshot(const kanto::PatinteroTickEvents* events) const {

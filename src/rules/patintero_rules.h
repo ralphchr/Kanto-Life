@@ -5,6 +5,8 @@
 
 namespace kanto {
 
+class GameState;
+
 constexpr int kPatinteroCols = 7;
 constexpr int kPatinteroRows = 13;
 constexpr int kPatinteroLineCount = 3;
@@ -90,6 +92,7 @@ struct PatinteroTickEvents {
     bool any_crossed_line = false;
     bool any_reached_top = false;
     bool match_ended_this_tick = false;
+    int paid_pesos = 0;
     int tagged_count = 0;
     int tagged_rows[kPatinteroAttackerCount]{};
     int tagged_cols[kPatinteroAttackerCount]{};
@@ -110,6 +113,9 @@ public:
     // Advances the match by one 150 ms tick:
     // move attackers -> check tags -> move defenders -> check tags -> win/timeout.
     PatinteroTickEvents step_tick(PatinteroDir player_input);
+
+    // Also credits the shared wallet if this tick ends a payable player win.
+    PatinteroTickEvents step_tick(PatinteroDir player_input, GameState& game_state);
 
     // Checks whether a defender at (def.row, def.col) tags an attacker at (att_row, att_col)
     // under the locked line-only same-or-adjacent rule.

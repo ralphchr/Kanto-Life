@@ -1,4 +1,5 @@
 #include "patintero_rules.h"
+#include "game_state.h"
 
 #include <cassert>
 #include <cmath>
@@ -187,6 +188,16 @@ PatinteroTickEvents PatinteroRules::step_tick(PatinteroDir player_input) {
         events.match_ended_this_tick = true;
     }
 
+    return events;
+}
+
+PatinteroTickEvents PatinteroRules::step_tick(PatinteroDir player_input, GameState& game_state) {
+    PatinteroTickEvents events = step_tick(player_input);
+    if (events.match_ended_this_tick && player_won() && game_state.can_pay_patintero()) {
+        game_state.earn(kPatinteroRewardPesos);
+        game_state.record_patintero_win();
+        events.paid_pesos = kPatinteroRewardPesos;
+    }
     return events;
 }
 

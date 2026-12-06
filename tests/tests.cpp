@@ -481,6 +481,46 @@ static void test_patintero_rules() {
     }
 }
 
+static void test_patintero_payout() {
+    kanto::GameState gs;
+    kanto::PatinteroRules rules;
+    const int starting_pesos = gs.pesos();
+
+    // At timeout the defenders win, so changing the player's role gives a win or a loss.
+    auto finish_at_timeout = [&](kanto::PatinteroRole role) {
+        rules.reset(role, false);
+        rules.set_elapsed_ms(kanto::kPatinteroDurationMs - kanto::kPatinteroTickMs);
+        return rules.step_tick(kanto::PatinteroDir::None, gs);
+    };
+
+    auto tick = finish_at_timeout(kanto::PatinteroRole::Defender);
+    CHECK(rules.player_won() && tick.paid_pesos == 20 && gs.pesos() == starting_pesos + 20,
+          "Patintero first win pays P20 into the shared wallet");
+
+    tick = rules.step_tick(kanto::PatinteroDir::None, gs);
+    CHECK(!tick.match_ended_this_tick && tick.paid_pesos == 0 && gs.pesos() == starting_pesos + 20,
+          "Patintero ticking a finished win again pays nothing");
+
+    tick = finish_at_timeout(kanto::PatinteroRole::Attacker);
+    CHECK(rules.is_over() && !rules.player_won() && tick.paid_pesos == 0 &&
+              gs.pesos() == starting_pesos + 20,
+          "Patintero loss between wins leaves the wallet unchanged");
+
+    tick = finish_at_timeout(kanto::PatinteroRole::Defender);
+    CHECK(rules.player_won() && tick.paid_pesos == 20 && gs.pesos() == starting_pesos + 40 &&
+              gs.can_pay_patintero(),
+          "Patintero second win pays P20 with one paid win still available");
+
+    tick = finish_at_timeout(kanto::PatinteroRole::Defender);
+    CHECK(rules.player_won() && tick.paid_pesos == 20 && gs.pesos() == starting_pesos + 60 &&
+              !gs.can_pay_patintero(),
+          "Patintero third win pays P20 and uses the last daily payout");
+
+    tick = finish_at_timeout(kanto::PatinteroRole::Defender);
+    CHECK(rules.player_won() && tick.paid_pesos == 0 && gs.pesos() == starting_pesos + 60,
+          "Patintero fourth win pays nothing");
+}
+
 int main() {
     test_vector();
     test_stack();
@@ -490,6 +530,7 @@ int main() {
     test_fixed_array();
     test_grid();
     test_patintero_rules();
+    test_patintero_payout();
 
     std::printf("\nSummary: %d passed, %d failed\n", g_tests_passed, g_tests_failed);
     return g_tests_failed == 0 ? 0 : 1;
