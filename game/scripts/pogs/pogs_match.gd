@@ -92,6 +92,7 @@ var _flip_counter_label: Label
 var _flip_tick_stream: AudioStreamWAV = null
 var _flip_counter_tween: Tween = null
 var _confetti: _ConfettiLayer = null
+var _challenge_ui: PogsChallengeUi = null
 var _album_before: Dictionary = {}
 var _newest_unlocked_id: int = 0
 var _revealing: bool = false
@@ -293,6 +294,17 @@ func _build_ui() -> void:
 	_tray_opp = opp_box[2]
 	_confetti = _ConfettiLayer.new()
 	add_child(_confetti)
+	_challenge_ui = PogsChallengeUi.new()
+	_challenge_ui.opponent_selected.connect(func(idx: int) -> void:
+		_sound(&"ui_click")
+		_setup_standalone(idx))
+	_challenge_ui.stake_selected.connect(func(n: int) -> void:
+		_sound(&"ui_click")
+		_stake_spin.value = n
+		_refresh_stake_chips()
+		_sync_challenge_ui())
+	_challenge_ui.challenge_pressed.connect(_on_confirm_stake_pressed)
+	add_child(_challenge_ui)
 
 
 ## Returns [panel, header label, flow container] for a "won pogs" tray.
@@ -604,6 +616,8 @@ func _show_only_panel(active: Control) -> void:
 	_stage_frame.visible = show_stage
 	if not show_stage and _flip_counter_panel != null:
 		_flip_counter_panel.visible = false
+	if _challenge_ui != null:
+		_challenge_ui.visible = (active == _stake_panel)
 	_pop(active)
 
 
@@ -754,6 +768,30 @@ func _enter_stake_phase() -> void:
 	_stage.set_aim_preview(Vector2.ZERO, false)
 	_show_only_panel(_stake_panel)
 	_refresh_stack_display()
+	_sync_challenge_ui()
+
+
+func _sync_challenge_ui(err_msg: String = "") -> void:
+	if _challenge_ui == null or _session == null:
+		return
+	var info: Dictionary = _session.call("get_opponent_info", _opponent_index)
+	var summary: Dictionary = _session.call("get_match_summary")
+	var p_won: PackedInt32Array = summary.get("player_won", PackedInt32Array())
+	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
+	_challenge_ui.update_state(
+		_opponent_index,
+		int(_stake_spin.value),
+		int(info.get("min_stake", 1)),
+		int(info.get("max_stake", 3)),
+		int(info.get("player_bag_count", 0)),
+		int(info.get("opponent_bag_count", 0)),
+		_opp_name(),
+		String(info.get("template", "newbie")),
+		_tr_cpp(String(info.get("challenge_splash", "Challenges you!"))),
+		p_won,
+		o_won,
+		err_msg
+	)
 
 
 func _refresh_stake_chips() -> void:
@@ -787,12 +825,15 @@ func _on_confirm_stake_pressed() -> void:
 	var check: Dictionary = _session.call("check_stake", _stake_n)
 	if not bool(check.get("ok", false)):
 		_sound(&"ui_confirm")
-		_stake_error.text = _tr_cpp(String(check.get("reason", "Invalid stake")))
+		var err_s: String = _tr_cpp(String(check.get("reason", "Invalid stake")))
+		_stake_error.text = err_s
+		_sync_challenge_ui(err_s)
 		_pop(_stake_error)
 		return
 	if not bool(_session.call("start_match", _stake_n)):
 		_sound(&"ui_confirm")
 		_stake_error.text = "Could not start match."
+		_sync_challenge_ui("Could not start match.")
 		return
 	_snapshot_album_before()
 	_sound(&"pogs_shuffle")
