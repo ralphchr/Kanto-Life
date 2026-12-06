@@ -110,9 +110,9 @@ func _ready() -> void:
 	_back_btn.size = Vector2(337, 112)
 	_back_btn.stretch_mode = TextureButton.STRETCH_KEEP
 	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
-	_back_btn.texture_hover = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
-	_back_btn.texture_focused = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
-	_back_btn.texture_pressed = load(SHARED_DIR + "btn_back_pressed.png") as Texture2D
+	_back_btn.texture_hover = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_hover.png") as Texture2D)
+	_back_btn.texture_focused = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_hover.png") as Texture2D)
+	_back_btn.texture_pressed = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_pressed.png") as Texture2D, XmasArt.DEEP_GOLD)
 	_back_btn.focus_mode = Control.FOCUS_ALL
 	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_back_btn.pressed.connect(func() -> void:

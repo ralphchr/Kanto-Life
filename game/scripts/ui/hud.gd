@@ -27,6 +27,7 @@ var _buttons: HudButtons = null
 var _interact_prompt: HBoxContainer = null
 var _interact_label: Label = null
 var _toast: KitToast = null
+var _xmas: XmasFrame = null
 
 var _base_ls: LabelSettings = null
 var _fade_tween: Tween = null
@@ -67,6 +68,7 @@ func _ready() -> void:
 	_build_top_right()
 	_build_hotbar()
 	_build_interact_prompt()
+	_xmas = XmasFrame.attach_hud(self, Vector2(1465.0, 72.0))
 
 	_toast = KitToast.new()
 	_toast.sfx.connect(func(id: StringName) -> void: SoundBank.play_sfx(id, self))
@@ -323,6 +325,8 @@ func update_summary(s: Dictionary) -> void:
 		_clock_label.text = "%d:%02d %s" % [h12, minute, "PM" if h24 >= 12 else "AM"]
 	if _day_label != null:
 		_day_label.text = "DAY %d · %s" % [int(s.get("day", 1)), phase]
+	if _xmas != null:
+		_xmas.night = 1.0 if night else (0.6 if minutes >= 17 * 60 + 30 else 0.0)
 
 	if _coin_label != null:
 		_coin_label.text = str(int(s.get("pesos", 0)))
