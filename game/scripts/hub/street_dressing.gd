@@ -42,6 +42,10 @@ func _ready() -> void:
 	_xmas = XmasStreet.new()
 	_xmas.name = "Christmas"
 	add_child(_xmas)
+	var carolers: XmasCarolers = XmasCarolers.new()
+	carolers.name = "XmasCarolers"
+	add_child(carolers)
+	carolers.setup(_spot_x(spots, &"store"))
 
 	set_sunset_or_night(false)
 	await get_tree().process_frame

@@ -17,6 +17,8 @@ const IDS: Array[StringName] = [
 	&"store_bag", &"bunot_shuffle", &"bunot_unfold", &"pila_shuffle", &"bunot_sayang", &"pat_whistle_start", &"pat_whistle_end",
 	&"amb_day", &"amb_night", &"amb_videoke",
 	&"ui_error", &"ui_coin", &"pat_dash",
+	# christmas street: kids singing (no words), a tin-can tambourine, a sparkler
+	&"xmas_caroling", &"xmas_tambourine", &"xmas_sparkler",
 ]
 
 
@@ -75,6 +77,12 @@ static func length(id: StringName) -> float:
 			return 0.5
 		&"pat_dash":
 			return 0.26
+		&"xmas_caroling":
+			return 3.2
+		&"xmas_tambourine":
+			return 0.7
+		&"xmas_sparkler":
+			return 1.6
 	return 1.0
 
 
@@ -98,6 +106,19 @@ static func build(id: StringName, b: PackedFloat32Array) -> void:
 		_step(s.get_slice("_", 1), b)
 		return
 	match id:
+		&"xmas_caroling":
+			_caroling(b)
+		&"xmas_tambourine":
+			for k: int in range(5):
+				var t0: float = float(k) * 0.07
+				SfxVoices.modal(b, t0, _p([5200.0, 6900.0, 8300.0]), _p([1.0, 0.7, 0.5]), _p([0.05, 0.04, 0.03]), 0.4 - k * 0.04)
+				SfxVoices.bandnoise(b, t0, 0.05, 0.3, 6000.0, 7000.0, 1.0, 0.002, 0.03)
+			SfxVoices.modal(b, 0.0, _p([420.0, 880.0]), _p([1.0, 0.4]), _p([0.04, 0.03]), 0.3)
+		&"xmas_sparkler":
+			for k: int in range(46):
+				var t1: float = SfxVoices.rng.randf() * 1.4
+				SfxVoices.bandnoise(b, t1, 0.012, 0.2 + 0.4 * SfxVoices.rng.randf(), 4000.0 + SfxVoices.rng.randf() * 3000.0, 6000.0, 1.0, 0.001, 0.006)
+			SfxVoices.bandnoise(b, 0.0, 1.5, 0.08, 3500.0, 3000.0, 0.8, 0.1, 0.5)
 		&"door_creak":
 			_door_creak(b)
 		&"tricycle_pass":
@@ -447,3 +468,15 @@ static func _karaoke(b: PackedFloat32Array, vocal: float, backing: float, claps:
 			var tc: float = t_start + 0.66 * (1.0 + k * 1.5) + r.randf() * 0.04
 			for c: int in range(3):
 				SfxVoices.bandnoise(b, tc + c * (0.008 + r.randf() * 0.01), 0.03, claps * 0.7, 1500.0, 1500.0, 1.2, 0.001, 0.015)
+
+
+## Three kids humming a little made-up tune on "la" and "oh" (an original melody, no words).
+static func _caroling(b: PackedFloat32Array) -> void:
+	var tune: Array = [392.0, 440.0, 494.0, 587.0, 494.0, 440.0, 392.0, 330.0, 392.0]
+	var vowels: Array[StringName] = [&"a", &"o", &"a", &"o", &"a", &"o", &"a", &"o", &"a"]
+	for voice: int in range(3):
+		var lift: float = [1.0, 1.0, 2.0][voice]
+		var late: float = voice * 0.03
+		for k: int in range(tune.size()):
+			var f: float = float(tune[k]) * lift
+			SfxVoices.vowel(b, late + k * 0.33, 0.3, 0.22, f, f, vowels[k], 0.04, 0.08, 5.5 + voice, 0.015)
