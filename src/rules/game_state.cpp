@@ -149,6 +149,15 @@ float GameState::time_of_day() const {
     return time_of_day_;
 }
 
+int GameState::minute_of_day() const {
+    const int span = kDayEndMinutes - kDayStartMinutes;
+    int mins = kDayStartMinutes + static_cast<int>(time_of_day_ * static_cast<float>(span) + 0.0001f);
+    if (mins > kDayEndMinutes) {
+        mins = kDayEndMinutes;
+    }
+    return mins;
+}
+
 void GameState::advance_time(float dt_seconds) {
     if (dt_seconds <= 0.0f) {
         return;
@@ -165,7 +174,7 @@ bool GameState::is_night() const {
 
 void GameState::sleep_to_dawn() {
     ++day_;
-    time_of_day_ = 0.0f;
+    time_of_day_ = kStartOfDay;
     patintero_wins_today_ = 0;
 
     // NPC kids below their minimum stake get +3 commons at dawn (BRIEF §4).

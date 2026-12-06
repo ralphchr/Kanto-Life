@@ -204,10 +204,15 @@ static void test_game_state_integration() {
     CHECK(gs.album_has(29) && gs.album_count() == 7, "add_pog stamps album");
     CHECK(gs.remove_pog(29) && gs.album_has(29), "remove_pog never un-stamps album");
 
+    CHECK(gs.time_of_day() == kanto::GameState::kStartOfDay && gs.minute_of_day() == 540,
+          "GameState starts at 9:00 AM (540 minutes)");
+
     gs.opponent_bag(kanto::OpponentId::Buboy).clear();
     gs.sleep_to_dawn();
     CHECK(gs.day() == 2 && gs.opponent_bag(kanto::OpponentId::Buboy).size() == 3,
           "sleep_to_dawn advances day and gives broke NPC +3 commons");
+    CHECK(gs.time_of_day() == kanto::GameState::kStartOfDay && gs.minute_of_day() == 540,
+          "sleep_to_dawn resets next day to 9:00 AM");
 }
 
 int main() {

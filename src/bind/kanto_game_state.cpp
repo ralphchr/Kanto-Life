@@ -10,6 +10,7 @@ void KantoGameState::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_album_count"), &KantoGameState::get_album_count);
     ClassDB::bind_method(D_METHOD("get_day"), &KantoGameState::get_day);
     ClassDB::bind_method(D_METHOD("get_time_of_day"), &KantoGameState::get_time_of_day);
+    ClassDB::bind_method(D_METHOD("get_minute_of_day"), &KantoGameState::get_minute_of_day);
     ClassDB::bind_method(D_METHOD("is_night"), &KantoGameState::is_night);
     ClassDB::bind_method(D_METHOD("advance_time", "dt_seconds"), &KantoGameState::advance_time);
     ClassDB::bind_method(D_METHOD("sleep_to_dawn"), &KantoGameState::sleep_to_dawn);
@@ -44,6 +45,10 @@ float KantoGameState::get_time_of_day() const {
     return state_.time_of_day();
 }
 
+int KantoGameState::get_minute_of_day() const {
+    return state_.minute_of_day();
+}
+
 bool KantoGameState::is_night() const {
     return state_.is_night();
 }
@@ -63,6 +68,7 @@ Dictionary KantoGameState::get_hud_summary() const {
     d["album_count"] = state_.album_count();
     d["day"] = state_.day();
     d["time_of_day"] = state_.time_of_day();
+    d["minute_of_day"] = state_.minute_of_day();
     d["is_night"] = state_.is_night();
     return d;
 }

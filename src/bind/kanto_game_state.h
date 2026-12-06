@@ -25,6 +25,7 @@ public:
     int get_album_count() const;
     int get_day() const;
     float get_time_of_day() const;
+    int get_minute_of_day() const;
     bool is_night() const;
     void advance_time(float p_dt_seconds);
     void sleep_to_dawn();

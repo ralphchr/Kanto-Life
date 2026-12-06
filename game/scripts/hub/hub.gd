@@ -63,6 +63,8 @@ func _ready() -> void:
 	_street_sounds = StreetSounds.new()
 	add_child(_street_sounds)
 	_apply_soundscape(false)
+	if _game_state != null and _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
+		_day_lighting.call("apply_time_of_day", float(_game_state.call("get_time_of_day")))
 	UiSettings.load_and_apply.call_deferred(false, get_tree())
 	_refresh_hud()
 

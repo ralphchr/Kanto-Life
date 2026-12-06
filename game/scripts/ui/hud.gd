@@ -285,11 +285,11 @@ func show_toast(text: String, icon_name: String = "", tone: StringName = &"norma
 func update_summary(s: Dictionary) -> void:
 	var night: bool = bool(s.get("is_night", false))
 	var t: float = clampf(float(s.get("time_of_day", 0.0)), 0.0, 1.0)
-	var phase: String = "Night" if night else ("Sunset" if t >= SUNSET_AT else "Afternoon")
-	var minutes: int = 15 * 60 + int(t * 360.0)
+	var minutes: int = int(s.get("minute_of_day", 540))
 	var h24: int = minutes / 60
 	var minute: int = minutes % 60
 	var h12: int = (h24 - 1) % 12 + 1
+	var phase: String = "Night" if night else ("Sunset" if t >= SUNSET_AT else ("Morning" if h24 < 12 else "Afternoon"))
 	if _hour_hand != null:
 		_hour_hand.rotation_degrees = (h24 % 12 + minute / 60.0) * 30.0
 	if _minute_hand != null:
