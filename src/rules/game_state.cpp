@@ -1,12 +1,115 @@
 #include "game_state.h"
 
+#include <random>
+
 namespace kanto {
 
 namespace {
 constexpr float kDayLengthSeconds = 600.0f;  // 10 real minutes = 9:00 AM to 10:00 PM (BRIEF §4)
 constexpr float kPlayableSpanMinutes =
     static_cast<float>(GameState::kDayEndMinutes - GameState::kDayStartMinutes);
+constexpr int kRainFadeMinutes = 10;
+constexpr int kOvercastLeadMinutes = 45;
+constexpr int kOvercastClearMinutes = 20;
+
+void week_rain_days(int week, int& out_a, int& out_b) {
+    int min_a = (week <= 0) ? 1 : 0;
+    if (week > 0) {
+        int prev_a = 0;
+        int prev_b = 0;
+        week_rain_days(week - 1, prev_a, prev_b);
+        if (prev_b == 6) {
+            min_a = 1;
+        }
+    }
+    int pairs_a[21]{};
+    int pairs_b[21]{};
+    int count = 0;
+    for (int a = min_a; a <= 4; ++a) {
+        for (int b = a + 2; b <= 6; ++b) {
+            pairs_a[count] = a;
+            pairs_b[count] = b;
+            ++count;
+        }
+    }
+    std::mt19937 rng(0x5241494Eu ^ static_cast<unsigned int>(week * 7919 + 17));
+    std::uniform_int_distribution<int> pick(0, count - 1);
+    const int idx = pick(rng);
+    out_a = pairs_a[idx];
+    out_b = pairs_b[idx];
+}
 }  // namespace
+
+DayWeather weather_for_day(int day) {
+    DayWeather w;
+    if (day <= 1) {
+        return w;  // Day 1 is always sunny
+    }
+    const int week = (day - 1) / 7;
+    const int dow = (day - 1) % 7;
+    int rain_a = -1;
+    int rain_b = -1;
+    week_rain_days(week, rain_a, rain_b);
+    if (dow != rain_a && dow != rain_b) {
+        return w;
+    }
+    std::mt19937 rng(0x4B414E54u ^ static_cast<unsigned int>(day * 104729));
+    std::uniform_int_distribution<int> dur_dist(60, 120);
+    const int duration = dur_dist(rng);
+    const int max_start = 16 * 60;  // 16:00
+    const int latest_for_golden_hour = (17 * 60 + 30) - duration;
+    const int hi_start = latest_for_golden_hour < max_start ? latest_for_golden_hour : max_start;
+    std::uniform_int_distribution<int> start_dist(11 * 60, hi_start);
+    w.has_rain = true;
+    w.start_minute = start_dist(rng);
+    w.end_minute = w.start_minute + duration;
+    return w;
+}
+
+bool is_raining_at(int day, int minute_of_day) {
+    const DayWeather w = weather_for_day(day);
+    return w.has_rain && minute_of_day >= w.start_minute && minute_of_day < w.end_minute;
+}
+
+float rain_amount_at(int day, int minute_of_day) {
+    const DayWeather w = weather_for_day(day);
+    if (!w.has_rain || minute_of_day < w.start_minute || minute_of_day >= w.end_minute) {
+        return 0.0f;
+    }
+    const int since_start = minute_of_day - w.start_minute;
+    const int until_end = w.end_minute - minute_of_day;
+    float amt = 1.0f;
+    if (since_start < kRainFadeMinutes) {
+        amt = static_cast<float>(since_start + 1) / static_cast<float>(kRainFadeMinutes);
+    } else if (until_end < kRainFadeMinutes) {
+        amt = static_cast<float>(until_end) / static_cast<float>(kRainFadeMinutes);
+    }
+    if (amt < 0.0f) {
+        amt = 0.0f;
+    } else if (amt > 1.0f) {
+        amt = 1.0f;
+    }
+    return amt;
+}
+
+float overcast_amount_at(int day, int minute_of_day) {
+    const DayWeather w = weather_for_day(day);
+    if (!w.has_rain) {
+        return 0.0f;
+    }
+    if (minute_of_day >= w.start_minute && minute_of_day < w.end_minute) {
+        return 1.0f;
+    }
+    if (minute_of_day >= w.start_minute - kOvercastLeadMinutes && minute_of_day < w.start_minute) {
+        return static_cast<float>(minute_of_day - (w.start_minute - kOvercastLeadMinutes)) /
+               static_cast<float>(kOvercastLeadMinutes);
+    }
+    if (minute_of_day >= w.end_minute && minute_of_day < w.end_minute + kOvercastClearMinutes) {
+        return 1.0f - static_cast<float>(minute_of_day - w.end_minute) /
+                          static_cast<float>(kOvercastClearMinutes);
+    }
+    return 0.0f;
+}
 
 int minutes_for_hits(int hits) {
     if (hits < 10) {
@@ -258,6 +361,18 @@ void GameState::set_minute_of_day(int minute) {
 bool GameState::is_night() const {
     const int mins = minute_of_day();
     return mins >= kNightStartMinutes || mins < kNightEndMinutes;
+}
+
+bool GameState::is_raining() const {
+    return is_raining_at(day_, minute_of_day());
+}
+
+float GameState::rain_amount() const {
+    return rain_amount_at(day_, minute_of_day());
+}
+
+float GameState::overcast_amount() const {
+    return overcast_amount_at(day_, minute_of_day());
 }
 
 bool GameState::curfew_reached() const {

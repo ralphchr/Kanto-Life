@@ -152,7 +152,7 @@ func _sleep() -> void:
 		_game_state.call("sleep_to_dawn")
 		_day_lighting.call("apply_time_of_day", float(_game_state.call("get_time_of_day")))
 		_refresh_hud()
-	_hud.call("show_toast", "Good morning! A new day on the Kanto.", "sun", &"good")
+	_hud.call("show_toast", "Good morning! It looks like rain this afternoon." if (_game_state != null and bool(_game_state.call("get_weather_for_day", int(_game_state.call("get_day"))).get("has_rain", false))) else "Good morning! A new day on the Kanto.", "sun", &"good")
 	SoundBank.play_sfx(&"dawn_chime", self)
 	await fx.play_out(&"fade")
 	fx.queue_free()
@@ -306,6 +306,8 @@ func _on_map_button_pressed() -> void:
 func _on_pause_visibility_changed() -> void:
 	if _pause_menu == null or _hud == null:
 		return
+	if _weather != null:
+		_weather.set_blocked(_pause_menu.visible or _in_activity)
 	if _pause_menu.visible:
 		_hud.call("set_hud_visible", false)
 	elif not _in_activity:
@@ -384,6 +386,11 @@ func _refresh_hud() -> void:
 		if night:
 			SoundBank.play_sfx(&"night_fall", self)
 		_apply_soundscape(night)
+	if _weather != null:
+		_weather.apply_schedule(
+			bool(s.get("is_raining", false)),
+			float(s.get("rain_amount", 0.0)),
+			float(s.get("overcast_amount", 0.0)))
 	if _current_spot != null and not _in_activity:
 		_update_interact_prompt()
 

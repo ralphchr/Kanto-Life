@@ -12,6 +12,12 @@ void KantoGameState::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_time_of_day"), &KantoGameState::get_time_of_day);
     ClassDB::bind_method(D_METHOD("get_minute_of_day"), &KantoGameState::get_minute_of_day);
     ClassDB::bind_method(D_METHOD("is_night"), &KantoGameState::is_night);
+    ClassDB::bind_method(D_METHOD("is_raining"), &KantoGameState::is_raining);
+    ClassDB::bind_method(D_METHOD("get_rain_amount"), &KantoGameState::get_rain_amount);
+    ClassDB::bind_method(D_METHOD("get_overcast_amount"), &KantoGameState::get_overcast_amount);
+    ClassDB::bind_method(D_METHOD("get_weather_for_day", "day"), &KantoGameState::get_weather_for_day);
+    ClassDB::bind_method(D_METHOD("is_raining_at", "day", "minute"), &KantoGameState::is_raining_at);
+    ClassDB::bind_method(D_METHOD("get_rain_amount_at", "day", "minute"), &KantoGameState::get_rain_amount_at);
     ClassDB::bind_method(D_METHOD("is_npc_available", "id"), &KantoGameState::is_npc_available);
     ClassDB::bind_method(D_METHOD("is_npc_available_at", "id", "minute"), &KantoGameState::is_npc_available_at);
     ClassDB::bind_method(D_METHOD("any_activity_available"), &KantoGameState::any_activity_available);
@@ -60,6 +66,35 @@ int KantoGameState::get_minute_of_day() const {
 
 bool KantoGameState::is_night() const {
     return state_.is_night();
+}
+
+bool KantoGameState::is_raining() const {
+    return state_.is_raining();
+}
+
+float KantoGameState::get_rain_amount() const {
+    return state_.rain_amount();
+}
+
+float KantoGameState::get_overcast_amount() const {
+    return state_.overcast_amount();
+}
+
+Dictionary KantoGameState::get_weather_for_day(int p_day) const {
+    const kanto::DayWeather w = kanto::weather_for_day(p_day);
+    Dictionary d;
+    d["has_rain"] = w.has_rain;
+    d["start_minute"] = w.start_minute;
+    d["end_minute"] = w.end_minute;
+    return d;
+}
+
+bool KantoGameState::is_raining_at(int p_day, int p_minute) const {
+    return kanto::is_raining_at(p_day, p_minute);
+}
+
+float KantoGameState::get_rain_amount_at(int p_day, int p_minute) const {
+    return kanto::rain_amount_at(p_day, p_minute);
 }
 
 bool KantoGameState::is_npc_available(const String& p_id) const {
@@ -116,6 +151,9 @@ Dictionary KantoGameState::get_hud_summary() const {
     d["time_of_day"] = state_.time_of_day();
     d["minute_of_day"] = state_.minute_of_day();
     d["is_night"] = state_.is_night();
+    d["is_raining"] = state_.is_raining();
+    d["rain_amount"] = state_.rain_amount();
+    d["overcast_amount"] = state_.overcast_amount();
     d["curfew_reached"] = state_.curfew_reached();
     return d;
 }

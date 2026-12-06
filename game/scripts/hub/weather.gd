@@ -5,11 +5,6 @@ extends Node3D
 
 signal rain_changed(active: bool)
 
-const RAIN_MIN_SEC: float = 20.0
-const RAIN_MAX_SEC: float = 40.0
-const DRY_MIN_SEC: float = 45.0
-const DRY_MAX_SEC: float = 85.0
-const FADE_RATE: float = 0.45
 const FIREFLY_COUNT: int = 20
 const RIPPLE_COUNT: int = 12
 const PUDDLE_SPOTS: Array[Vector3] = [
@@ -30,7 +25,8 @@ const FIREFLY_ZONES: Array[Vector3] = [
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _rain_target: bool = false
 var _rain_amount: float = 0.0
-var _phase_timer: float = 35.0
+var _overcast_amount: float = 0.0
+var _forced_rain: bool = false
 var _thunder_timer: float = 10.0
 var _blocked: bool = false
 var _is_night: bool = false
@@ -61,7 +57,6 @@ func setup(day_lighting: Node, ambient_audio: Node) -> void:
 
 func _ready() -> void:
 	_rng.seed = 2027
-	_phase_timer = _rng.randf_range(DRY_MIN_SEC, DRY_MAX_SEC)
 	_build_rain_particles()
 	_build_puddles_and_ripples()
 	_build_fireflies()
@@ -70,6 +65,8 @@ func _ready() -> void:
 
 func set_blocked(blocked: bool) -> void:
 	_blocked = blocked
+	if _rain_audio != null and blocked and _rain_audio.playing:
+		_rain_audio.stop()
 
 
 func set_night(night_on: bool) -> void:
@@ -81,14 +78,25 @@ func set_night(night_on: bool) -> void:
 
 
 func force_rain(on: bool, instant: bool = false) -> void:
+	_forced_rain = on
 	_set_rain(on)
 	if instant:
 		_rain_amount = 1.0 if on else 0.0
+		_overcast_amount = _rain_amount
 		_apply_rain_visuals()
 
 
 func is_raining() -> bool:
 	return _rain_target
+
+
+func apply_schedule(raining: bool, rain_amt: float, overcast_amt: float) -> void:
+	if _forced_rain:
+		return
+	_set_rain(raining)
+	_rain_amount = clampf(rain_amt, 0.0, 1.0)
+	_overcast_amount = clampf(overcast_amt, 0.0, 1.0)
+	_apply_rain_visuals()
 
 
 func _set_rain(on: bool) -> void:
@@ -97,28 +105,21 @@ func _set_rain(on: bool) -> void:
 	_rain_target = on
 	rain_changed.emit(on)
 	if on:
-		_phase_timer = _rng.randf_range(RAIN_MIN_SEC, RAIN_MAX_SEC)
 		_thunder_timer = _rng.randf_range(6.0, 14.0)
-		SoundBank.duck_music(-4.5, _phase_timer)
-		if _rain_audio != null and not _rain_audio.playing:
+		SoundBank.duck_music(-4.5, 45.0)
+		if _rain_audio != null and not _blocked and not _rain_audio.playing:
 			_rain_audio.play()
 	else:
-		_phase_timer = _rng.randf_range(DRY_MIN_SEC, DRY_MAX_SEC)
+		SoundBank.duck_music(0.0, 0.5)
 
 
 func _process(delta: float) -> void:
+	if _blocked:
+		return
 	_time += delta
-	if not _blocked and not _is_night:
-		_phase_timer -= delta
-		if _phase_timer <= 0.0:
-			_set_rain(not _rain_target)
-
-	var target: float = 1.0 if _rain_target else 0.0
-	if not is_equal_approx(_rain_amount, target):
-		_rain_amount = move_toward(_rain_amount, target, FADE_RATE * delta)
 	_apply_rain_visuals()
 
-	if _rain_target and not _blocked:
+	if _rain_target:
 		_thunder_timer -= delta
 		if _thunder_timer <= 0.0:
 			_thunder_timer = _rng.randf_range(10.0, 20.0)
@@ -130,7 +131,7 @@ func _process(delta: float) -> void:
 
 func _apply_rain_visuals() -> void:
 	if _day_lighting != null and _day_lighting.has_method("set_weather_tint"):
-		_day_lighting.call("set_weather_tint", _rain_amount)
+		_day_lighting.call("set_weather_tint", maxf(_rain_amount, _overcast_amount * 0.65))
 
 	var active: bool = _rain_amount > 0.01
 	if _rain_particles != null:
