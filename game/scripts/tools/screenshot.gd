@@ -32,6 +32,9 @@ func _run() -> void:
 	if args.has("demo") and scene.has_method("demo"):
 		scene.call("demo")
 	_street_args(scene, args)
+	for arg: String in args:
+		if arg.begins_with("call=") and scene.has_method(arg.substr(5)):
+			scene.call(arg.substr(5))  # for example call=open (pause menu)
 	for i: int in range(frames):
 		await process_frame
 	await RenderingServer.frame_post_draw
