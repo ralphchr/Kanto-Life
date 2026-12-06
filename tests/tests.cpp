@@ -222,6 +222,12 @@ static void test_game_state_integration() {
     CHECK(gs.minute_of_day() == 560, "apply_activity_time(0) makes no change");
     gs.apply_activity_time(10000);
     CHECK(gs.minute_of_day() == kanto::GameState::kDayEndMinutes, "apply_activity_time clamps at 10:00 PM");
+    CHECK(gs.curfew_reached() && gs.consume_curfew_reached(),
+          "Curfew triggers once when apply_activity_time crosses 10:00 PM");
+    CHECK(!gs.curfew_reached() && !gs.consume_curfew_reached(),
+          "Curfew does not fire twice on the same day");
+    gs.advance_time(60.0f);
+    CHECK(!gs.curfew_reached(), "Further advance_time on same day does not retrigger curfew");
 
     gs.opponent_bag(kanto::OpponentId::Buboy).clear();
     gs.sleep_to_dawn();
@@ -229,6 +235,20 @@ static void test_game_state_integration() {
           "sleep_to_dawn advances day and gives broke NPC +3 commons");
     CHECK(gs.time_of_day() == kanto::GameState::kStartOfDay && gs.minute_of_day() == 540,
           "sleep_to_dawn resets next day to 9:00 AM");
+    CHECK(!gs.curfew_reached(), "sleep_to_dawn clears curfew for next day");
+    gs.advance_time(600.0f);
+    CHECK(gs.curfew_reached() && gs.consume_curfew_reached(),
+          "Curfew triggers again on day 2 when advance_time reaches 10:00 PM");
+    gs.set_minute_of_day(1310);  // 9:50 PM
+    gs.apply_activity_time(20);
+    CHECK(!gs.curfew_reached(), "Curfew still cannot fire twice on day 2");
+
+    kanto::GameState gs_jump;
+    gs_jump.set_minute_of_day(1310);  // 9:50 PM
+    CHECK(!gs_jump.curfew_reached(), "9:50 PM is before curfew");
+    gs_jump.apply_activity_time(20);
+    CHECK(gs_jump.curfew_reached() && gs_jump.consume_curfew_reached(),
+          "9:50 PM + 20 min jump triggers curfew");
 }
 
 int main() {

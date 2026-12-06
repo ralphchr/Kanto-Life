@@ -168,6 +168,13 @@ int GameState::minute_of_day() const {
     return mins;
 }
 
+void GameState::check_curfew() {
+    if (!curfew_triggered_today_ && time_of_day_ >= 1.0f) {
+        curfew_triggered_today_ = true;
+        curfew_pending_ = true;
+    }
+}
+
 void GameState::advance_time(float dt_seconds) {
     if (dt_seconds <= 0.0f) {
         return;
@@ -176,6 +183,7 @@ void GameState::advance_time(float dt_seconds) {
     if (time_of_day_ > 1.0f) {
         time_of_day_ = 1.0f;
     }
+    check_curfew();
 }
 
 void GameState::apply_activity_time(int minutes) {
@@ -187,6 +195,7 @@ void GameState::apply_activity_time(int minutes) {
     if (time_of_day_ > 1.0f) {
         time_of_day_ = 1.0f;
     }
+    check_curfew();
 }
 
 void GameState::set_minute_of_day(int minute) {
@@ -196,6 +205,7 @@ void GameState::set_minute_of_day(int minute) {
     }
     if (minute >= kDayEndMinutes) {
         time_of_day_ = 1.0f;
+        check_curfew();
         return;
     }
     const float span = static_cast<float>(kDayEndMinutes - kDayStartMinutes);
@@ -206,9 +216,23 @@ bool GameState::is_night() const {
     return time_of_day_ >= kNightThreshold;
 }
 
+bool GameState::curfew_reached() const {
+    return curfew_pending_;
+}
+
+bool GameState::consume_curfew_reached() {
+    if (!curfew_pending_) {
+        return false;
+    }
+    curfew_pending_ = false;
+    return true;
+}
+
 void GameState::sleep_to_dawn() {
     ++day_;
     time_of_day_ = kStartOfDay;
+    curfew_triggered_today_ = false;
+    curfew_pending_ = false;
     patintero_wins_today_ = 0;
 
     // NPC kids below their minimum stake get +3 commons at dawn (BRIEF §4).

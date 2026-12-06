@@ -27,6 +27,8 @@ public:
     float get_time_of_day() const;
     int get_minute_of_day() const;
     bool is_night() const;
+    bool is_curfew_reached() const;
+    bool consume_curfew_reached();
     void advance_time(float p_dt_seconds);
     void apply_activity_time(int p_minutes);
     int minutes_for_hits(int p_hits) const;
