@@ -301,9 +301,11 @@ func _build_checkboxes() -> void:
 
 		var cb := CheckBox.new()
 		cb.text = ""
-		cb.position = Vector2(1437, cb_y)
-		cb.size = Vector2(66, 66)
-		cb.custom_minimum_size = Vector2(66, 66)
+		cb.position = Vector2(1443, cb_y + 6)
+		cb.size = Vector2(54, 54)
+		cb.custom_minimum_size = Vector2(54, 54)
+		cb.expand_icon = true
+		cb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		cb.add_theme_stylebox_override("normal", empty)
 		cb.add_theme_stylebox_override("hover", empty)
