@@ -43,6 +43,8 @@ var _res_options: Array[Vector2i] = []
 var _res_idx: int = 0
 var _checks: Dictionary = {}
 var _on_off_labels: Dictionary = {}
+var _cb_on_tex: Texture2D
+var _cb_off_tex: Texture2D
 var _focus_highlight: TextureRect = null
 var _back_btn: TextureButton = null
 var _reset_btn: Button = null
@@ -284,8 +286,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _build_checkboxes() -> void:
-	var on_tex: Texture2D = load(ASSET_DIR + "checkbox_on.png") as Texture2D
-	var off_tex: Texture2D = load(ASSET_DIR + "checkbox_off.png") as Texture2D
+	_cb_on_tex = load(ASSET_DIR + "checkbox_on.png") as Texture2D
+	_cb_off_tex = load(ASSET_DIR + "checkbox_off.png") as Texture2D
+	var blank_img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	var blank_tex := ImageTexture.create_from_image(blank_img)
 	var empty := StyleBoxEmpty.new()
 
 	for entry: Array in CHECKBOXES:
@@ -301,11 +305,9 @@ func _build_checkboxes() -> void:
 
 		var cb := CheckBox.new()
 		cb.text = ""
-		cb.position = Vector2(1443, cb_y + 6)
-		cb.size = Vector2(54, 54)
-		cb.custom_minimum_size = Vector2(54, 54)
-		cb.expand_icon = true
-		cb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cb.position = Vector2(1437, cb_y)
+		cb.size = Vector2(66, 66)
+		cb.custom_minimum_size = Vector2(66, 66)
 		cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		cb.add_theme_stylebox_override("normal", empty)
 		cb.add_theme_stylebox_override("hover", empty)
@@ -313,10 +315,17 @@ func _build_checkboxes() -> void:
 		cb.add_theme_stylebox_override("hover_pressed", empty)
 		cb.add_theme_stylebox_override("focus", empty)
 		cb.add_theme_stylebox_override("disabled", empty)
-		cb.add_theme_icon_override("checked", on_tex)
-		cb.add_theme_icon_override("unchecked", off_tex)
-		cb.add_theme_icon_override("checked_disabled", on_tex)
-		cb.add_theme_icon_override("unchecked_disabled", off_tex)
+		cb.add_theme_icon_override("checked", blank_tex)
+		cb.add_theme_icon_override("unchecked", blank_tex)
+		cb.add_theme_icon_override("checked_disabled", blank_tex)
+		cb.add_theme_icon_override("unchecked_disabled", blank_tex)
+
+		var icon := TextureRect.new()
+		icon.name = "Icon"
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		cb.add_child(icon)
 		cb.toggled.connect(func(on: bool) -> void:
 			sfx.emit(&"ui_click")
 			_on_checkbox_toggled(key, on))
@@ -444,6 +453,15 @@ func _update_on_off_label(key: StringName, on: bool) -> void:
 	if lbl != null:
 		lbl.text = "ON" if on else "OFF"
 		lbl.add_theme_color_override("font_color", COL_BLUE if on else COL_OFF)
+	var cb: CheckBox = _checks.get(key) as CheckBox
+	if cb != null:
+		var icon: TextureRect = cb.get_node_or_null("Icon") as TextureRect
+		var tex: Texture2D = _cb_on_tex if on else _cb_off_tex
+		if icon != null and tex != null:
+			var sz: Vector2 = tex.get_size() * 0.85
+			icon.texture = tex
+			icon.size = sz
+			icon.position = (cb.size - sz) * 0.5
 
 
 func _refresh_quality_buttons() -> void:
