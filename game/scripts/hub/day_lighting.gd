@@ -1,33 +1,41 @@
 extends Node
-## Controls afternoon -> sunset -> night lighting in the hub (BRIEF §4).
-## Call apply_time_of_day(t) with t in [0.0, 1.0].
-## The sun's shadows lengthen toward sunset and fade out by night, and tint cool from the ambient light;
-## after dark the poste lamps cast the shadows instead.
+## Controls 24-hour sky, sun/moon arc, shadows, and ambient lighting in the hub.
+## Call apply_time_of_day(t) with t in [0.0, 1.0] (0.0 = 00:00, 0.375 = 9:00, 0.5 = 12:00).
 
 @export var sun_light: DirectionalLight3D
 @export var world_env: WorldEnvironment
 @export var street_dressing: Node
 
-const AFTERNOON_COLOR: Color = Color(1.0, 0.96, 0.88)
-const SUNSET_COLOR: Color = Color(1.0, 0.58, 0.32)
-const NIGHT_COLOR: Color = Color(0.24, 0.30, 0.55)
-const SKY_AFTERNOON: Color = Color(0.62, 0.78, 0.92)
-const SKY_SUNSET: Color = Color(0.96, 0.6, 0.4)
-const SKY_NIGHT: Color = Color(0.07, 0.09, 0.2)
+## Timeline keyframes in hours [0..24], wrapping seamlessly across midnight (0.0 == 24.0):
+##   5:00 -  6:30  dawn: soft pink/orange, sun rising, light increasing
+##   6:30 -  8:00  morning: warm and bright, long shadows shortening
+##   8:00 - 16:00  full day: sun high, neutral bright light, short shadows
+##  16:00 - 17:30  late afternoon: light begins to warm gently, shadows lengthen
+##  17:30 - 18:30  golden hour and sunset: orange/pink, long shadows, sun at horizon
+##  18:30 - 20:00  dusk: blue hour, street lamps and windows turn on gradually
+##  20:00 -  5:00  night: dark blue, moon-like light, lamps and fireflies on
+const TIMELINE: Array[Dictionary] = [
+	{"hour": 0.0,  "light": Color(0.28, 0.36, 0.65), "energy": 0.28, "sky": Color(0.06, 0.08, 0.20), "ambient": 0.42, "shadow": 0.0},
+	{"hour": 5.0,  "light": Color(0.28, 0.36, 0.65), "energy": 0.28, "sky": Color(0.06, 0.08, 0.20), "ambient": 0.42, "shadow": 0.0},
+	{"hour": 6.5,  "light": Color(1.00, 0.72, 0.60), "energy": 0.80, "sky": Color(0.86, 0.64, 0.62), "ambient": 0.52, "shadow": 0.78},
+	{"hour": 8.0,  "light": Color(1.00, 0.94, 0.84), "energy": 1.12, "sky": Color(0.58, 0.78, 0.94), "ambient": 0.60, "shadow": 0.82},
+	{"hour": 12.0, "light": Color(1.00, 0.98, 0.94), "energy": 1.18, "sky": Color(0.54, 0.78, 0.96), "ambient": 0.62, "shadow": 0.82},
+	{"hour": 16.0, "light": Color(1.00, 0.97, 0.91), "energy": 1.14, "sky": Color(0.58, 0.78, 0.94), "ambient": 0.60, "shadow": 0.84},
+	{"hour": 17.5, "light": Color(1.00, 0.82, 0.58), "energy": 0.96, "sky": Color(0.82, 0.70, 0.64), "ambient": 0.54, "shadow": 0.88},
+	{"hour": 18.5, "light": Color(1.00, 0.56, 0.34), "energy": 0.68, "sky": Color(0.95, 0.58, 0.40), "ambient": 0.48, "shadow": 0.75},
+	{"hour": 20.0, "light": Color(0.28, 0.36, 0.65), "energy": 0.28, "sky": Color(0.06, 0.08, 0.20), "ambient": 0.42, "shadow": 0.0},
+	{"hour": 24.0, "light": Color(0.28, 0.36, 0.65), "energy": 0.28, "sky": Color(0.06, 0.08, 0.20), "ambient": 0.42, "shadow": 0.0},
+]
+
 const RAIN_TINT: Color = Color(0.45, 0.54, 0.68)
 const RAIN_SKY: Color = Color(0.32, 0.39, 0.48)
 ## Shadows pick up this blue-violet from the ambient light instead of going black.
 const SHADOW_TINT: Color = Color(0.5, 0.52, 0.9)
-const SUNSET_AT: float = 0.55
-## Steepness of the sun above the horizon (degrees): shadows are long when it is low.
-const PITCH_AFTERNOON: float = -40.0
-const PITCH_SUNSET: float = -13.0
-const PITCH_MOON: float = -35.0
 
 var _lamps: Array[OmniLight3D] = []
 var _lamps_ready: bool = false
 var _weather_tint: float = 0.0
-var _last_t: float = 0.0
+var _last_t: float = 0.375
 
 
 func set_weather_tint(amount: float) -> void:
@@ -47,59 +55,90 @@ func _ready() -> void:
 		sun_light.directional_shadow_blend_splits = true
 
 
+func _sample_timeline(hour: float) -> Dictionary:
+	for i: int in range(TIMELINE.size() - 1):
+		var a: Dictionary = TIMELINE[i]
+		var b: Dictionary = TIMELINE[i + 1]
+		var h0: float = float(a["hour"])
+		var h1: float = float(b["hour"])
+		if hour <= h1 or i == TIMELINE.size() - 2:
+			var k: float = smoothstep(h0, h1, hour)
+			return {
+				"light": (a["light"] as Color).lerp(b["light"] as Color, k),
+				"energy": lerpf(float(a["energy"]), float(b["energy"]), k),
+				"sky": (a["sky"] as Color).lerp(b["sky"] as Color, k),
+				"ambient": lerpf(float(a["ambient"]), float(b["ambient"]), k),
+				"shadow": lerpf(float(a["shadow"]), float(b["shadow"]), k),
+			}
+	return TIMELINE[0]
+
+
 func apply_time_of_day(t: float) -> void:
 	var clamped: float = clampf(t, 0.0, 1.0)
 	_last_t = clamped
-	var light_col: Color
-	var energy: float
-	var sky: Color
-	var pitch: float
-	var shadow_amount: float
+	var hour: float = clamped * 24.0
+	var sample: Dictionary = _sample_timeline(hour)
 
-	if clamped < SUNSET_AT:
-		# Afternoon -> sunset
-		var k: float = clamped / SUNSET_AT
-		light_col = AFTERNOON_COLOR.lerp(SUNSET_COLOR, k)
-		energy = lerpf(1.1, 0.75, k)
-		sky = SKY_AFTERNOON.lerp(SKY_SUNSET, k)
-		pitch = lerpf(PITCH_AFTERNOON, PITCH_SUNSET, k)
-		shadow_amount = lerpf(0.85, 0.9, k)
+	var light_col: Color = sample["light"]
+	var energy: float = float(sample["energy"])
+	var sky: Color = sample["sky"]
+	var ambient_energy: float = float(sample["ambient"])
+	var shadow_amount: float = float(sample["shadow"])
+
+	# Smooth sun arc (5:00 east -> 11:45 overhead -> 18:30 west) and moon arc (18:30 -> 5:00).
+	var pitch: float
+	var yaw: float
+	if hour >= 5.0 and hour <= 18.5:
+		var sun_u: float = (hour - 5.0) / 13.5
+		pitch = -10.0 - 56.0 * sin(PI * sun_u)
+		yaw = lerpf(60.0, -60.0, sun_u)
 	else:
-		# Sunset -> night: the sun is gone, a dim moon without shadows is left
-		var k: float = (clamped - SUNSET_AT) / (1.0 - SUNSET_AT)
-		light_col = SUNSET_COLOR.lerp(NIGHT_COLOR, k)
-		energy = lerpf(0.75, 0.18, smoothstep(0.0, 0.7, k))
-		sky = SKY_SUNSET.lerp(SKY_NIGHT, k)
-		pitch = lerpf(PITCH_SUNSET, PITCH_MOON, k)
-		shadow_amount = 0.9 * (1.0 - smoothstep(0.1, 0.55, k))
+		var moon_u: float = fposmod(hour - 18.5, 24.0) / 10.5
+		pitch = -22.0 - 26.0 * sin(PI * moon_u)
+		yaw = lerpf(42.0, -42.0, moon_u)
 
 	if _weather_tint > 0.001:
 		light_col = light_col.lerp(RAIN_TINT, _weather_tint * 0.65)
 		energy *= lerpf(1.0, 0.58, _weather_tint)
 		sky = sky.lerp(RAIN_SKY, _weather_tint * 0.75)
 		shadow_amount *= lerpf(1.0, 0.35, _weather_tint)
+		ambient_energy *= lerpf(1.0, 0.78, _weather_tint)
 
 	if sun_light != null:
 		sun_light.light_color = light_col
 		sun_light.light_energy = energy
 		sun_light.rotation_degrees.x = pitch
-		sun_light.rotation_degrees.y = lerpf(-30.0, -62.0, clamped)
+		sun_light.rotation_degrees.y = yaw
 		sun_light.shadow_opacity = shadow_amount
 		sun_light.shadow_enabled = shadow_amount > 0.01
 
 	if world_env != null and world_env.environment != null:
-		var ambient: Color = light_col.lerp(SHADOW_TINT, 0.4 * (1.0 - smoothstep(SUNSET_AT, 1.0, clamped)))
+		var day_factor: float = 1.0 - smoothstep(17.5, 20.0, hour) if hour >= 12.0 else smoothstep(5.0, 6.5, hour)
+		var ambient: Color = light_col.lerp(SHADOW_TINT, 0.35 * day_factor)
 		world_env.environment.ambient_light_color = ambient
-		world_env.environment.ambient_light_energy = lerpf(0.6, 0.32, clamped) * lerpf(1.0, 0.78, _weather_tint)
+		world_env.environment.ambient_light_energy = ambient_energy
 		world_env.environment.background_color = sky
 
-	BlockKit.set_blob_strength(lerpf(0.7, 0.4, smoothstep(SUNSET_AT, 1.0, clamped)))
+	var blob_day: float = smoothstep(5.0, 6.5, hour) * (1.0 - smoothstep(18.5, 20.0, hour))
+	BlockKit.set_blob_strength(lerpf(0.4, 0.7, blob_day))
 	get_tree().call_group(&"sky_backdrop", "set_time_of_day", clamped)
 	get_tree().call_group(&"ambient_life", "set_time_of_day", clamped)
-	_light_lamp_shadows(clamped >= SUNSET_AT)
 
-	if street_dressing != null and street_dressing.has_method("set_sunset_or_night"):
-		street_dressing.call("set_sunset_or_night", clamped >= SUNSET_AT)
+	var lamp_strength: float = 0.0
+	if hour >= 20.0 or hour < 5.0:
+		lamp_strength = 1.0
+	elif hour >= 18.5:
+		lamp_strength = smoothstep(18.5, 20.0, hour)
+	elif hour >= 5.0 and hour < 5.75:
+		lamp_strength = 1.0 - smoothstep(5.0, 5.75, hour)
+	var lamps_on: bool = lamp_strength > 0.02
+	_light_lamp_shadows(lamps_on)
+
+	if street_dressing != null:
+		if street_dressing.has_method("set_lamp_strength"):
+			street_dressing.call("set_lamp_strength", lamp_strength)
+		elif street_dressing.has_method("set_sunset_or_night"):
+			street_dressing.call("set_sunset_or_night", lamps_on)
 
 
 ## The three poste lamps throw soft shadows of people and props once they are lit.

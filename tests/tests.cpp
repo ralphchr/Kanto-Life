@@ -275,6 +275,37 @@ static void test_game_state_integration() {
           "Closed hint falls back to too-late line when nobody is available");
 }
 
+static void test_clock_and_night() {
+    auto near_eq = [](float a, float b) -> bool {
+        float d = a - b;
+        return d < 0.0005f && d > -0.0005f;
+    };
+    kanto::GameState gs;
+    struct Case {
+        int minute;
+        float expected_tod;
+        bool expected_night;
+        const char* label;
+    };
+    const Case cases[] = {
+        {4 * 60 + 59, 299.0f / 1440.0f, true, "4:59 is night"},
+        {5 * 60, 300.0f / 1440.0f, false, "5:00 is dawn (not night)"},
+        {6 * 60, 0.25f, false, "6:00 maps to 0.25"},
+        {9 * 60, 0.375f, false, "9:00 maps to 0.375"},
+        {12 * 60, 0.5f, false, "12:00 maps to 0.5"},
+        {16 * 60, 960.0f / 1440.0f, false, "16:00 maps to 2/3 (not night)"},
+        {18 * 60, 0.75f, false, "18:00 maps to 0.75 (not night)"},
+        {19 * 60 + 59, 1199.0f / 1440.0f, false, "19:59 is dusk (not night)"},
+        {20 * 60, 1200.0f / 1440.0f, true, "20:00 is night"},
+        {22 * 60, 1320.0f / 1440.0f, true, "22:00 is night"},
+    };
+    for (const auto& c : cases) {
+        gs.set_minute_of_day(c.minute);
+        CHECK(gs.minute_of_day() == c.minute && near_eq(gs.time_of_day(), c.expected_tod), c.label);
+        CHECK(gs.is_night() == c.expected_night, c.label);
+    }
+}
+
 int main() {
     test_vector();
     test_stack();
@@ -283,6 +314,7 @@ int main() {
     test_bst_and_avl();
     test_pogs_rules();
     test_game_state_integration();
+    test_clock_and_night();
 
     std::printf("\nSummary: %d passed, %d failed\n",
                 g_tests_passed, g_tests_failed);

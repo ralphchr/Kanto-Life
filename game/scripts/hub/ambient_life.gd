@@ -150,9 +150,10 @@ func _update_clouds(delta: float) -> void:
 			c.position.x = -30.0
 
 
-## Cloud shadows fade as the light goes (t as in DayLighting); there is no sun to cast them at night.
+## Cloud shadows fade as the light goes (t in [0, 1] over 24h); there is no sun to cast them at night.
 func set_time_of_day(t: float) -> void:
-	var fade: float = 1.0 - smoothstep(0.4, 0.7, t)
+	var hour: float = clampf(t, 0.0, 1.0) * 24.0
+	var fade: float = smoothstep(5.5, 7.0, hour) * (1.0 - smoothstep(17.5, 19.0, hour))
 	for i: int in range(_clouds.size()):
 		_cloud_mats[i].albedo_color.a = CLOUD_SHADOW_ALPHA * fade
 		_clouds[i].visible = fade > 0.01

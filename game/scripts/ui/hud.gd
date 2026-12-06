@@ -314,7 +314,7 @@ func update_summary(s: Dictionary) -> void:
 	var h24: int = minutes / 60
 	var minute: int = minutes % 60
 	var h12: int = (h24 - 1) % 12 + 1
-	var phase: String = "Night" if night else ("Sunset" if t >= SUNSET_AT else ("Morning" if h24 < 12 else "Afternoon"))
+	var phase: String = "Night" if night else ("Sunset" if minutes >= 17 * 60 + 30 else ("Morning" if h24 < 12 else "Afternoon"))
 	if _hour_hand != null:
 		_hour_hand.rotation_degrees = (h24 % 12 + minute / 60.0) * 30.0
 	if _minute_hand != null:

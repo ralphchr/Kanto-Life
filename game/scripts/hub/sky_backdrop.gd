@@ -8,9 +8,40 @@ const DISTANCE: float = 110.0
 const QUAD_SIZE: Vector2 = Vector2(180.0, 76.0)
 const LAYER_SIZE: Vector2i = Vector2i(512, 96)
 
-const ZENITH: Array[Color] = [Color("4f8fd8"), Color("6a5aa8"), Color("080c24")]
-const HORIZON: Array[Color] = [Color("c4e0f4"), Color("ffa860"), Color("1c2250")]
-const CLOUD_TINT: Array[Color] = [Color(1.0, 1.0, 1.0), Color(1.0, 0.72, 0.62), Color(0.22, 0.26, 0.45)]
+const ZENITH: Array[Color] = [
+	Color("080c24"),  # 0:00 night
+	Color("080c24"),  # 5:00 night -> dawn
+	Color("5a5896"),  # 6:30 dawn -> morning
+	Color("4f8fd8"),  # 8:00 full day
+	Color("4f8fd8"),  # 16:00 full day
+	Color("6a6cb2"),  # 17:30 late afternoon
+	Color("6a5aa8"),  # 18:30 golden hour / sunset
+	Color("080c24"),  # 20:00 night
+	Color("080c24"),  # 24:00 night
+]
+const HORIZON: Array[Color] = [
+	Color("1c2250"),  # 0:00 night
+	Color("1c2250"),  # 5:00 night -> dawn
+	Color("f29c78"),  # 6:30 dawn
+	Color("c4e0f4"),  # 8:00 full day
+	Color("c4e0f4"),  # 16:00 full day
+	Color("f0c090"),  # 17:30 late afternoon
+	Color("ffa860"),  # 18:30 golden hour / sunset
+	Color("1c2250"),  # 20:00 night
+	Color("1c2250"),  # 24:00 night
+]
+const CLOUD_TINT: Array[Color] = [
+	Color(0.22, 0.26, 0.45),  # 0:00 night
+	Color(0.22, 0.26, 0.45),  # 5:00 night
+	Color(1.00, 0.78, 0.68),  # 6:30 dawn
+	Color(1.00, 1.00, 1.00),  # 8:00 full day
+	Color(1.00, 1.00, 1.00),  # 16:00 full day
+	Color(1.00, 0.88, 0.76),  # 17:30 late afternoon
+	Color(1.00, 0.72, 0.62),  # 18:30 sunset
+	Color(0.22, 0.26, 0.45),  # 20:00 night
+	Color(0.22, 0.26, 0.45),  # 24:00 night
+]
+const SKY_HOURS: Array[float] = [0.0, 5.0, 6.5, 8.0, 16.0, 17.5, 18.5, 20.0, 24.0]
 
 const SHADER: String = """
 shader_type spatial;
@@ -78,7 +109,7 @@ func _ready() -> void:
 	_material.set_shader_parameter(&"near_tex", ImageTexture.create_from_image(
 		CloudKit.layer(LAYER_SIZE, CloudKit.Kind.CUMULUS, 3, 9, CloudKit.Tone.DAY, 50, 94, 120)))
 	material_override = _material
-	set_time_of_day(0.0)
+	set_time_of_day(0.375)
 
 
 func _process(_delta: float) -> void:
@@ -87,12 +118,24 @@ func _process(_delta: float) -> void:
 		_material.set_shader_parameter(&"cam_x", cam.global_position.x)
 
 
-## t in [0, 1] like DayLighting: 0 is afternoon, about 0.55 sunset, 1 night.
+## t in [0, 1] across 24 hours like DayLighting: 0.0 = 00:00, 0.375 = 9:00, 0.5 = 12:00.
 func set_time_of_day(t: float) -> void:
 	var clamped: float = clampf(t, 0.0, 1.0)
-	var from: int = 0 if clamped < 0.55 else 1
-	var k: float = clamped / 0.55 if clamped < 0.55 else (clamped - 0.55) / 0.45
-	_material.set_shader_parameter(&"zenith", ZENITH[from].lerp(ZENITH[from + 1], k))
-	_material.set_shader_parameter(&"horizon", HORIZON[from].lerp(HORIZON[from + 1], k))
-	_material.set_shader_parameter(&"cloud_tint", CLOUD_TINT[from].lerp(CLOUD_TINT[from + 1], k))
-	_material.set_shader_parameter(&"night", smoothstep(0.55, 0.9, clamped))
+	var hour: float = clamped * 24.0
+	var idx: int = 0
+	for i: int in range(SKY_HOURS.size() - 1):
+		if hour <= SKY_HOURS[i + 1] or i == SKY_HOURS.size() - 2:
+			idx = i
+			break
+	var k: float = smoothstep(SKY_HOURS[idx], SKY_HOURS[idx + 1], hour)
+	_material.set_shader_parameter(&"zenith", ZENITH[idx].lerp(ZENITH[idx + 1], k))
+	_material.set_shader_parameter(&"horizon", HORIZON[idx].lerp(HORIZON[idx + 1], k))
+	_material.set_shader_parameter(&"cloud_tint", CLOUD_TINT[idx].lerp(CLOUD_TINT[idx + 1], k))
+	var night_amt: float = 0.0
+	if hour >= 20.0 or hour < 5.0:
+		night_amt = 1.0
+	elif hour >= 18.5:
+		night_amt = smoothstep(18.5, 20.0, hour)
+	elif hour >= 5.0 and hour < 6.5:
+		night_amt = 1.0 - smoothstep(5.0, 6.5, hour)
+	_material.set_shader_parameter(&"night", night_amt)

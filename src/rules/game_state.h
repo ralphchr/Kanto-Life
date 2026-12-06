@@ -55,17 +55,21 @@ public:
     const Vector<int>& betting_history() const;
     void record_bet(int stake_n);
 
-    // Clock & daily state (10 real minutes = 1 day, 9:00 AM to 10:00 PM)
-    static constexpr int kDayStartMinutes = 9 * 60;   // 9:00 AM
-    static constexpr int kDayEndMinutes = 22 * 60;    // 10:00 PM
-    static constexpr float kStartOfDay = 0.0f;        // 9:00 AM
+    // Clock & daily state (10 real minutes = 1 playable day 9:00 AM -> 10:00 PM; time_of_day is 24h 0..1)
+    static constexpr int kMinutesPerDay = 24 * 60;    // 1440
+    static constexpr int kDayStartMinutes = 9 * 60;   // 9:00 AM (540)
+    static constexpr int kDayEndMinutes = 22 * 60;    // 10:00 PM (1320)
+    static constexpr int kNightStartMinutes = 20 * 60;  // 8:00 PM (1200)
+    static constexpr int kNightEndMinutes = 5 * 60;     // 5:00 AM (300)
+    static constexpr float kStartOfDay =
+        static_cast<float>(kDayStartMinutes) / static_cast<float>(kMinutesPerDay);  // 0.375 (9:00 AM)
 
     int day() const;
-    float time_of_day() const;         // 0..1, 9:00 AM -> 10:00 PM
-    int minute_of_day() const;         // 540..1320 (minutes since midnight)
+    float time_of_day() const;         // 0..1 across 24h (0.0 = 00:00, 0.375 = 9:00, 0.5 = 12:00)
+    int minute_of_day() const;         // 0..1439 (minutes since midnight)
     void advance_time(float dt_seconds);
     void apply_activity_time(int minutes);
-    void set_minute_of_day(int minute);  // debug/test helper clamped to day range
+    void set_minute_of_day(int minute);  // debug/test helper in 0..1439
     bool is_night() const;
     bool curfew_reached() const;
     bool consume_curfew_reached();
@@ -88,7 +92,7 @@ private:
     Vector<int> betting_history_;
 
     int day_ = 1;
-    float time_of_day_ = kStartOfDay;
+    float minute_of_day_ = static_cast<float>(kDayStartMinutes);
     bool curfew_triggered_today_ = false;
     bool curfew_pending_ = false;
     int patintero_wins_today_ = 0;
