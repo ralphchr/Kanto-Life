@@ -40,6 +40,18 @@ void week_rain_days(int week, int& out_a, int& out_b) {
 }
 }  // namespace
 
+int december_date_for_day(int day) {
+    const int date = kFirstDecemberDate + (day - 1);
+    if (date < kFirstDecemberDate) {
+        return kFirstDecemberDate;
+    }
+    return date > kLastDecemberDate ? kLastDecemberDate : date;
+}
+
+std::string date_label_for_day(int day) {
+    return "Dec " + std::to_string(december_date_for_day(day));
+}
+
 DayWeather weather_for_day(int day) {
     DayWeather w;
     if (day <= 1) {
@@ -307,6 +319,10 @@ void GameState::record_bet(int stake_n) {
 
 int GameState::day() const {
     return day_;
+}
+
+std::string GameState::date_label() const {
+    return date_label_for_day(day_);
 }
 
 float GameState::time_of_day() const {

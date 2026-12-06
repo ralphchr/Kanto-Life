@@ -25,6 +25,12 @@ struct DayWeather {
     int end_minute = 0;
 };
 
+// Calendar: day 1 is December 18 and each day adds one. It stops at December 31 (no new year).
+constexpr int kFirstDecemberDate = 18;
+constexpr int kLastDecemberDate = 31;
+int december_date_for_day(int day);           // 18..31
+std::string date_label_for_day(int day);      // "Dec 18" .. "Dec 31"
+
 DayWeather weather_for_day(int day);
 bool is_raining_at(int day, int minute_of_day);
 float rain_amount_at(int day, int minute_of_day);
@@ -76,6 +82,7 @@ public:
         static_cast<float>(kDayStartMinutes) / static_cast<float>(kMinutesPerDay);  // 0.375 (9:00 AM)
 
     int day() const;
+    std::string date_label() const;    // "Dec 18" for day 1, capped at "Dec 31"
     float time_of_day() const;         // 0..1 across 24h (0.0 = 00:00, 0.375 = 9:00, 0.5 = 12:00)
     int minute_of_day() const;         // 0..1439 (minutes since midnight)
     void advance_time(float dt_seconds);
