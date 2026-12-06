@@ -150,7 +150,7 @@ func _sleep() -> void:
 	await fx.play_in(&"fade", "A new day!")
 	if _game_state != null:
 		_game_state.call("sleep_to_dawn")
-		_day_lighting.call("apply_time_of_day", 0.0)
+		_day_lighting.call("apply_time_of_day", float(_game_state.call("get_time_of_day")))
 		_refresh_hud()
 	_hud.call("show_toast", "Good morning! A new day on the Kanto.", "sun", &"good")
 	SoundBank.play_sfx(&"dawn_chime", self)
@@ -220,7 +220,7 @@ func _on_rain_changed(on: bool) -> void:
 
 
 func demo_set_state(t: float, rain_on: bool = false) -> void:
-	var night: bool = t >= 0.85
+	var night: bool = t >= (20.0 / 24.0) or t < (5.0 / 24.0)
 	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
 		_day_lighting.call("apply_time_of_day", t)
 	if _npc_manager != null:

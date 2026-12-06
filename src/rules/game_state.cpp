@@ -3,8 +3,9 @@
 namespace kanto {
 
 namespace {
-constexpr float kDayLengthSeconds = 600.0f;  // 10 real minutes = 1 day (BRIEF §4)
-constexpr float kNightThreshold = 0.75f;
+constexpr float kDayLengthSeconds = 600.0f;  // 10 real minutes = 9:00 AM to 10:00 PM (BRIEF §4)
+constexpr float kPlayableSpanMinutes =
+    static_cast<float>(GameState::kDayEndMinutes - GameState::kDayStartMinutes);
 }  // namespace
 
 int minutes_for_hits(int hits) {
@@ -206,20 +207,21 @@ int GameState::day() const {
 }
 
 float GameState::time_of_day() const {
-    return time_of_day_;
+    return minute_of_day_ / static_cast<float>(kMinutesPerDay);
 }
 
 int GameState::minute_of_day() const {
-    const int span = kDayEndMinutes - kDayStartMinutes;
-    int mins = kDayStartMinutes + static_cast<int>(time_of_day_ * static_cast<float>(span) + 0.0001f);
-    if (mins > kDayEndMinutes) {
-        mins = kDayEndMinutes;
+    int mins = static_cast<int>(minute_of_day_ + 0.0001f);
+    if (mins < 0) {
+        mins = 0;
+    } else if (mins >= kMinutesPerDay) {
+        mins = kMinutesPerDay - 1;
     }
     return mins;
 }
 
 void GameState::check_curfew() {
-    if (!curfew_triggered_today_ && time_of_day_ >= 1.0f) {
+    if (!curfew_triggered_today_ && minute_of_day_ >= static_cast<float>(kDayEndMinutes)) {
         curfew_triggered_today_ = true;
         curfew_pending_ = true;
     }
@@ -229,9 +231,9 @@ void GameState::advance_time(float dt_seconds) {
     if (dt_seconds <= 0.0f) {
         return;
     }
-    time_of_day_ += dt_seconds / kDayLengthSeconds;
-    if (time_of_day_ > 1.0f) {
-        time_of_day_ = 1.0f;
+    minute_of_day_ += dt_seconds * (kPlayableSpanMinutes / kDayLengthSeconds);
+    if (minute_of_day_ > static_cast<float>(kDayEndMinutes)) {
+        minute_of_day_ = static_cast<float>(kDayEndMinutes);
     }
     check_curfew();
 }
@@ -240,30 +242,22 @@ void GameState::apply_activity_time(int minutes) {
     if (minutes <= 0) {
         return;
     }
-    const float span = static_cast<float>(kDayEndMinutes - kDayStartMinutes);
-    time_of_day_ += static_cast<float>(minutes) / span;
-    if (time_of_day_ > 1.0f) {
-        time_of_day_ = 1.0f;
+    minute_of_day_ += static_cast<float>(minutes);
+    if (minute_of_day_ > static_cast<float>(kDayEndMinutes)) {
+        minute_of_day_ = static_cast<float>(kDayEndMinutes);
     }
     check_curfew();
 }
 
 void GameState::set_minute_of_day(int minute) {
-    if (minute <= kDayStartMinutes) {
-        time_of_day_ = kStartOfDay;
-        return;
-    }
-    if (minute >= kDayEndMinutes) {
-        time_of_day_ = 1.0f;
-        check_curfew();
-        return;
-    }
-    const float span = static_cast<float>(kDayEndMinutes - kDayStartMinutes);
-    time_of_day_ = static_cast<float>(minute - kDayStartMinutes) / span;
+    int wrapped = ((minute % kMinutesPerDay) + kMinutesPerDay) % kMinutesPerDay;
+    minute_of_day_ = static_cast<float>(wrapped);
+    check_curfew();
 }
 
 bool GameState::is_night() const {
-    return time_of_day_ >= kNightThreshold;
+    const int mins = minute_of_day();
+    return mins >= kNightStartMinutes || mins < kNightEndMinutes;
 }
 
 bool GameState::curfew_reached() const {
@@ -280,7 +274,7 @@ bool GameState::consume_curfew_reached() {
 
 void GameState::sleep_to_dawn() {
     ++day_;
-    time_of_day_ = kStartOfDay;
+    minute_of_day_ = static_cast<float>(kDayStartMinutes);
     curfew_triggered_today_ = false;
     curfew_pending_ = false;
     patintero_wins_today_ = 0;

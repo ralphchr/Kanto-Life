@@ -42,6 +42,29 @@ func _ready() -> void:
 	_tint_sprites()
 
 
+var _base_lamp_energy: Array[float] = []
+var _base_mat_emission: Array[float] = []
+
+
+func set_lamp_strength(strength: float) -> void:
+	var s: float = clampf(strength, 0.0, 1.0)
+	set_sunset_or_night(s > 0.02)
+	if _kit == null:
+		return
+	if _base_lamp_energy.size() != _kit.lamps.size():
+		_base_lamp_energy.clear()
+		for light: OmniLight3D in _kit.lamps:
+			_base_lamp_energy.append(light.light_energy)
+	if _base_mat_emission.size() != _kit.night_mats.size():
+		_base_mat_emission.clear()
+		for mat: StandardMaterial3D in _kit.night_mats:
+			_base_mat_emission.append(mat.emission_energy_multiplier)
+	for i: int in range(_kit.lamps.size()):
+		_kit.lamps[i].light_energy = _base_lamp_energy[i] * s
+	for i: int in range(_kit.night_mats.size()):
+		_kit.night_mats[i].emission_energy_multiplier = _base_mat_emission[i] * s
+
+
 ## Switches poste lights, lit windows, signs and bulbs. Safe to call every frame.
 func set_sunset_or_night(lights_on: bool) -> void:
 	if _kit == null or (_night_known and lights_on == _is_night_lit):
