@@ -1289,7 +1289,7 @@ func _enter_stake_phase() -> void:
 	_stake_spin.value = lo
 	_refresh_stake_chips()
 	_stake_error.text = ""
-	_stage.set_aim_preview(Vector2.ZERO, false)
+	_stage.hide_aim_guide()
 	_show_only_panel(_stake_panel)
 	_refresh_stack_display()
 	_sync_challenge_ui()
@@ -1487,6 +1487,8 @@ func _enter_player_aim() -> void:
 	_set_slam_btn_textures("btn_lock_aim")
 	_show_only_panel(_slam_panel)
 	_layout_bars()
+	_stage.start_aim_guide()
+	_stage.update_aim_guide(_norm(_aim_t), 0.5, absf(_norm(_aim_t) - 0.5) <= AIM_ZONE * 0.5)
 	_slam_button.grab_focus()
 
 
@@ -1500,6 +1502,7 @@ func _enter_player_power() -> void:
 	_aim_value.text = "AIM locked: %d%%" % roundi(_locked_aim * 100.0)
 	_set_slam_btn_textures("btn_slam")
 	_hint_label.text = "Hit the gold sweet spot for POWER!"
+	_stage.lock_aim_guide()
 	_slam_button.grab_focus()
 
 
@@ -1519,11 +1522,10 @@ func _process(delta: float) -> void:
 		_aim_t += delta * 2.2
 		var n: float = _norm(_aim_t)
 		_aim_cursor.position.x = n * maxf(1.0, _aim_track.size.x - _aim_cursor.size.x)
-		_stage.set_aim_preview(Vector2((n - 0.5) * 2.0, sin(_aim_t * 0.7) * 0.45), true)
+		_stage.update_aim_guide(n, 0.5, absf(n - 0.5) <= AIM_ZONE * 0.5)
 	elif _phase == Phase.PLAYER_POWER:
 		_power_t += delta * 2.6
 		_power_needle.position.x = _norm(_power_t) * maxf(1.0, _power_track.size.x - _power_needle.size.x)
-		_stage.set_aim_preview(_locked_aim_offset, true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1558,7 +1560,7 @@ func _on_slam_button_pressed() -> void:
 		_enter_player_power()
 	elif _phase == Phase.PLAYER_POWER:
 		_sound(&"pogs_power_lock")
-		_stage.set_aim_preview(Vector2.ZERO, false)
+		_stage.hide_aim_guide()
 		var dist: float = absf(_norm(_power_t) - _sweet_spot_center)
 		var half_w: float = _sweet_spot_width * 0.5
 		var power_acc: float = 1.0 if dist <= half_w else clampf(1.0 - (dist - half_w) * 2.0, 0.0, 1.0)
@@ -1570,7 +1572,7 @@ func _on_slam_button_pressed() -> void:
 
 func _enter_opponent_turn() -> void:
 	_phase = Phase.OPPONENT_TURN
-	_stage.set_aim_preview(Vector2.ZERO, false)
+	_stage.hide_aim_guide()
 	_hint_label.text = "Si %s ang magpapabagsak..." % _opp_name()
 	_aim_value.text = "wait for %s..." % _opp_name()
 	_aim_row.modulate.a = 0.45

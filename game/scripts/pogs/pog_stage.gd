@@ -49,7 +49,7 @@ var _stage: Node3D
 var _camera: Camera3D
 var _pogs_root: Node3D
 var _slammer: MeshInstance3D
-var _aim_ring: MeshInstance3D
+var _aim_guide: AimGuide
 var _dust: CPUParticles3D
 var _sparks: CPUParticles3D
 var _camera_home: Vector3 = Vector3.ZERO
@@ -61,7 +61,6 @@ var _pog_back_tex: Texture2D = null
 var _outline_mat: StandardMaterial3D = null
 var _cream_mat: StandardMaterial3D = null
 var _band_mats: Array[StandardMaterial3D] = []
-var _slammer_shadow: Decal = null
 var _chalk_decal: Decal = null
 var _shadow_mesh: QuadMesh = null
 var _shadow_mat: StandardMaterial3D = null
@@ -84,7 +83,7 @@ func _ready() -> void:
 	_camera = $SubViewport/Stage3D/Camera3D as Camera3D
 	_pogs_root = $SubViewport/Stage3D/Pogs as Node3D
 	_slammer = $SubViewport/Stage3D/Slammer as MeshInstance3D
-	_aim_ring = $SubViewport/Stage3D/AimRing as MeshInstance3D
+	_aim_guide = $SubViewport/AimGuide as AimGuide
 	_camera.fov = 30.0
 	_camera.look_at(Vector3(0.0, 0.09, 0.0), Vector3.UP)
 	_camera_home = _camera.position
@@ -97,7 +96,10 @@ func _ready() -> void:
 	_sparks = _make_sparks()
 	_stage.add_child(_sparks)
 	_slammer.visible = false
-	_aim_ring.visible = false
+	if _aim_guide != null:
+		_aim_guide.camera = _camera
+		_aim_guide.pog_radius = POG_RADIUS
+		_aim_guide.hide()
 
 	# Standalone F6 demo
 	if get_parent() == get_tree().root:
@@ -120,18 +122,37 @@ func set_fast_forward(fast: bool) -> void:
 		_fx_tween.set_speed_scale(spd)
 
 
-func set_aim_preview(offset_norm: Vector2, active: bool) -> void:
-	if _aim_ring == null:
+func _top_face_center() -> Vector3:
+	if _pogs_root != null and _pogs_root.get_child_count() > 0:
+		var top_pog := _pogs_root.get_child(0) as Node3D
+		if top_pog != null:
+			return top_pog.position + Vector3(0.0, POG_HEIGHT * 0.5, 0.0)
+	return _top_center()
+
+
+func start_aim_guide() -> void:
+	if _aim_guide == null:
 		return
-	_aim_ring.visible = active
-	if _slammer_shadow != null:
-		_slammer_shadow.visible = active
-	if active:
-		var top_y: float = maxf(0.04, float(_pogs_root.get_child_count()) * POG_HEIGHT + 0.14)
-		var pos := Vector3(offset_norm.x * MAX_MISS, top_y, offset_norm.y * MAX_MISS * DEPTH_SQUASH)
-		_aim_ring.position = pos
-		if _slammer_shadow != null:
-			_slammer_shadow.position = Vector3(pos.x, _top_center().y, pos.z)
+	_aim_guide.top_center = _top_face_center()
+	_aim_guide.reset()
+
+
+func update_aim_guide(needle: float, zone_center: float, in_zone: bool) -> void:
+	if _aim_guide == null:
+		return
+	var aim_offset_x: float = (needle - zone_center) / 0.5 * 0.9 * POG_RADIUS
+	_aim_guide.offset = Vector2(aim_offset_x, 0.0)
+	_aim_guide.state = AimGuide.State.ZONE if in_zone else AimGuide.State.SWEEP
+
+
+func lock_aim_guide() -> void:
+	if _aim_guide != null:
+		_aim_guide.lock()
+
+
+func hide_aim_guide() -> void:
+	if _aim_guide != null:
+		_aim_guide.hide()
 
 
 ## Rebuilds the visible stack. ids[0] = top of stack (matches PogsSession.get_stack_ids).
@@ -205,10 +226,7 @@ func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 
 	_slammer.position = start_pos
 	_slammer.visible = true
-	if _aim_ring != null:
-		_aim_ring.visible = false
-	if _slammer_shadow != null:
-		_slammer_shadow.visible = false
+	hide_aim_guide()
 	if _camera != null:
 		_camera.fov = 30.0
 		var fov_tw := create_tween()
@@ -526,27 +544,6 @@ func _setup_chalk_and_slammer() -> void:
 	_chalk_decal.size = Vector3(d_size, 0.25, d_size)
 	_chalk_decal.position = Vector3(0.0, 0.0, 0.0)
 	_stage.add_child(_chalk_decal)
-
-	var aim_mat := StandardMaterial3D.new()
-	aim_mat.albedo_color = Color("f6c445")
-	aim_mat.metallic = 0.35
-	aim_mat.roughness = 0.35
-	aim_mat.next_pass = _outline_mat
-	if _aim_ring.mesh is TorusMesh:
-		(_aim_ring.mesh as TorusMesh).material = aim_mat
-
-	_slammer_shadow = Decal.new()
-	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y: int in range(16):
-		for x: int in range(16):
-			var dist: float = Vector2(x - 7.5, y - 7.5).length()
-			if dist <= 6.5:
-				img.set_pixel(x, y, Color(0.08, 0.05, 0.10, 0.45))
-	_slammer_shadow.texture_albedo = ImageTexture.create_from_image(img)
-	_slammer_shadow.size = Vector3(0.36, 0.35, 0.36)
-	_slammer_shadow.visible = false
-	_stage.add_child(_slammer_shadow)
 
 
 func _make_dust() -> CPUParticles3D:

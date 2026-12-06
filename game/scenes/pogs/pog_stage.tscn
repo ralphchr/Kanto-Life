@@ -1,6 +1,7 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/pogs/pog_stage.gd" id="1_stage"]
+[ext_resource type="Script" path="res://scripts/AimGuide.gd" id="2_aim"]
 
 [sub_resource type="Environment" id="Environment_pog"]
 background_mode = 1
@@ -74,6 +75,7 @@ mesh = SubResource("PlaneMesh_table")
 visible = false
 mesh = SubResource("TorusMesh_slammer")
 
-[node name="AimRing" type="MeshInstance3D" parent="SubViewport/Stage3D"]
+[node name="AimGuide" type="Node2D" parent="SubViewport"]
 visible = false
-mesh = SubResource("TorusMesh_slammer")
+script = ExtResource("2_aim")
+pog_radius = 0.2
