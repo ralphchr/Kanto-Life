@@ -58,9 +58,7 @@ func _add_btn(id: StringName, png_name: String, tilt_deg: float, on_press: Calla
 	if tex != null:
 		btn.custom_minimum_size = tex.get_size()
 		btn.size = tex.get_size()
-	btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	btn.pivot_offset = btn.size * 0.5
-	btn.rotation_degrees = tilt_deg
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.resized.connect(func() -> void:

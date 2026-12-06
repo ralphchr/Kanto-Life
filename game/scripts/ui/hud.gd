@@ -81,15 +81,15 @@ func _ready() -> void:
 
 
 func _build_top_left() -> void:
-	var coin_row: HBoxContainer = _make_counter_row(Vector2(20.0, 18.0), -4.0, "hud_icon_coin.png")
+	var coin_row: HBoxContainer = _make_counter_row(Vector2(20.0, 18.0), "hud_icon_coin.png")
 	_coin_label = _make_sticker_label("50", 36, INK)
 	coin_row.add_child(_coin_label)
 
-	var pog_row: HBoxContainer = _make_counter_row(Vector2(150.0, 18.0), 3.0, "hud_icon_pogs.png")
+	var pog_row: HBoxContainer = _make_counter_row(Vector2(150.0, 18.0), "hud_icon_pogs.png")
 	_pog_label = _make_sticker_label("10", 36, INK)
 	pog_row.add_child(_pog_label)
 
-	var album_row: HBoxContainer = _make_counter_row(Vector2(278.0, 20.0), -2.0, "hud_icon_album.png")
+	var album_row: HBoxContainer = _make_counter_row(Vector2(278.0, 20.0), "hud_icon_album.png")
 	var num_box: HBoxContainer = HBoxContainer.new()
 	num_box.add_theme_constant_override("separation", 1)
 	num_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -102,15 +102,11 @@ func _build_top_left() -> void:
 	album_row.add_child(num_box)
 
 
-func _make_counter_row(pos: Vector2, tilt_deg: float, icon_name: String) -> HBoxContainer:
+func _make_counter_row(pos: Vector2, icon_name: String) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.position = pos
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	row.rotation_degrees = tilt_deg
-	row.resized.connect(func() -> void:
-		row.pivot_offset = row.size * 0.5)
 
 	var icon: TextureRect = TextureRect.new()
 	icon.texture = load(ASSET_DIR + icon_name) as Texture2D
@@ -134,10 +130,6 @@ func _build_top_right() -> void:
 	time_box.offset_right = -142.0
 	time_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	time_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	time_box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	time_box.rotation_degrees = 3.0
-	time_box.resized.connect(func() -> void:
-		time_box.pivot_offset = time_box.size * 0.5)
 
 	_clock_label = _make_sticker_label("3:00 PM", 34, INK)
 	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -160,9 +152,6 @@ func _build_top_right() -> void:
 	face.offset_right = -22.0
 	face.offset_bottom = 14.0 + 108.0
 	face.size = Vector2(104.0, 108.0)
-	face.pivot_offset = Vector2(52.0, 54.0)
-	face.rotation_degrees = -4.0
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(face)
 
@@ -219,8 +208,6 @@ func _build_interact_prompt() -> void:
 	_interact_prompt = HBoxContainer.new()
 	_interact_prompt.add_theme_constant_override("separation", 6)
 	_interact_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_interact_prompt.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_interact_prompt.rotation_degrees = -2.0
 	_interact_prompt.visible = false
 	_interact_prompt.resized.connect(func() -> void:
 		_interact_prompt.pivot_offset = _interact_prompt.size * 0.5)
