@@ -22,7 +22,8 @@ const SHAKER: int = 11
 const WOOD: int = 12  # woodblock
 const KICK: int = 13  # soft thump
 const RIM: int = 14  # soft rim tick
-const COUNT: int = 15
+const SLEIGH: int = 15  # a small cluster of sleigh bells (a quick jingle)
+const COUNT: int = 16
 
 # per instrument [dry gain, reverb send, chorus send]
 const MIX: Array = [
@@ -41,6 +42,7 @@ const MIX: Array = [
 	[0.35, 0.10, 0.0],  # WOOD
 	[0.70, 0.02, 0.0],  # KICK
 	[0.22, 0.12, 0.0],  # RIM
+	[0.26, 0.22, 0.0],  # SLEIGH
 ]
 
 
@@ -85,6 +87,13 @@ static func _note(inst: int, midi: float, dur: float, vel: float, rng: RandomNum
 			return _kick(vel)
 		RIM:
 			return _noise_hit(0.07, vel, 0.002, 0.02, 0.55, rng)
+		SLEIGH:
+			# three small bells a little out of tune with each other, then a hiss of the shaking
+			var jingle: PackedFloat32Array = _modal(3050.0, 0.3, vel, [1.0, 1.28, 1.63], [0.8, 0.6, 0.5], [0.16, 0.12, 0.09], 0.0015)
+			var hiss: PackedFloat32Array = _noise_hit(0.1, vel * 0.5, 0.004, 0.03, 1.0, rng)
+			for k: int in range(mini(hiss.size(), jingle.size())):
+				jingle[k] += hiss[k]
+			return jingle
 	return PackedFloat32Array()
 
 
