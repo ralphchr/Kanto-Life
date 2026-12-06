@@ -19,6 +19,8 @@ extends Resource
 @export_range(0, 3) var bottom_style: int = 0   # 0 shorts, 1 pants, 2 skirt, 3 rolled_shorts
 @export_range(0, 3) var shoe_style: int = 0     # 0 sneakers, 1 tsinelas, 2 untied, 3 bare
 @export var accessory: StringName = &""
+## Christmas dressing on top of the accessory: &"santa", &"reindeer", &"scarf", &"sampaguita", &"tinsel", &"apron".
+@export var festive: StringName = &""
 @export_range(0, 4) var idle_quirk: int = 0     # 0 breathe, 1 bounce, 2 arms_crossed, 3 lean_back, 4 kick
 
 

@@ -77,7 +77,7 @@ const VARIANTS: Dictionary = {
 }
 const _PITCHES: Array[float] = [1.0, 1.05, 0.95, 1.09]
 ## Per-id level offsets in dB on top of the category target (the whistles are meant to be soft).
-const _OFFSET: Dictionary = {&"pat_whistle_start": -3.0, &"pat_whistle_end": -3.0}
+const _OFFSET: Dictionary = {&"pat_whistle_start": -3.0, &"pat_whistle_end": -3.0, &"xmas_caroling": -7.0, &"xmas_tambourine": -8.0, &"xmas_sparkler": -9.0}
 
 static var _all: Array[StringName] = []
 
