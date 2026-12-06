@@ -70,3 +70,18 @@ Parols pulse softly (0.6 Hz, +-15% glow). Each string has its own pattern and ph
 ## Sound
 
 Bells and glockenspiel, soft pad, sleigh-bell shakers, music-box feel at night. Only public-domain carols (Jingle Bells, Silent Night, Deck the Halls, We Wish You a Merry Christmas, O Come All Ye Faithful) or original tunes. Details in [audio.md](audio.md).
+
+## Street: how it is built (part 1)
+
+| File | Job |
+|---|---|
+| `game/scripts/art/xmas_art.gd` | palette constants, the 3D parol star, glow halos, wreath, window tree, garland and banner pictures |
+| `game/scripts/hub/xmas_street.gd` | places everything on the street, animates parols, switches lights with the clock (`set_hour`) |
+| `game/scripts/hub/xmas_lights.gd` + `xmas_lights.gdshader`, `xmas_halo.gdshader`, `xmas_sway.gdshaderinc` | string lights: three meshes (wire, bulbs, halos), sway and the three twinkle patterns in the shader |
+| `game/scripts/hub/xmas_sprite.gdshader` | wreaths, garland, banner, tree in the window |
+
+- **Real lights: 3 OmniLights** added (landmark parol, tree, belen), on top of the 6 that already existed. Everything else glows with emissive materials, shaders and additive glow sprites.
+- DayLighting calls `set_hour(hour)` every frame: dull and off by day, on a few bulbs at a time from 17:30, full at 19:00, fading out 5:00 to 6:00.
+- Rain: `set_raining()` shows red, gold and green streaks on the wet road under the lights.
+- The banderitas span between the poles at 5.9 and 11.9 was replaced by the Merry Christmas banner. The other banderitas now use red, gold, green and cream.
+- Screenshot tool: `-- <scene> <out.png> 60 hour=19 player=-6 rain` sets the clock, the player's x and rain.

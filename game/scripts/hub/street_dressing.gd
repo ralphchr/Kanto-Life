@@ -14,6 +14,7 @@ var _is_night_lit: bool = false
 var _night_known: bool = false
 var _ambient_life: AmbientLife = null
 var _ambient_audio: AmbientAudio = null
+var _xmas: XmasStreet = null
 
 
 func _ready() -> void:
@@ -36,6 +37,11 @@ func _ready() -> void:
 	_ambient_audio = AmbientAudio.new()
 	_ambient_audio.name = "AmbientAudio"
 	add_child(_ambient_audio)
+
+	# Added after the merge so its animated parols and lights stay separate nodes.
+	_xmas = XmasStreet.new()
+	_xmas.name = "Christmas"
+	add_child(_xmas)
 
 	set_sunset_or_night(false)
 	await get_tree().process_frame
@@ -83,6 +89,8 @@ func set_sunset_or_night(lights_on: bool) -> void:
 
 
 func set_raining(on: bool) -> void:
+	if _xmas != null:
+		_xmas.set_raining(on)
 	var kids: Node3D = get_node_or_null("AmbientKids") as Node3D
 	if kids != null:
 		kids.visible = not on

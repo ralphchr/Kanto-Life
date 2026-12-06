@@ -123,6 +123,7 @@ func apply_time_of_day(t: float) -> void:
 	BlockKit.set_blob_strength(lerpf(0.4, 0.7, blob_day))
 	get_tree().call_group(&"sky_backdrop", "set_time_of_day", clamped)
 	get_tree().call_group(&"ambient_life", "set_time_of_day", clamped)
+	get_tree().call_group(&"xmas_street", "set_hour", hour)
 
 	var lamp_strength: float = 0.0
 	if hour >= 20.0 or hour < 5.0:
