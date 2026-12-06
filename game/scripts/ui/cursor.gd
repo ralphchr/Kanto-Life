@@ -34,7 +34,7 @@ func _on_node_added(node: Node) -> void:
 
 func _pick_size() -> void:
 	var h := DisplayServer.window_get_size().y
-	tag = "2x" if h < 900 else ("3x" if h < 1400 else "4x")
+	tag = "2x" if h < 1400 else "3x"
 	_apply()
 
 
