@@ -66,6 +66,11 @@ func show_scene(scene_kind: StringName) -> void:
 	_layers.clear()
 	for layer: Dictionary in StoryArt.layers(kind):
 		_add_layer(layer)
+	var lights: XmasTitle = XmasTitle.new()  # string lights and drifting lantern lights over every story scene
+	lights.with_stars = false
+	lights.with_parol = false
+	lights.position = Vector2(-MARGIN_X, 0.0)
+	_stage.add_child(lights)
 	_box.hide()
 	_hint_on = false
 	_stage.modulate.a = 0.0

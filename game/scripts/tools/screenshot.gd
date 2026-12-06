@@ -20,13 +20,19 @@ func _run() -> void:
 		printerr("Usage: -- <scene path> <out.png> [frames] [demo]")
 		quit(2)
 		return
-	var packed: PackedScene = load(args[0]) as PackedScene
-	if packed == null:
+	var frames: int = int(args[2]) if args.size() > 2 and args[2].is_valid_int() else 30
+	var scene: Node = null
+	if args[0].ends_with(".gd"):
+		# a script that makes its own UI (for example res://scripts/ui/loading_screen.gd)
+		scene = (load(args[0]) as GDScript).new() as Node
+	else:
+		var packed: PackedScene = load(args[0]) as PackedScene
+		if packed != null:
+			scene = packed.instantiate()
+	if scene == null:
 		printerr("Could not load scene: %s" % args[0])
 		quit(2)
 		return
-	var frames: int = int(args[2]) if args.size() > 2 and args[2].is_valid_int() else 30
-	var scene: Node = packed.instantiate()
 	root.add_child(scene)
 	await process_frame  # let the scene finish _ready() before touching it
 	if args.has("demo") and scene.has_method("demo"):

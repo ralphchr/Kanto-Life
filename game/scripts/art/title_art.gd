@@ -23,6 +23,15 @@ static func sky() -> Image:
 	return img
 
 
+## The Christmas-break sky: midnight blue overhead, a warm glow of town lights at the horizon. The title
+## tints the street with title.gd's night overlay, so the sky is painted at its final colors.
+static func night_sky() -> Image:
+	var img: Image = _blank()
+	PixelPaint.vgrad(img, Rect2i(0, 0, VIEW.x, VIEW.y), [Color("0b1233"), Color("101a47"), Color("1b2a63"), Color("3a3470"),
+		Color("8e4a63"), Color("d9855a"), Color("d9855a"), Color("d9855a")], 36)
+	return img
+
+
 ## Sunset clouds (CloudKit puffs; a few long streaks between them). Wraps horizontally so the layer can scroll forever.
 ## Each call hands back its own copy, because callers tint it.
 static var _clouds: Image = null

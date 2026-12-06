@@ -98,3 +98,12 @@ Bells and glockenspiel, soft pad, sleigh-bell shakers, music-box feel at night. 
 - Map (M): `map_overlay.gd` now draws a parchment page with a red ribbon, string-light border, a ribbon title, a hand-drawn street board and parol pins. Spot positions and ids are unchanged. The "You are here" star follows the player.
 - Pog album: each card has a red ribbon sash in its top-left corner. Pog data is untouched.
 - Screenshot tool: `-- <scene> <out.png> 40 call=open` calls a method on the scene (the pause menu needs `call=open`).
+
+## Title, loading and story (part 4)
+
+- `TitleArt.night_sky()` replaces the morning sky. `title.gd` multiplies the street layers with a deep blue ramp (`_add_night_tint`), so the daytime houses read as night, then adds `XmasTitle` on top.
+- `game/scripts/title/xmas_title.gd` (`XmasTitle`): twinkling stars, two strings of bulbs, one huge swaying parol with an additive glow, and fireflies / lantern lights drifting up. No snow. `with_stars = false, with_parol = false` gives the light version the story scenes use.
+- The tagline is now "Christmas Break". The logo art is unchanged.
+- Loading screen: night-blue backdrop, bulb string and four swaying parols, the line "Christmas break has begun. The whole street is lit up. What will you do today?".
+- Credits: same text and group info, framed by `XmasFrame` (part 3).
+- Screenshot tool: a `.gd` path works as the first argument for screens that build their own UI (`res://scripts/ui/loading_screen.gd`), and `call=show_credits` calls a method after the scene loads.
