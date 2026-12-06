@@ -164,10 +164,8 @@ SlamOutcome resolve_slam(PogsMatchState& state, const SlamAttempt& attempt,
     }
 
     ++state.slam_count;
-    if (outcome.flipped_count == 0) {
-        state.turn = (state.turn == MatchSide::Player) ? MatchSide::Opponent
-                                                       : MatchSide::Player;
-    }
+    state.turn = (state.turn == MatchSide::Player) ? MatchSide::Opponent
+                                                   : MatchSide::Player;
     return outcome;
 }
 
