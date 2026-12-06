@@ -78,6 +78,7 @@ func _process(delta: float) -> void:
 		_day_lighting.call("apply_time_of_day", t)
 	_refresh_hud()
 	_update_interact_prompt()
+	_check_curfew()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -345,6 +346,22 @@ func _close_overlay() -> void:
 				_day_lighting.call("apply_time_of_day", val), old_t, new_t, 0.85)
 		if _hud != null and _hud.has_method("show_clock_toast"):
 			_hud.call("show_clock_toast", "+%d min" % added_minutes)
+	_check_curfew()
+
+
+func _check_curfew() -> void:
+	if _in_activity or _active_overlay != null or _game_state == null:
+		return
+	if not bool(_game_state.call("consume_curfew_reached")):
+		return
+	_begin_activity()
+	var bahay_spot: Node3D = $Spots.get_node_or_null("Bahay") as Node3D
+	var bahay_pos: Vector3 = bahay_spot.global_position if bahay_spot != null else Vector3(-13.0, 0.0, -2.0)
+	var scene := MomScene.new()
+	add_child(scene)
+	await scene.play(self, _player, bahay_pos, _game_state, _day_lighting)
+	scene.queue_free()
+	_end_activity()
 
 
 func _refresh_hud() -> void:

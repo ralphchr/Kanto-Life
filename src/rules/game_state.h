@@ -64,6 +64,8 @@ public:
     void apply_activity_time(int minutes);
     void set_minute_of_day(int minute);  // debug/test helper clamped to day range
     bool is_night() const;
+    bool curfew_reached() const;
+    bool consume_curfew_reached();
     void sleep_to_dawn();
 
     bool can_pay_patintero() const;    // fewer than 3 paid wins today
@@ -84,7 +86,11 @@ private:
 
     int day_ = 1;
     float time_of_day_ = kStartOfDay;
+    bool curfew_triggered_today_ = false;
+    bool curfew_pending_ = false;
     int patintero_wins_today_ = 0;
+
+    void check_curfew();
     bool buffs_[2]{false, false};
 };
 

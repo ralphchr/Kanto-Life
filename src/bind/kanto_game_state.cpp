@@ -12,6 +12,8 @@ void KantoGameState::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_time_of_day"), &KantoGameState::get_time_of_day);
     ClassDB::bind_method(D_METHOD("get_minute_of_day"), &KantoGameState::get_minute_of_day);
     ClassDB::bind_method(D_METHOD("is_night"), &KantoGameState::is_night);
+    ClassDB::bind_method(D_METHOD("is_curfew_reached"), &KantoGameState::is_curfew_reached);
+    ClassDB::bind_method(D_METHOD("consume_curfew_reached"), &KantoGameState::consume_curfew_reached);
     ClassDB::bind_method(D_METHOD("advance_time", "dt_seconds"), &KantoGameState::advance_time);
     ClassDB::bind_method(D_METHOD("apply_activity_time", "minutes"), &KantoGameState::apply_activity_time);
     ClassDB::bind_method(D_METHOD("minutes_for_hits", "hits"), &KantoGameState::minutes_for_hits);
@@ -56,6 +58,14 @@ bool KantoGameState::is_night() const {
     return state_.is_night();
 }
 
+bool KantoGameState::is_curfew_reached() const {
+    return state_.curfew_reached();
+}
+
+bool KantoGameState::consume_curfew_reached() {
+    return state_.consume_curfew_reached();
+}
+
 void KantoGameState::advance_time(float p_dt_seconds) {
     state_.advance_time(p_dt_seconds);
 }
@@ -85,6 +95,7 @@ Dictionary KantoGameState::get_hud_summary() const {
     d["time_of_day"] = state_.time_of_day();
     d["minute_of_day"] = state_.minute_of_day();
     d["is_night"] = state_.is_night();
+    d["curfew_reached"] = state_.curfew_reached();
     return d;
 }
 
