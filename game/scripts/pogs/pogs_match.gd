@@ -79,7 +79,14 @@ var _stake_error: Label
 var _confirm_btn: Button
 
 var _rps_panel: Control
-var _reveal_label: Label
+var _round_plate: NinePatchRect
+var _rr_you_icon: TextureRect
+var _rr_you_hand: Label
+var _rr_opp_hand: Label
+var _rr_opp_icon: TextureRect
+var _rr_opp_name: Label
+var _rr_outcome_lbl: Label
+var _rr_chosen_idx: int = -1
 var _hand_buttons: Array[Button] = []
 var _hand_name_labels: Array[Label] = []
 var _hand_hint_labels: Array[Label] = []
@@ -665,15 +672,125 @@ func _build_rps(parent: Control) -> void:
 	_rps_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(_rps_panel)
 
-	_reveal_label = Label.new()
-	_reveal_label.position = Vector2(501, 648)
-	_reveal_label.size = Vector2(990, 40)
-	_reveal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_reveal_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_reveal_label.add_theme_font_override("font", _font_bold())
-	_reveal_label.add_theme_font_size_override("font_size", 26)
-	_reveal_label.add_theme_color_override("font_color", PVB_INK)
-	_rps_panel.add_child(_reveal_label)
+	var plate_anchor := VBoxContainer.new()
+	plate_anchor.position = Vector2(501, 448)
+	plate_anchor.size = Vector2(990, 200)
+	plate_anchor.alignment = BoxContainer.ALIGNMENT_END
+	plate_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rps_panel.add_child(plate_anchor)
+
+	_round_plate = NinePatchRect.new()
+	_round_plate.texture = _tex("result_plate_9slice.png")
+	_round_plate.patch_margin_left = 18
+	_round_plate.patch_margin_top = 22
+	_round_plate.patch_margin_right = 18
+	_round_plate.patch_margin_bottom = 32
+	_round_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_round_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_round_plate.visible = false
+	plate_anchor.add_child(_round_plate)
+
+	var plate_pad := MarginContainer.new()
+	plate_pad.add_theme_constant_override("margin_left", 36)
+	plate_pad.add_theme_constant_override("margin_top", 26)
+	plate_pad.add_theme_constant_override("margin_right", 36)
+	plate_pad.add_theme_constant_override("margin_bottom", 36)
+	plate_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_round_plate.add_child(plate_pad)
+
+	var plate_vb := VBoxContainer.new()
+	plate_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	plate_vb.add_theme_constant_override("separation", 6)
+	plate_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate_pad.add_child(plate_vb)
+
+	var row_hb := HBoxContainer.new()
+	row_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	row_hb.add_theme_constant_override("separation", 12)
+	row_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate_vb.add_child(row_hb)
+
+	var you_lbl := Label.new()
+	you_lbl.text = "You"
+	you_lbl.add_theme_font_override("font", _font_semibold())
+	you_lbl.add_theme_font_size_override("font_size", 28)
+	you_lbl.add_theme_color_override("font_color", PVB_BLUE_SUB)
+	row_hb.add_child(you_lbl)
+
+	_rr_you_icon = TextureRect.new()
+	_rr_you_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rr_you_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_rr_you_icon.custom_minimum_size = Vector2(44, 38)
+	row_hb.add_child(_rr_you_icon)
+
+	_rr_you_hand = Label.new()
+	_rr_you_hand.add_theme_font_override("font", _font_bold())
+	_rr_you_hand.add_theme_font_size_override("font_size", 28)
+	_rr_you_hand.add_theme_color_override("font_color", PVB_INK)
+	row_hb.add_child(_rr_you_hand)
+
+	var vs_chip := PanelContainer.new()
+	var vs_sb := StyleBoxFlat.new()
+	vs_sb.bg_color = PVB_INK
+	vs_sb.content_margin_left = 10.0
+	vs_sb.content_margin_right = 10.0
+	vs_sb.content_margin_top = 4.0
+	vs_sb.content_margin_bottom = 4.0
+	vs_chip.add_theme_stylebox_override("panel", vs_sb)
+	var vs_lbl := Label.new()
+	vs_lbl.text = "vs"
+	vs_lbl.add_theme_font_override("font", _font_bold())
+	vs_lbl.add_theme_font_size_override("font_size", 24)
+	vs_lbl.add_theme_color_override("font_color", Color.WHITE)
+	vs_chip.add_child(vs_lbl)
+	row_hb.add_child(vs_chip)
+
+	_rr_opp_hand = Label.new()
+	_rr_opp_hand.add_theme_font_override("font", _font_bold())
+	_rr_opp_hand.add_theme_font_size_override("font_size", 28)
+	_rr_opp_hand.add_theme_color_override("font_color", PVB_INK)
+	row_hb.add_child(_rr_opp_hand)
+
+	_rr_opp_icon = TextureRect.new()
+	_rr_opp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rr_opp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_rr_opp_icon.custom_minimum_size = Vector2(44, 38)
+	row_hb.add_child(_rr_opp_icon)
+
+	_rr_opp_name = Label.new()
+	_rr_opp_name.add_theme_font_override("font", _font_semibold())
+	_rr_opp_name.add_theme_font_size_override("font_size", 28)
+	_rr_opp_name.add_theme_color_override("font_color", PVB_BLUE_SUB)
+	row_hb.add_child(_rr_opp_name)
+
+	var out_chip := NinePatchRect.new()
+	out_chip.texture = _tex("result_outcome_chip_9slice.png")
+	out_chip.patch_margin_left = 6
+	out_chip.patch_margin_top = 10
+	out_chip.patch_margin_right = 6
+	out_chip.patch_margin_bottom = 12
+	out_chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	plate_vb.add_child(out_chip)
+
+	var out_pad := MarginContainer.new()
+	out_pad.add_theme_constant_override("margin_left", 24)
+	out_pad.add_theme_constant_override("margin_top", 10)
+	out_pad.add_theme_constant_override("margin_right", 24)
+	out_pad.add_theme_constant_override("margin_bottom", 12)
+	out_chip.add_child(out_pad)
+
+	_rr_outcome_lbl = Label.new()
+	_rr_outcome_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rr_outcome_lbl.add_theme_font_override("font", _font_bold())
+	_rr_outcome_lbl.add_theme_font_size_override("font_size", 33)
+	_rr_outcome_lbl.add_theme_color_override("font_color", PVB_INK)
+	out_pad.add_child(_rr_outcome_lbl)
+
+	# Keep NinePatchRect minimum size synced with MarginContainer content.
+	plate_pad.resized.connect(func() -> void:
+		_round_plate.custom_minimum_size = plate_pad.size)
+	out_pad.resized.connect(func() -> void:
+		out_chip.custom_minimum_size = out_pad.size)
 
 	var card_xs: Array[int] = [570, 863, 1156]
 	var icons: Array[String] = ["icon_rock.png", "icon_scissors.png", "icon_paper.png"]
@@ -752,15 +869,19 @@ func _update_hand_card_visual(idx: int) -> void:
 	if idx < 0 or idx >= _hand_buttons.size():
 		return
 	var b: Button = _hand_buttons[idx]
-	var active: bool = (b.has_focus() or b.is_hovered()) and not b.disabled
+	var is_chosen: bool = (_rr_chosen_idx == idx)
+	var active: bool = is_chosen or ((b.has_focus() or b.is_hovered()) and not b.disabled)
+	b.modulate.a = 0.45 if (_rr_chosen_idx >= 0 and not is_chosen) else 1.0
 	b.position.y = 746.0 if active else 755.0
-	b.add_theme_stylebox_override("normal", _pvb_style("hand_card_hover.png" if active else "hand_card_normal.png", 18))
+	var box_style: StyleBoxTexture = _pvb_style("hand_card_hover.png" if active else "hand_card_normal.png", 18)
+	b.add_theme_stylebox_override("normal", box_style)
+	b.add_theme_stylebox_override("disabled", box_style)
 	var name_lbl: Label = _hand_name_labels[idx]
 	var hint_lbl: Label = _hand_hint_labels[idx]
 	if active:
 		name_lbl.add_theme_color_override("font_color", Color.WHITE)
 		name_lbl.add_theme_color_override("font_outline_color", PVB_INK)
-		name_lbl.add_theme_constant_override("outline_size", 3)
+		name_lbl.add_theme_constant_override("outline_size", 6)
 		hint_lbl.add_theme_color_override("font_color", Color("#e2fffb"))
 	else:
 		name_lbl.add_theme_color_override("font_color", PVB_INK)
@@ -1249,8 +1370,10 @@ func _snapshot_album_before() -> void:
 
 func _enter_rps_phase() -> void:
 	_phase = Phase.BATO_BATO_PIK
+	_rr_chosen_idx = -1
 	_hint_label.text = "Pick your hand!"
-	_reveal_label.text = ""
+	if _round_plate != null:
+		_round_plate.visible = false
 	_buboy_dots = 3
 	_buboy_dot_timer = 0.0
 	if _buboy_status_label != null:
@@ -1269,6 +1392,40 @@ func _set_hands_enabled(on: bool) -> void:
 		_update_hand_card_visual(i)
 
 
+func _show_round_result_plate(p_idx: int, o_idx: int, outcome: int) -> void:
+	var icons: Array[String] = ["icon_rock.png", "icon_scissors.png", "icon_paper.png"]
+	var p_tex: Texture2D = _tex(icons[p_idx])
+	var o_tex: Texture2D = _tex(icons[o_idx])
+	_rr_you_icon.texture = p_tex
+	if p_tex != null:
+		_rr_you_icon.custom_minimum_size = p_tex.get_size() * 0.5
+	_rr_you_hand.text = HAND_NAMES[p_idx]
+	_rr_opp_hand.text = HAND_NAMES[o_idx]
+	_rr_opp_icon.texture = o_tex
+	if o_tex != null:
+		_rr_opp_icon.custom_minimum_size = o_tex.get_size() * 0.5
+	_rr_opp_name.text = _opp_name()
+	if outcome == 1:
+		_rr_outcome_lbl.text = "You go first!"
+		_hint_label.text = "%s beats %s!" % [HAND_NAMES[p_idx], HAND_NAMES[o_idx].to_lower()]
+	elif outcome == -1:
+		_rr_outcome_lbl.text = "%s goes first!" % _opp_name()
+		_hint_label.text = "%s beats %s!" % [HAND_NAMES[o_idx], HAND_NAMES[p_idx].to_lower()]
+	else:
+		_rr_outcome_lbl.text = "Tie! Pick again"
+		_hint_label.text = "Tie! Same hand!"
+	if _hint_sub_label != null:
+		_hint_sub_label.visible = false
+	if _buboy_status_label != null:
+		_buboy_status_label.text = "%s picked %s" % [_opp_name(), HAND_NAMES[o_idx]]
+	_round_plate.visible = true
+	await get_tree().process_frame
+	if is_instance_valid(_round_plate):
+		_round_plate.pivot_offset = _round_plate.size * 0.5
+		_round_plate.scale = Vector2(0.9, 0.9)
+		create_tween().tween_property(_round_plate, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func _on_rps_hand_pressed(hand_index: int) -> void:
 	if _phase != Phase.BATO_BATO_PIK:
 		return
@@ -1276,26 +1433,32 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 	_sound(&"pogs_rps_pick")
 	get_tree().create_timer(0.15).timeout.connect(_sound.bind(&"pogs_rps_reveal"))  # after the pick, not on top
 	var outcome: int = int(res.get("result", 0))
-	var opp_hand: String = HAND_NAMES[int(res.get("opponent_hand", 0))]
-	var line: String = "You: %s   vs   %s: %s" % [
-		HAND_NAMES[int(res.get("player_hand", 0))], _opp_name(), opp_hand]
-	if outcome == 0:
-		_reveal_label.text = line + "  -  Draw! Again!"
-		_pop(_reveal_label)
-		return
+	var p_idx: int = int(res.get("player_hand", hand_index))
+	var o_idx: int = int(res.get("opponent_hand", 0))
+
 	_phase = Phase.REVEAL
+	_rr_chosen_idx = p_idx
 	_set_hands_enabled(false)
-	var first: bool = outcome == 1
-	if _buboy_status_label != null:
-		_buboy_status_label.text = "%s: %s!" % [_opp_name(), opp_hand]
-	_reveal_label.add_theme_color_override("font_color", KantoTheme.GOOD.darkened(0.3) if first else KantoTheme.BAD.darkened(0.25))
-	_reveal_label.text = line + ("  -  You go first!" if first else "  -  Opponent goes first!")
-	_pop(_reveal_label)
-	await get_tree().create_timer(2.0).timeout
+	_show_round_result_plate(p_idx, o_idx, outcome)
+	await get_tree().create_timer(1.8).timeout
 	if not is_inside_tree():
 		return
-	_reveal_label.remove_theme_color_override("font_color")
-	if first:
+	if _round_plate != null:
+		_round_plate.visible = false
+	_rr_chosen_idx = -1
+	if outcome == 0:
+		_phase = Phase.BATO_BATO_PIK
+		_hint_label.text = "Pick your hand!"
+		if _hint_sub_label != null:
+			_hint_sub_label.visible = true
+		if _buboy_status_label != null:
+			_buboy_status_label.text = "%s is picking..." % _opp_name()
+		_set_hands_enabled(true)
+		if not _hand_buttons.is_empty():
+			_hand_buttons[p_idx].grab_focus()
+			_update_hand_card_visual(p_idx)
+		return
+	if outcome == 1:
 		_enter_player_aim()
 	else:
 		_enter_opponent_turn()
