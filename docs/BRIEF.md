@@ -3,8 +3,8 @@
 Single source of truth for what the game is. If a feature is not in this file, it is not in the game.
 Change it only after the whole team agrees.
 
-A 2.5D pixel-art Filipino neighborhood sandbox. Walk one kanto street on a summer
-day, play four activities that share one wallet and one Pogs collection, and
+A 2.5D pixel-art Filipino neighborhood sandbox. Walk one kanto street during the
+Christmas break (Pasko), play four activities that share one wallet and one Pogs collection, and
 complete a 30-design Pog album.
 
 ---
@@ -28,11 +28,13 @@ complete a 30-design Pog album.
 
 ## 2. Look and feel
 
+- **Setting:** Christmas break in a Filipino neighborhood: parols, string lights, carolers, Noche Buena.
+  Warm and cozy, no snow. Art direction: [docs/assets/christmas.md](assets/christmas.md).
 - **Hub:** 3D diorama, fixed camera, code-generated pixel textures, `Sprite3D`
   billboard characters (ported from Laro, Pogs!).
 - **Activities:** each opens as a **2D pixel screen** behind a Pokémon-style transition
   (screen flash, then a splash such as "Hinamon ka ni Buboy!").
-- **Story:** two 2D *Until Then*-style scenes only: **intro** (bakasyon starts, you get
+- **Story:** two 2D *Until Then*-style scenes only: **intro** (Christmas break starts, you get
   ₱50 and 10 Pogs) and **ending** (album 30/30). All other talk is one-line speech bubbles.
   No dialogue system.
 - **Reuse:** art and SFX generators from Laro, Pogs! (`pog_faces`, `pixel_sprites`,
@@ -67,6 +69,8 @@ complete a 30-design Pog album.
 ## 4. Clock
 
 - **10 real minutes = 1 day.** Afternoon → sunset → night.
+- **Date:** day 1 is Dec 18 and each day adds one. The HUD shows it next to the day (for example "Dec 18").
+  After Dec 31 it stays at "Dec 31" (no new year).
 - The clock **runs only in the hub**. It pauses inside activities.
 - At night all activities close, and sleeping at Bahay skips to dawn.
 - **At dawn:**

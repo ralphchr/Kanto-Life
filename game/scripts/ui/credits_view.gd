@@ -37,7 +37,7 @@ func _ready() -> void:
 	_make_label("RCB Collectibles", 838, 254, 304, 39, f_bold, 39, COL_INK, HORIZONTAL_ALIGNMENT_CENTER)
 
 	_add_tex(CREDITS_DIR + "label_code_art_sound.png", 790, 311)
-	_make_wrapped("Made with all our creativity, our nostalgia, and the wish to be kids again, just one more summer on the kanto.", 585, 390, 810, 78, f_atk, 27, COL_BLUE)
+	_make_wrapped("Made with all our creativity, our nostalgia, and the wish to be kids again, just one more Christmas break on the kanto.", 585, 390, 810, 78, f_atk, 27, COL_BLUE)
 
 	_add_tex(CREDITS_DIR + "label_fonts.png", 911, 487)
 	_make_wrapped("Jersey 10, Bungee, Atkinson Hyperlegible, and Pixelify Kanto (modified from Pixelify Sans). All under the SIL Open Font License.", 585, 566, 810, 78, f_atk, 27, COL_BLUE)

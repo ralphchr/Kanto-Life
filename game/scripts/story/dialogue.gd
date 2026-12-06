@@ -5,36 +5,36 @@ extends RefCounted
 const SPEAKER_ME: String = "Me"
 
 const INTRO: Array[String] = [
-	"Summer vacation is finally here!",
+	"Christmas break is finally here!",
 	"I've got 50 pesos and 10 pogs in my bag.",
-	"Everyone on the Kanto is already out on the street.",
-	"My goal this summer: collect all 30 pogs for the album!",
+	"The whole street is lit up with parols.",
+	"My goal this Pasko: collect all 30 pogs for the album!",
 	"Time to step outside and see who wants to play.",
 ]
 
 const ENDING: Array[String] = [
 	"All 30 pogs are stamped in the album!",
-	"From the waiting shed to the Patintero court, we played all summer.",
+	"From the waiting shed to the Patintero court, we played all break.",
 	"Best friends, best matches, best Kanto ever.",
-	"The greatest summer vacation of my life!",
+	"The best Christmas break of my life!",
 ]
 
 ## Each character has 8-10 unique lines (<= 48 chars) split across afternoon, sunset, and night.
 const BARKS: Dictionary = {
 	&"buboy": {
 		&"afternoon": [
-			"Wanna play pogs? I promise I'll go easy!",
-			"My lucky cap never misses a slam!",
+			"Merry Christmas! Wanna play pogs?",
+			"My ninong gave me a new slammer!",
 			"Meet me at the waiting shed, let's stack!",
-			"I woke up early just to practice!",
-			"Bet 3 pogs? Come on, don't be shy!",
+			"Pasko is almost here! One more match?",
+			"Bet 3 pogs? It's Christmas, don't be shy!",
 		],
 		&"sunset": [
 			"One more match before the streetlights come on!",
-			"Golden hour makes my slammer shine!",
+			"The parols look so pretty tonight!",
 		],
 		&"night": [
-			"Aw man, Mom's calling me in for dinner.",
+			"Mom wants me home to help with Noche Buena.",
 			"Tomorrow morning, rematch at the shed!",
 		],
 	},
@@ -42,16 +42,16 @@ const BARKS: Dictionary = {
 		&"afternoon": [
 			"Slow and steady wins the match.",
 			"Watch the stack height before you slam.",
-			"I keep my best pogs neatly sorted.",
+			"I keep my best pogs in a Christmas tin.",
 			"Want a fair match? Two to five pogs.",
-			"Reading the wind helps your aim.",
+			"Cool breeze today. Perfect for a game.",
 		],
 		&"sunset": [
-			"Cooling down nicely. Good time for a break.",
-			"Sunset shadows make the street look peaceful.",
+			"The string lights are coming on. So nice!",
+			"Christmas dusk makes the whole street glow.",
 		],
 		&"night": [
-			"Too dark to spot a flipped pog now.",
+			"The carolers are out. Can you hear them?",
 			"See you tomorrow once the store restocks!",
 		],
 	},
@@ -59,81 +59,81 @@ const BARKS: Dictionary = {
 		&"afternoon": [
 			"Bring your best slammer. I don't lose twice.",
 			"My gilid slammer hits the sweet spot.",
-			"Three pogs minimum. Don't waste my time.",
+			"Three pogs minimum. Even at Christmas.",
 			"Think you can beat my streak?",
 			"Step up to the shed if you're ready.",
 		],
 		&"sunset": [
-			"Last chance to beat me before nightfall.",
-			"Sunset matches are my favorite.",
+			"Last match before the parols light up.",
+			"Christmas sunset matches are my favorite.",
 		],
 		&"night": [
-			"Matches are over. Save your energy for dawn.",
+			"Go enjoy the lights. Rematch tomorrow!",
 			"I'll be waiting at the shed tomorrow.",
 		],
 	},
 	&"tambay": {
 		&"afternoon": [
-			"Nice weather. I'm not going anywhere.",
+			"Merry Christmas. I'm not going anywhere.",
 			"Best seat on the whole Kanto right here.",
-			"Watched three kids flip pogs all morning.",
+			"Watched the kids hang parols all morning.",
 			"Need directions? Everything's on one street.",
 			"Keep an eye on the Sari-Sari Store line.",
 		],
 		&"sunset": [
-			"Breeze always picks up right around sunset.",
-			"Love watching the sky turn orange from here.",
+			"The evening breeze feels like Pasko.",
+			"Love watching the lights come on from here.",
 		],
 		&"night": [
-			"Quiet night on the Kanto. Head home soon.",
-			"Even the stray dogs are turning in.",
+			"Quiet night on the Kanto. Listen for carolers.",
+			"Even the stray dogs love the parols.",
 		],
 	},
 	&"lola": {
 		&"afternoon": [
-			"Don't stay in the sun too long, dear!",
+			"Merry Christmas, dear! Eat enough today.",
 			"Drink plenty of water between games.",
-			"You kids remind me of my own summer days.",
+			"You kids remind me of my own Pasko days.",
 			"Careful crossing the Patintero court!",
 			"Have you visited the Sari-Sari Store yet?",
 		],
 		&"sunset": [
-			"The breeze feels wonderful this evening.",
-			"Time to sweep the porch before dark.",
+			"The cool breeze feels like Pasko.",
+			"Time to light the parol before dark.",
 		],
 		&"night": [
 			"It's late, sweetheart. Time to go home.",
-			"Get some rest for tomorrow's games!",
+			"Rest well. Simbang gabi is early!",
 		],
 	},
 	&"tito": {
 		&"afternoon": [
-			"Nothing beats hot coffee on a warm day!",
+			"Nothing beats hot coffee in the cool air!",
 			"I used to be the pogs champ on this block.",
 			"Show me how kids play these days!",
 			"Respect the line at the store, alright?",
 			"Good posture makes a better slammer throw.",
 		],
 		&"sunset": [
-			"Neighbors are heading home from work.",
-			"Almost time for dinner on the grill!",
+			"The ham is almost ready for Noche Buena!",
+			"Neighbors are hanging the last lights.",
 		],
 		&"night": [
-			"Streetlights are on. Wrap it up, kiddo.",
+			"The lights are on. Wrap it up, kiddo.",
 			"See you bright and early at dawn!",
 		],
 	},
 	&"vendor": {
 		&"afternoon": [
-			"Ice-cold treats! Fresh from the freezer!",
-			"Sweetened up and ready for summer!",
+			"Hot bibingka and puto bumbong, fresh!",
+			"Sweet treats for a sweet Christmas!",
 			"Grab a snack before your next match!",
 			"Sari-Sari Store has the pogs you need!",
 			"Try your luck on the Bunot-Bunot board!",
 		],
 		&"sunset": [
-			"Last call for afternoon snacks!",
-			"Sold half my cooler already today!",
+			"Last call for bibingka this afternoon!",
+			"Sold half my puto bumbong already today!",
 		],
 		&"night": [
 			"Packing up the cart for the night.",
@@ -142,14 +142,14 @@ const BARKS: Dictionary = {
 	},
 	&"customer": {
 		&"afternoon": [
-			"The line's moving pretty fast today.",
+			"The line's moving fast. Merry Christmas!",
 			"I'm saving up for a Bigat slammer.",
 			"Heard Bunot-Bunot has legendary pogs!",
 			"Always check your change at the counter.",
-			"Softdrinks help me focus in pogs.",
+			"I'm buying a gift for my cousin.",
 		],
 		&"sunset": [
-			"Picking up snacks before dinner.",
+			"Picking up snacks for Noche Buena.",
 			"Glad I beat the evening rush!",
 		],
 		&"night": [

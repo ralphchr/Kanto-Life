@@ -22,7 +22,7 @@ static func _blank() -> Image:
 	return Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
 
 
-# ================================================================== INTRO: golden hour, summer begins
+# ================================================================== INTRO: golden hour, Christmas break begins
 
 const GOLD_SUN: Vector2i = Vector2i(512, 126)
 const STREET_Y: int = 244  # where the house fronts meet the sidewalk

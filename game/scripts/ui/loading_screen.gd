@@ -5,10 +5,10 @@ extends CanvasLayer
 
 const TIPS: Array[String] = [
 	"Tip: Flip a pog to keep your turn — chain slams to sweep the stack!",
-	"Tip: Visit the Sari-Sari Store for heavier Bigat and wider Gilid slammers.",
+	"Tip: The Sari-Sari Store has heavier Bigat and wider Gilid slammers.",
 	"Tip: Bunot-Bunot is the only place to pull the 2 legendary pogs.",
 	"Tip: Win Patintero rounds at the chalk court for P20 each.",
-	"Tip: Watch the clock — head home to Bahay when night falls!",
+	"Tip: The parols light up at dusk. Head home to Bahay when night falls!",
 ]
 
 const WARM_LINE: String = "Christmas break has begun. The whole street is lit up. What will you do today?"
