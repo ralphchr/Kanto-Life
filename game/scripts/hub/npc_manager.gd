@@ -111,6 +111,19 @@ func update_clock(time_of_day: float, is_night: bool) -> void:
 		npc.apply_time_of_day(time_of_day, is_night)
 
 
+func update_availability(game_state: Object) -> void:
+	if game_state == null:
+		return
+	for npc: RoutineNpc in _npcs:
+		var query_id: String = String(npc.npc_id)
+		if npc.npc_id == &"kite_kid" or npc.npc_id == &"customer_0":
+			query_id = "court"
+		if query_id == "aling_nena" or query_id == "court":
+			var avail: bool = bool(game_state.call("is_npc_available", query_id))
+			npc.visible = avail
+			npc.set_process(avail)
+
+
 func set_shelter(on: bool) -> void:
 	for npc: RoutineNpc in _npcs:
 		npc.set_shelter(on)

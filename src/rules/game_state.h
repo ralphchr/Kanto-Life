@@ -20,6 +20,9 @@ struct ItemEntry {
 };
 
 int minutes_for_hits(int hits);
+bool npc_available(const std::string& id, int minute_of_day);
+bool any_activity_available(int minute_of_day);
+std::string npc_closed_hint(const std::string& spot_id, int minute_of_day);
 
 // Shared game state read and written by all activities (BRIEF §4–6, TEAM.md).
 class GameState {

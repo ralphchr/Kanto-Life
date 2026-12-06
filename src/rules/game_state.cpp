@@ -17,6 +17,56 @@ int minutes_for_hits(int hits) {
     return 30;
 }
 
+namespace {
+struct NpcScheduleEntry {
+    const char* id;
+    const char* alias;
+    int open_minute;
+    int close_minute;
+    const char* closed_hint;
+};
+
+constexpr NpcScheduleEntry kNpcSchedules[] = {
+    {"shed", "buboy", 9 * 60, 20 * 60, "Buboy went home. Come back tomorrow."},
+    {"court", "patintero", 9 * 60, 18 * 60, "The kids at the court went home. Come back tomorrow."},
+    {"bench", "bunot", 9 * 60, 19 * 60, "The kids at the bench went home. Come back tomorrow."},
+    {"store", "aling_nena", 9 * 60, 21 * 60, "Aling Nena closed the store. Come back tomorrow."},
+};
+}  // namespace
+
+bool npc_available(const std::string& id, int minute_of_day) {
+    if (id == "bahay") {
+        return true;
+    }
+    for (const auto& entry : kNpcSchedules) {
+        if (id == entry.id || id == entry.alias) {
+            return minute_of_day >= entry.open_minute && minute_of_day < entry.close_minute;
+        }
+    }
+    return true;
+}
+
+bool any_activity_available(int minute_of_day) {
+    for (const auto& entry : kNpcSchedules) {
+        if (minute_of_day >= entry.open_minute && minute_of_day < entry.close_minute) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string npc_closed_hint(const std::string& spot_id, int minute_of_day) {
+    if (!any_activity_available(minute_of_day)) {
+        return "It is too late to play. Head home and get some sleep.";
+    }
+    for (const auto& entry : kNpcSchedules) {
+        if (spot_id == entry.id || spot_id == entry.alias) {
+            return entry.closed_hint;
+        }
+    }
+    return "It is too late to play. Head home and get some sleep.";
+}
+
 GameState::GameState() {
     // Start with P50 and 10 commons across 6 designs so album opens at 6/30 (BRIEF §5).
     static const int kStarterPogs[10] = {1, 1, 2, 2, 3, 3, 4, 4, 5, 6};

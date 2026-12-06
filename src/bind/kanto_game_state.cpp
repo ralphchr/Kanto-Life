@@ -12,6 +12,10 @@ void KantoGameState::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_time_of_day"), &KantoGameState::get_time_of_day);
     ClassDB::bind_method(D_METHOD("get_minute_of_day"), &KantoGameState::get_minute_of_day);
     ClassDB::bind_method(D_METHOD("is_night"), &KantoGameState::is_night);
+    ClassDB::bind_method(D_METHOD("is_npc_available", "id"), &KantoGameState::is_npc_available);
+    ClassDB::bind_method(D_METHOD("is_npc_available_at", "id", "minute"), &KantoGameState::is_npc_available_at);
+    ClassDB::bind_method(D_METHOD("any_activity_available"), &KantoGameState::any_activity_available);
+    ClassDB::bind_method(D_METHOD("get_closed_hint", "spot_id"), &KantoGameState::get_closed_hint);
     ClassDB::bind_method(D_METHOD("is_curfew_reached"), &KantoGameState::is_curfew_reached);
     ClassDB::bind_method(D_METHOD("consume_curfew_reached"), &KantoGameState::consume_curfew_reached);
     ClassDB::bind_method(D_METHOD("advance_time", "dt_seconds"), &KantoGameState::advance_time);
@@ -56,6 +60,23 @@ int KantoGameState::get_minute_of_day() const {
 
 bool KantoGameState::is_night() const {
     return state_.is_night();
+}
+
+bool KantoGameState::is_npc_available(const String& p_id) const {
+    return kanto::npc_available(p_id.utf8().get_data(), state_.minute_of_day());
+}
+
+bool KantoGameState::is_npc_available_at(const String& p_id, int p_minute) const {
+    return kanto::npc_available(p_id.utf8().get_data(), p_minute);
+}
+
+bool KantoGameState::any_activity_available() const {
+    return kanto::any_activity_available(state_.minute_of_day());
+}
+
+String KantoGameState::get_closed_hint(const String& p_spot_id) const {
+    std::string hint = kanto::npc_closed_hint(p_spot_id.utf8().get_data(), state_.minute_of_day());
+    return String(hint.c_str());
 }
 
 bool KantoGameState::is_curfew_reached() const {
