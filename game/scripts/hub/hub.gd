@@ -38,9 +38,7 @@ func _ready() -> void:
 		var spot := node as Spot
 		spot.player_entered.connect(_on_spot_entered)
 		spot.player_left.connect(_on_spot_left)
-	KantoTheme.apply(_prompt)
-	_prompt.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.PAPER, 3, 12))
-	_prompt.add_theme_font_override("font", KantoTheme.font_bold())
+	_prompt.hide()
 	_hud.connect("album_pressed", _on_album_button_pressed)
 	_hud.connect("settings_pressed", _on_settings_button_pressed)
 	_hud.connect("bag_pressed", _on_bag_button_pressed)
@@ -72,6 +70,7 @@ func _process(delta: float) -> void:
 	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
 		_day_lighting.call("apply_time_of_day", t)
 	_refresh_hud()
+	_update_interact_prompt()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -116,8 +115,7 @@ func _handle_spot(spot_id: StringName) -> void:
 
 	if _game_state != null and bool(_game_state.call("is_night")):
 		SoundBank.play_sfx(&"ui_error", self)
-		_prompt.text = "It is too late to play. Head home and get some sleep."
-		_prompt.show()
+		_hud.call("show_toast", "It is too late to play. Head home and get some sleep.", "", &"normal")
 		return
 
 	SoundBank.play_sfx(&"ui_confirm", self)
@@ -139,8 +137,7 @@ func _sleep() -> void:
 		_game_state.call("sleep_to_dawn")
 		_day_lighting.call("apply_time_of_day", 0.0)
 		_refresh_hud()
-	_prompt.text = "Good morning! A new day on the Kanto."
-	_prompt.show()
+	_hud.call("show_toast", "Good morning! A new day on the Kanto.", "sun", &"good")
 	SoundBank.play_sfx(&"dawn_chime", self)
 	await fx.play_out(&"fade")
 	fx.queue_free()
@@ -157,6 +154,7 @@ func _begin_activity() -> void:
 		_player.call("stop_walking")
 	_player.set_physics_process(false)
 	_prompt.hide()
+	_hud.call("hide_interact_prompt")
 	_hud.call("set_hud_visible", false)
 
 
@@ -320,14 +318,26 @@ func _refresh_hud() -> void:
 		_apply_soundscape(night)
 
 
+func _update_interact_prompt() -> void:
+	if _hud == null or _current_spot == null or _in_activity:
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var world_pos: Vector3 = _current_spot.global_position + Vector3(0.0, 1.85, 0.0)
+	if cam.is_position_behind(world_pos):
+		_hud.call("hide_interact_prompt")
+		return
+	_hud.call("show_interact_prompt", cam.unproject_position(world_pos))
+
+
 func _on_spot_entered(spot: Spot) -> void:
 	_current_spot = spot
-	_prompt.text = "[E]  %s" % spot.title
-	_prompt.show()
+	_update_interact_prompt()
 	SoundBank.play_sfx(&"ui_open", self).volume_db = -10.0
 
 
 func _on_spot_left(spot: Spot) -> void:
 	if _current_spot == spot:
 		_current_spot = null
-		_prompt.hide()
+		_hud.call("hide_interact_prompt")
