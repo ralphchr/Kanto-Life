@@ -328,7 +328,7 @@ func _update_interact_prompt() -> void:
 	if cam.is_position_behind(world_pos):
 		_hud.call("hide_interact_prompt")
 		return
-	_hud.call("show_interact_prompt", cam.unproject_position(world_pos))
+	_hud.call("show_interact_prompt", cam.unproject_position(world_pos), _current_spot.title)
 
 
 func _on_spot_entered(spot: Spot) -> void:

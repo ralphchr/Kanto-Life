@@ -24,6 +24,7 @@ var _hour_hand: TextureRect = null
 var _minute_hand: TextureRect = null
 var _buttons: HudButtons = null
 var _interact_prompt: HBoxContainer = null
+var _interact_label: Label = null
 var _toast: KitToast = null
 
 var _base_ls: LabelSettings = null
@@ -231,18 +232,20 @@ func _build_interact_prompt() -> void:
 	key_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_interact_prompt.add_child(key_icon)
 
-	var talk_lbl: Label = _make_sticker_label("Talk", 20, INK)
-	talk_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_interact_prompt.add_child(talk_lbl)
+	_interact_label = _make_sticker_label("Talk", 20, INK)
+	_interact_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_interact_prompt.add_child(_interact_label)
 	add_child(_interact_prompt)
 
 
-func show_interact_prompt(screen_pos: Vector2) -> void:
+func show_interact_prompt(screen_pos: Vector2, label_text: String = "Talk") -> void:
 	if _interact_prompt == null:
 		return
-	var sz: Vector2 = _interact_prompt.size
-	if sz == Vector2.ZERO:
-		sz = _interact_prompt.get_combined_minimum_size()
+	if _interact_label != null and _interact_label.text != label_text:
+		_interact_label.text = label_text
+	_interact_prompt.reset_size()
+	var sz: Vector2 = _interact_prompt.get_combined_minimum_size()
+	_interact_prompt.size = sz
 	_interact_prompt.pivot_offset = sz * 0.5
 	_interact_prompt.position = screen_pos - Vector2(sz.x * 0.5, sz.y)
 	_interact_prompt.visible = true
