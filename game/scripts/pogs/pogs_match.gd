@@ -268,6 +268,7 @@ func _build_ui() -> void:
 	stack_head.add_child(_stack_label)
 	center.add_child(stack_head)
 	_stage_frame = PanelContainer.new()
+	_stage_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_stage_frame.add_theme_stylebox_override("panel", KantoTheme.flat(KantoTheme.INK, KantoTheme.INK, 2, 2))
 	_stage = POG_STAGE_SCENE.instantiate() as PogStage
 	_stage_frame.add_child(_stage)
@@ -350,8 +351,9 @@ func _build_stake(parent: Control) -> void:
 func _build_rps(parent: Control) -> void:
 	_rps_panel = _vbox(10)
 	parent.add_child(_rps_panel)
-	_reveal_label = _label("", 32)
-	_reveal_label.custom_minimum_size = Vector2(0, 36)
+	_reveal_label = _label("", 26)
+	_reveal_label.custom_minimum_size = Vector2(620, 36)
+	_reveal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rps_panel.add_child(_reveal_label)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
