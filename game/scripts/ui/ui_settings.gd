@@ -67,6 +67,8 @@ static func load_and_apply(force: bool = false, tree: SceneTree = null) -> void:
 			var candidate := Vector2i(rw, rh)
 			if available_resolutions().has(candidate):
 				resolution = candidate
+		elif DisplayServer.get_name() != "headless" and DisplayServer.screen_get_size() == Vector2i(1920, 1080):
+			fullscreen = true
 	for k: StringName in KEYS:
 		apply_volume(k)
 	apply_graphics(tree)

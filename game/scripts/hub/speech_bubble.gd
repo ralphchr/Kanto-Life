@@ -62,7 +62,6 @@ static func create_sticker_bubble(owner_node: Node) -> Dictionary:
 
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	root.visible = false
 	layer.add_child(root)
 

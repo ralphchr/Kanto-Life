@@ -25,7 +25,6 @@ var _slot_tex: Texture2D = null
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	var f_semi: FontFile = load(FONT_SEMIBOLD) as FontFile
 	var f_bold: FontFile = load(FONT_BOLD) as FontFile

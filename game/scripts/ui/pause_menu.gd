@@ -28,7 +28,6 @@ var _tw: Tween
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	KitTheme.apply(self)
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	hide()
 	UiSettings.load_and_apply()
 	if _panel != null:
@@ -93,7 +92,6 @@ func _wrap(items: Array[Control]) -> void:
 func _build_main() -> Control:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	var page := TextureRect.new()
 	page.texture = load(PAUSE_DIR + "pause_page.png") as Texture2D

@@ -61,7 +61,6 @@ func get_label_settings(font_size: int, color: Color = INK) -> LabelSettings:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	KantoTheme.apply(self)
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_base_ls = build_base_label_settings()
 
 	_build_top_left()

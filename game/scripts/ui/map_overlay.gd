@@ -18,7 +18,6 @@ var _back_btn: TextureButton = null
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	var dim := ColorRect.new()
 	dim.color = Color(0.08, 0.03, 0.1, 0.6)

@@ -74,7 +74,6 @@ var _error_text: String = ""
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_load_fonts()
 	_build_pog_textures()
 	_build_speech_bubble()
@@ -409,14 +408,14 @@ func _draw_board(rect: Rect2, is_you: bool, score: int, won_ids: PackedInt32Arra
 		draw_rect(Rect2(np, Vector2(4, 4)), INK)
 		draw_rect(Rect2(np + Vector2(1, 1), Vector2(2, 2)), WOOD_HI)
 
-	# Header bar (You / rival name Bold 33/1.5=22, white, outline 6/1.5=4; Score Bold 42/1.5=28)
+	# Header bar (You / rival name Bold 33/1.5=22, white, outline + ink shadow; Score Bold 42/1.5=28)
 	var hdr: Rect2 = Rect2(rect.position.x + 14, rect.position.y + 18, rect.size.x - 28, 42)
 	var h_col: Color = TEAL if is_you else ORANGE
 	var h_hi: Color = TEAL_HI if is_you else ORANGE_HI
 	var h_sh: Color = TEAL_SH if is_you else ORANGE_SH
 	_draw_depth_box(hdr, h_col, h_hi, h_sh, 3, 4)
-	_draw_outlined_text(_px_bold, Vector2(hdr.position.x + 10, hdr.position.y + 29), "You" if is_you else _opp_name_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE, 4)
-	_draw_outlined_text(_px_bold, Vector2(hdr.position.x, hdr.position.y + 31), str(score), HORIZONTAL_ALIGNMENT_RIGHT, hdr.size.x - 10, 28, Color.WHITE, 4)
+	_draw_outlined_text(_px_bold, Vector2(hdr.position.x + 10, hdr.position.y + 29), "You" if is_you else _opp_name_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE, 3, 2)
+	_draw_outlined_text(_px_bold, Vector2(hdr.position.x, hdr.position.y + 31), str(score), HORIZONTAL_ALIGNMENT_RIGHT, hdr.size.x - 10, 28, Color.WHITE, 3, 2)
 
 	# "Pogs won" (SemiBold 26/1.5=17, #3d2a18)
 	draw_string(_px_semibold, Vector2(rect.position.x, rect.position.y + 82), "Pogs won", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 17, Color("3d2a18"))
@@ -490,10 +489,10 @@ func _draw_rival_tabs() -> void:
 		draw_rect(f_rect, CREAM)
 		draw_rect(f_rect, INK, false, 2.0)
 		draw_texture_rect(_char_face_tex(presets[i]), Rect2(f_rect.position + Vector2(2, 2), Vector2(24, 22)), false)
-		# Name (Bold 30/1.5=20; selected white with outline 4, others #5a3d22)
+		# Name (Bold 30/1.5=20; selected white with outline + ink shadow, others #5a3d22)
 		var text_x: float = f_rect.end.x + inner_gap
 		if sel:
-			_draw_outlined_text(_px_bold, Vector2(text_x, r.position.y + pad_y + 15), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE, 4)
+			_draw_outlined_text(_px_bold, Vector2(text_x, r.position.y + pad_y + 15), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE, 3, 2)
 		else:
 			draw_string(_px_bold, Vector2(text_x, r.position.y + pad_y + 15), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("5a3d22"))
 		# 3 difficulty pips below name
@@ -557,8 +556,7 @@ func _draw_fighter_card(rect: Rect2, is_player: bool, preset: StringName, cname:
 	var tag_w: float = maxf(44.0, _px_bold.get_string_size(tag_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0)
 	var tag_r: Rect2 = Rect2(rect.position.x + 12 if is_player else rect.end.x - tag_w - 12, rect.position.y - 10, tag_w, 24)
 	_draw_depth_box(tag_r, TEAL if is_player else ORANGE, TEAL_HI if is_player else ORANGE_HI, TEAL_SH if is_player else ORANGE_SH, 2, 3)
-	draw_string(_px_bold, Vector2(tag_r.position.x, tag_r.position.y + 19), tag_txt, HORIZONTAL_ALIGNMENT_CENTER, tag_r.size.x, 16, INK)
-	draw_string(_px_bold, Vector2(tag_r.position.x, tag_r.position.y + 17), tag_txt, HORIZONTAL_ALIGNMENT_CENTER, tag_r.size.x, 16, Color.WHITE)
+	_draw_outlined_text(_px_bold, Vector2(tag_r.position.x, tag_r.position.y + 17), tag_txt, HORIZONTAL_ALIGNMENT_CENTER, tag_r.size.x, 16, Color.WHITE, 2, 2)
 
 	# Name + optional Rank badge (Bold 22/1.5=15, padding 2/7, 2px border)
 	var name_y: float = stage_r.end.y + 32.0

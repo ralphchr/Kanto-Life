@@ -46,7 +46,6 @@ var _chip_common_tex: Texture2D
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	_font_bold = load(FONT_BOLD) as FontFile
 	_font_semibold = load(FONT_SEMIBOLD) as FontFile

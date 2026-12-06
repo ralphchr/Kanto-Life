@@ -283,7 +283,6 @@ func _pvb_style(file: String, bottom: int = 18) -> StyleBoxTexture:
 
 
 func _build_ui() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var dim := ColorRect.new()
 	dim.color = Color(0.08, 0.06, 0.05, 0.58)
@@ -882,12 +881,18 @@ func _update_hand_card_visual(idx: int) -> void:
 	if active:
 		name_lbl.add_theme_color_override("font_color", Color.WHITE)
 		name_lbl.add_theme_color_override("font_outline_color", PVB_INK)
-		name_lbl.add_theme_constant_override("outline_size", 6)
+		name_lbl.add_theme_constant_override("outline_size", 4)
+		name_lbl.add_theme_color_override("font_shadow_color", PVB_INK)
+		name_lbl.add_theme_constant_override("shadow_offset_x", 0)
+		name_lbl.add_theme_constant_override("shadow_offset_y", 3)
+		name_lbl.add_theme_constant_override("shadow_outline_size", 4)
 		hint_lbl.add_theme_color_override("font_color", Color("#e2fffb"))
 	else:
 		name_lbl.add_theme_color_override("font_color", PVB_INK)
 		name_lbl.remove_theme_color_override("font_outline_color")
 		name_lbl.add_theme_constant_override("outline_size", 0)
+		name_lbl.remove_theme_color_override("font_shadow_color")
+		name_lbl.add_theme_constant_override("shadow_outline_size", 0)
 		hint_lbl.add_theme_color_override("font_color", PVB_BROWN_SUB)
 
 
