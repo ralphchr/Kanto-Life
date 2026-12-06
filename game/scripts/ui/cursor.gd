@@ -2,11 +2,8 @@ extends Node
 
 const DIR := "res://ui/cursors/"
 var hot: Dictionary = {}
-var tag := "3x"
+var tag := "2x"
 var held := false
-var busy := false
-var busy_frame := 0
-var busy_timer := 0.0
 
 
 func _ready() -> void:
@@ -48,25 +45,9 @@ func _set_cursor(cursor_name: String, shape: Input.CursorShape) -> void:
 func _apply() -> void:
 	_set_cursor("cursor_arrow_press" if held else "cursor_arrow", Input.CURSOR_ARROW)
 	_set_cursor("cursor_hand_press" if held else "cursor_hand", Input.CURSOR_POINTING_HAND)
-	_set_cursor("cursor_busy_%d" % busy_frame, Input.CURSOR_BUSY)
 
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		held = event.pressed
 		_apply()
-
-
-func set_busy(on: bool) -> void:
-	busy = on
-	Input.set_default_cursor_shape(Input.CURSOR_BUSY if on else Input.CURSOR_ARROW)
-
-
-func _process(delta: float) -> void:
-	if not busy:
-		return
-	busy_timer += delta
-	if busy_timer >= 0.09:
-		busy_timer = 0.0
-		busy_frame = (busy_frame + 1) % 6
-		_set_cursor("cursor_busy_%d" % busy_frame, Input.CURSOR_BUSY)

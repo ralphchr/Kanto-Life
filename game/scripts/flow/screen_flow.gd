@@ -19,9 +19,6 @@ static func new_fx(tree: SceneTree) -> TransitionFx:
 
 ## Shows the dynamic LoadingScreen, threaded-loads the target scene, switches to it, and fades out.
 static func change_scene(tree: SceneTree, path: String) -> void:
-	var cursor: Node = tree.root.get_node_or_null("Cursor")
-	if cursor != null:
-		cursor.call("set_busy", true)
 	var loader: LoadingScreen = LoadingScreen.new()
 	tree.root.add_child(loader)
 	loader.add_child(InputBlocker.new())
@@ -55,7 +52,5 @@ static func change_scene(tree: SceneTree, path: String) -> void:
 		tree.change_scene_to_file(path)
 	await tree.scene_changed
 	await tree.process_frame  # building a scene stalls a frame; do not let the fade skip over it
-	if cursor != null:
-		cursor.call("set_busy", false)
 	await loader.play_out()
 	loader.queue_free()
