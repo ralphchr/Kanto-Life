@@ -306,6 +306,20 @@ static void test_clock_and_night() {
     }
 }
 
+static void test_december_calendar() {
+    CHECK(kanto::date_label_for_day(1) == "Dec 18", "day 1 is Dec 18");
+    CHECK(kanto::date_label_for_day(2) == "Dec 19", "day 2 is Dec 19");
+    CHECK(kanto::date_label_for_day(7) == "Dec 24", "day 7 is Dec 24");
+    CHECK(kanto::date_label_for_day(14) == "Dec 31", "day 14 is Dec 31");
+    CHECK(kanto::date_label_for_day(15) == "Dec 31", "after Dec 31 it stays Dec 31");
+    CHECK(kanto::date_label_for_day(500) == "Dec 31", "far past the end it stays Dec 31");
+    CHECK(kanto::date_label_for_day(0) == "Dec 18", "a bad day number does not go before Dec 18");
+    kanto::GameState gs;
+    CHECK(gs.date_label() == "Dec 18", "a new game starts on Dec 18");
+    gs.sleep_to_dawn();
+    CHECK(gs.day() == 2 && gs.date_label() == "Dec 19", "sleeping moves the date forward by one");
+}
+
 static void test_rain_schedule() {
     const kanto::DayWeather day1 = kanto::weather_for_day(1);
     CHECK(!day1.has_rain, "Day 1 is always sunny");
@@ -364,6 +378,7 @@ int main() {
     test_pogs_rules();
     test_game_state_integration();
     test_clock_and_night();
+    test_december_calendar();
     test_rain_schedule();
 
     std::printf("\nSummary: %d passed, %d failed\n",

@@ -148,6 +148,7 @@ Dictionary KantoGameState::get_hud_summary() const {
     d["bag_count"] = state_.bag().size();
     d["album_count"] = state_.album_count();
     d["day"] = state_.day();
+    d["date"] = String(state_.date_label().c_str());
     d["time_of_day"] = state_.time_of_day();
     d["minute_of_day"] = state_.minute_of_day();
     d["is_night"] = state_.is_night();
