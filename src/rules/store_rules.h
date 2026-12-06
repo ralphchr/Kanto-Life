@@ -1,0 +1,142 @@
+#ifndef KANTO_RULES_STORE_RULES_H
+#define KANTO_RULES_STORE_RULES_H
+
+#include "../adt/deque.h"
+#include "../adt/dll.h"
+#include "../adt/stack.h"
+#include "../adt/vector.h"
+#include "game_state.h"
+#include <random>
+#include <string>
+
+namespace kanto {
+
+struct StoreItem {
+    std::string id;
+    std::string name;
+    int price = 0;
+    int stock = 0;
+    int daily_stock = 0;
+    bool one_time = false;
+};
+
+enum class StoreProduct {
+    Candy = 0, Chichirya, IceCandy, Softdrinks,
+    BlindPack, BigatSlammer, GilidSlammer
+};
+constexpr int kStoreProductCount = 7;
+
+// O(1): creates a catalog record.
+StoreItem make_store_item(StoreProduct product);
+// O(1): replenishes daily items; permanent purchases cannot restock.
+void restock_item(StoreItem& item, bool already_bought = false);
+
+class StoreShelf {
+    CircularDll<StoreProduct> products_;
+public:
+    // O(n): initializes the circular shelf.
+    StoreShelf();
+    // O(1): advances the shelf selection.
+    void shelf_next();
+    // O(1): reverses the shelf selection.
+    void shelf_prev();
+    // O(1): gets the default data for the selected item.
+    StoreItem current_item() const;
+    // O(min(n, |offset|)): gets default data at a circular offset.
+    StoreItem item_at_offset(int offset) const;
+    // O(1): gets the number of items.
+    int size() const;
+};
+
+class StoreCart {
+    Stack<StoreProduct> items_;
+    int total_ = 0;
+public:
+    // O(1) amortized: adds a product.
+    void add(StoreProduct product);
+    // O(1): removes the most recently added product; false if empty.
+    bool undo_last();
+    // O(1): returns the cart total.
+    int cart_total() const;
+    // O(1): returns the number of cart entries.
+    int size() const;
+    // O(1): returns true when empty.
+    bool empty() const;
+    // O(1): empties the cart.
+    void clear();
+    // O(n): returns a copy of the ordered cart products.
+    Vector<StoreProduct> products() const;
+};
+
+struct StoreCustomer {
+    int variant = 0;  // store view supports sprite variants 0..3
+    bool cutter = false;
+};
+
+struct StoreTransaction {
+    std::string id;
+    int quantity = 0;
+    int unit_price = 0;
+    bool npc = false;
+};
+
+// Temporary catalog storage is a fixed 7-element array until Yesha's
+// HashTable<std::string, StoreItem> is available. No STL containers are used.
+// This class is pure C++ and never includes Godot headers.
+class StoreRules {
+    GameState& state_;
+    StoreItem catalog_[kStoreProductCount];
+    bool sold_ever_[kStoreProductCount]{};
+    StoreShelf shelf_;
+    StoreCart cart_;
+    Deque<StoreCustomer> line_;
+    Vector<StoreTransaction> history_;
+    std::mt19937 rng_;
+    int last_restock_day_;
+
+    int find_index(const std::string& id) const;
+    int reserved_count(int index) const;
+    bool can_buy_one(int index, std::string& reason) const;
+public:
+    // O(n): initializes the catalog and local RNG with a reproducible seed.
+    explicit StoreRules(GameState& state, unsigned seed = 12345u);
+    // O(n): obtains an item's current record; false for unknown id.
+    bool get_item(const std::string& id, StoreItem& out) const;
+    // O(n): reads up to 4 shelf products, including current stock.
+    Vector<StoreItem> visible_items() const;
+    // O(1): selects the next shelf item.
+    void shelf_next();
+    // O(1): selects the previous shelf item.
+    void shelf_prev();
+    // O(n): validates and adds one product; error in reason.
+    bool add_to_cart(const std::string& id, std::string& reason);
+    // O(1): undoes the most recent cart addition.
+    bool undo_last();
+    // O(1): returns the amount due.
+    int cart_total() const;
+    // O(1): returns the number of cart entries.
+    int cart_size() const;
+    // O(n): reads cart contents for display.
+    Vector<StoreProduct> cart_items() const;
+    // O(n): validates all purchases, then applies them atomically for supported items.
+    bool checkout(std::string& reason);
+    // O(n): resets daily stock, keeping purchased one-time slammers unavailable.
+    void restock();
+    // O(n): restocks if GameState day advanced; call when reentering store.
+    void sync_day();
+    // O(1) amortized: adds a customer, 20% of arrivals cut in line.
+    bool customer_arrives(int variant);
+    // O(1) amortized: deterministic injection for tests; true means cutter.
+    void customer_arrives(int variant, bool cuts);
+    // O(n): serves first NPC, buying one specified in-stock item (shared stock).
+    bool serve_next_customer(const std::string& item_id, std::string& reason);
+    // O(1): returns NPCs waiting in line.
+    int line_size() const;
+    // O(1): reads a waiting customer by front-first index.
+    StoreCustomer customer_at(int index) const;
+    // O(1): returns chronological purchase records.
+    const Vector<StoreTransaction>& history() const;
+};
+
+} // namespace kanto
+#endif // KANTO_RULES_STORE_RULES_H
