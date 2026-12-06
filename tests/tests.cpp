@@ -29,6 +29,7 @@ static int g_tests_failed = 0;
         }                                                                   \
     } while (0)
 
+#include "kevin_tests.h"
 static bool approx_eq(double a, double b, double eps = 1e-6) {
     return std::fabs(a - b) <= eps;
 }
@@ -162,32 +163,37 @@ static void test_pogs_rules() {
     CHECK(m1.is_over() && (m1.player_won_count + m1.opponent_won_count == 6),
           "Match ends when stack is empty and all pogs are accounted for");
 
+    // Strict turn alternation tests (never grants extra turn on flips)
+    int p_pogs5[5] = {1, 2, 3, 4, 5};
+    int o_pogs5[5] = {6, 7, 8, 9, 10};
+    std::mt19937 rng_alt(42u);
     kanto::PogsMatchState turn_state;
     turn_state.turn = kanto::MatchSide::Player;
-    turn_state.stack = kanto::build_stack(p_pogs, 3, o_pogs, 3, rng1);
-    bool saw_keep = false;
-    bool saw_switch = false;
-    for (int i = 0; i < 40 && !turn_state.is_over(); ++i) {
+    turn_state.stack = kanto::build_stack(p_pogs5, 5, o_pogs5, 5, rng_alt);
+    bool always_alternated = true;
+    bool saw_multi_flip_switch = false;
+    bool saw_zero_flip_switch = false;
+    for (int i = 0; i < 60 && !turn_state.is_over(); ++i) {
         kanto::MatchSide before = turn_state.turn;
-        kanto::SlamOutcome step = kanto::resolve_slam(turn_state, {0.5, 0.5}, rng1);
-        if (step.flipped_count > 0) {
-            if (turn_state.turn == before) {
-                saw_keep = true;
-            }
-            if (saw_switch) {
-                break;
-            }
-        } else {
-            if (turn_state.turn != before) {
-                saw_switch = true;
-            }
-            if (saw_keep) {
-                break;
-            }
+        kanto::SlamAttempt att = (i == 0) ? kanto::SlamAttempt{1.0, 1.0} : kanto::SlamAttempt{0.0, 0.0};
+        kanto::SlamOutcome step = kanto::resolve_slam(turn_state, att, rng_alt);
+        kanto::MatchSide expected_next = (before == kanto::MatchSide::Player)
+                                             ? kanto::MatchSide::Opponent
+                                             : kanto::MatchSide::Player;
+        if (turn_state.turn != expected_next) {
+            always_alternated = false;
+        }
+        if (step.flipped_count >= 3 && turn_state.turn == expected_next) {
+            saw_multi_flip_switch = true;
+        }
+        if (step.flipped_count == 0 && turn_state.turn == expected_next) {
+            saw_zero_flip_switch = true;
         }
     }
-    CHECK(saw_keep && saw_switch,
-          "Hitter keeps turn on flip and switches turn when 0 pogs flip");
+    CHECK(always_alternated && turn_state.is_over(),
+          "Turns strictly alternate on every slam through the last slam of the match");
+    CHECK(saw_multi_flip_switch, "Turn passes even after flipping 3+ pogs");
+    CHECK(saw_zero_flip_switch, "Turn passes after flipping 0 pogs");
 }
 
 static void test_game_state_integration() {
@@ -205,10 +211,150 @@ static void test_game_state_integration() {
     CHECK(gs.album_has(29) && gs.album_count() == 7, "add_pog stamps album");
     CHECK(gs.remove_pog(29) && gs.album_has(29), "remove_pog never un-stamps album");
 
+    CHECK(gs.time_of_day() == kanto::GameState::kStartOfDay && gs.minute_of_day() == 540,
+          "GameState starts at 9:00 AM (540 minutes)");
+
+    CHECK(kanto::minutes_for_hits(0) == 10, "minutes_for_hits(0) == 10");
+    CHECK(kanto::minutes_for_hits(9) == 10, "minutes_for_hits(9) == 10");
+    CHECK(kanto::minutes_for_hits(10) == 20, "minutes_for_hits(10) == 20");
+    CHECK(kanto::minutes_for_hits(19) == 20, "minutes_for_hits(19) == 20");
+    CHECK(kanto::minutes_for_hits(20) == 30, "minutes_for_hits(20) == 30");
+    CHECK(kanto::minutes_for_hits(29) == 30, "minutes_for_hits(29) == 30");
+    CHECK(kanto::minutes_for_hits(30) == 30, "minutes_for_hits(30) == 30");
+    CHECK(kanto::minutes_for_hits(50) == 30, "minutes_for_hits(50) == 30");
+
+    gs.apply_activity_time(20);
+    CHECK(gs.minute_of_day() == 560, "apply_activity_time(20) advances 9:00 AM to 9:20 AM");
+    gs.apply_activity_time(0);
+    CHECK(gs.minute_of_day() == 560, "apply_activity_time(0) makes no change");
+    gs.apply_activity_time(10000);
+    CHECK(gs.minute_of_day() == kanto::GameState::kDayEndMinutes, "apply_activity_time clamps at 10:00 PM");
+    CHECK(gs.curfew_reached() && gs.consume_curfew_reached(),
+          "Curfew triggers once when apply_activity_time crosses 10:00 PM");
+    CHECK(!gs.curfew_reached() && !gs.consume_curfew_reached(),
+          "Curfew does not fire twice on the same day");
+    gs.advance_time(60.0f);
+    CHECK(!gs.curfew_reached(), "Further advance_time on same day does not retrigger curfew");
+
     gs.opponent_bag(kanto::OpponentId::Buboy).clear();
     gs.sleep_to_dawn();
     CHECK(gs.day() == 2 && gs.opponent_bag(kanto::OpponentId::Buboy).size() == 3,
           "sleep_to_dawn advances day and gives broke NPC +3 commons");
+    CHECK(gs.time_of_day() == kanto::GameState::kStartOfDay && gs.minute_of_day() == 540,
+          "sleep_to_dawn resets next day to 9:00 AM");
+    CHECK(!gs.curfew_reached(), "sleep_to_dawn clears curfew for next day");
+    gs.advance_time(600.0f);
+    CHECK(gs.curfew_reached() && gs.consume_curfew_reached(),
+          "Curfew triggers again on day 2 when advance_time reaches 10:00 PM");
+    gs.set_minute_of_day(1310);  // 9:50 PM
+    gs.apply_activity_time(20);
+    CHECK(!gs.curfew_reached(), "Curfew still cannot fire twice on day 2");
+
+    kanto::GameState gs_jump;
+    gs_jump.set_minute_of_day(1310);  // 9:50 PM
+    CHECK(!gs_jump.curfew_reached(), "9:50 PM is before curfew");
+    gs_jump.apply_activity_time(20);
+    CHECK(gs_jump.curfew_reached() && gs_jump.consume_curfew_reached(),
+          "9:50 PM + 20 min jump triggers curfew");
+
+    // Per-NPC availability schedule tests
+    CHECK(kanto::npc_available("buboy", 9 * 60) && kanto::npc_available("court", 9 * 60) &&
+          kanto::npc_available("bench", 9 * 60) && kanto::npc_available("aling_nena", 9 * 60),
+          "All activity NPCs available at 9:00 AM");
+    CHECK(!kanto::npc_available("court", 18 * 60) && kanto::npc_available("bench", 18 * 60),
+          "At 6:00 PM Patintero court closes while bench stays open");
+    CHECK(!kanto::npc_available("bench", 19 * 60) && kanto::npc_available("shed", 19 * 60) &&
+          kanto::npc_available("store", 19 * 60),
+          "At 7:00 PM bench closes while Buboy (shed) and Aling Nena (store) stay open");
+    CHECK(!kanto::npc_available("shed", 20 * 60) && kanto::npc_available("store", 20 * 60),
+          "At 8:00 PM Buboy goes home while Aling Nena stays open");
+    CHECK(!kanto::npc_available("store", 21 * 60) && !kanto::any_activity_available(21 * 60),
+          "At 9:00 PM Aling Nena closes and no activities remain available");
+    CHECK(kanto::npc_available("bahay", 21 * 60), "Bahay is always available");
+    CHECK(kanto::npc_closed_hint("shed", 20 * 60) == "Buboy went home. Come back tomorrow.",
+          "Closed hint names Buboy while store is still open");
+    CHECK(kanto::npc_closed_hint("shed", 21 * 60) == "It is too late to play. Head home and get some sleep.",
+          "Closed hint falls back to too-late line when nobody is available");
+}
+
+static void test_clock_and_night() {
+    auto near_eq = [](float a, float b) -> bool {
+        float d = a - b;
+        return d < 0.0005f && d > -0.0005f;
+    };
+    kanto::GameState gs;
+    struct Case {
+        int minute;
+        float expected_tod;
+        bool expected_night;
+        const char* label;
+    };
+    const Case cases[] = {
+        {4 * 60 + 59, 299.0f / 1440.0f, true, "4:59 is night"},
+        {5 * 60, 300.0f / 1440.0f, false, "5:00 is dawn (not night)"},
+        {6 * 60, 0.25f, false, "6:00 maps to 0.25"},
+        {9 * 60, 0.375f, false, "9:00 maps to 0.375"},
+        {12 * 60, 0.5f, false, "12:00 maps to 0.5"},
+        {16 * 60, 960.0f / 1440.0f, false, "16:00 maps to 2/3 (not night)"},
+        {18 * 60, 0.75f, false, "18:00 maps to 0.75 (not night)"},
+        {19 * 60 + 59, 1199.0f / 1440.0f, false, "19:59 is dusk (not night)"},
+        {20 * 60, 1200.0f / 1440.0f, true, "20:00 is night"},
+        {22 * 60, 1320.0f / 1440.0f, true, "22:00 is night"},
+    };
+    for (const auto& c : cases) {
+        gs.set_minute_of_day(c.minute);
+        CHECK(gs.minute_of_day() == c.minute && near_eq(gs.time_of_day(), c.expected_tod), c.label);
+        CHECK(gs.is_night() == c.expected_night, c.label);
+    }
+}
+
+static void test_rain_schedule() {
+    const kanto::DayWeather day1 = kanto::weather_for_day(1);
+    CHECK(!day1.has_rain, "Day 1 is always sunny");
+
+    int rainy_days = 0;
+    bool prev_rainy = false;
+    bool all_non_adjacent = true;
+    bool all_windows_valid = true;
+    bool all_single_shower = true;
+
+    for (int d = 1; d <= 28; ++d) {
+        const kanto::DayWeather w = kanto::weather_for_day(d);
+        const kanto::DayWeather w_repeat = kanto::weather_for_day(d);
+        if (w.has_rain != w_repeat.has_rain || w.start_minute != w_repeat.start_minute ||
+            w.end_minute != w_repeat.end_minute) {
+            all_single_shower = false;
+        }
+        if (w.has_rain) {
+            ++rainy_days;
+            if (prev_rainy) {
+                all_non_adjacent = false;
+            }
+            const int dur = w.end_minute - w.start_minute;
+            if (w.start_minute < 11 * 60 || w.start_minute > 16 * 60 ||
+                dur < 60 || dur > 120 || w.end_minute > 17 * 60 + 30) {
+                all_windows_valid = false;
+            }
+            int transitions = 0;
+            bool was_rain = false;
+            for (int m = 0; m < kanto::GameState::kMinutesPerDay; ++m) {
+                const bool r = kanto::is_raining_at(d, m);
+                if (r && !was_rain) {
+                    ++transitions;
+                }
+                was_rain = r;
+            }
+            if (transitions != 1) {
+                all_single_shower = false;
+            }
+        }
+        prev_rainy = w.has_rain;
+    }
+
+    CHECK(rainy_days >= 4 && rainy_days <= 8, "28 days have 4..8 rainy days");
+    CHECK(all_non_adjacent, "No two rainy days are adjacent across 28 days");
+    CHECK(all_windows_valid, "All showers start 11:00..16:00, last 60..120m, end before golden hour");
+    CHECK(all_single_shower, "Every rainy day has exactly one deterministic shower");
 }
 
 static void test_fixed_array() {
@@ -524,6 +670,8 @@ static void test_patintero_payout() {
 int main() {
     test_vector();
     test_stack();
+    test_deque();
+    test_circular_dll();
     test_bst_and_avl();
     test_pogs_rules();
     test_game_state_integration();
@@ -531,7 +679,11 @@ int main() {
     test_grid();
     test_patintero_rules();
     test_patintero_payout();
+    test_clock_and_night();
+    test_rain_schedule();
 
-    std::printf("\nSummary: %d passed, %d failed\n", g_tests_passed, g_tests_failed);
+    std::printf("\nSummary: %d passed, %d failed\n",
+                g_tests_passed, g_tests_failed);
+
     return g_tests_failed == 0 ? 0 : 1;
 }

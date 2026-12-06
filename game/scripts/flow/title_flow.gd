@@ -19,6 +19,7 @@ var _cancelled: bool = false
 
 func _ready() -> void:
 	UiSettings.load_and_apply()  # saved volumes apply before the first sound
+	print("Window size: ", get_window().size)
 	_title = TITLE_SCENE.instantiate() as Control
 	_title.connect("sfx", _on_title_sfx)
 	_title.connect("start_pressed", _on_start_pressed)

@@ -19,6 +19,22 @@ struct ItemEntry {
     int qty = 0;
 };
 
+struct DayWeather {
+    bool has_rain = false;
+    int start_minute = 0;
+    int end_minute = 0;
+};
+
+DayWeather weather_for_day(int day);
+bool is_raining_at(int day, int minute_of_day);
+float rain_amount_at(int day, int minute_of_day);
+float overcast_amount_at(int day, int minute_of_day);
+
+int minutes_for_hits(int hits);
+bool npc_available(const std::string& id, int minute_of_day);
+bool any_activity_available(int minute_of_day);
+std::string npc_closed_hint(const std::string& spot_id, int minute_of_day);
+
 // Shared game state read and written by all activities (BRIEF §4–6, TEAM.md).
 class GameState {
 public:
@@ -50,11 +66,27 @@ public:
     const Vector<int>& betting_history() const;
     void record_bet(int stake_n);
 
-    // Clock & daily state (10 real minutes = 1 day)
+    // Clock & daily state (10 real minutes = 1 playable day 9:00 AM -> 10:00 PM; time_of_day is 24h 0..1)
+    static constexpr int kMinutesPerDay = 24 * 60;    // 1440
+    static constexpr int kDayStartMinutes = 9 * 60;   // 9:00 AM (540)
+    static constexpr int kDayEndMinutes = 22 * 60;    // 10:00 PM (1320)
+    static constexpr int kNightStartMinutes = 20 * 60;  // 8:00 PM (1200)
+    static constexpr int kNightEndMinutes = 5 * 60;     // 5:00 AM (300)
+    static constexpr float kStartOfDay =
+        static_cast<float>(kDayStartMinutes) / static_cast<float>(kMinutesPerDay);  // 0.375 (9:00 AM)
+
     int day() const;
-    float time_of_day() const;         // 0..1, afternoon -> night
+    float time_of_day() const;         // 0..1 across 24h (0.0 = 00:00, 0.375 = 9:00, 0.5 = 12:00)
+    int minute_of_day() const;         // 0..1439 (minutes since midnight)
     void advance_time(float dt_seconds);
+    void apply_activity_time(int minutes);
+    void set_minute_of_day(int minute);  // debug/test helper in 0..1439
     bool is_night() const;
+    bool is_raining() const;
+    float rain_amount() const;
+    float overcast_amount() const;
+    bool curfew_reached() const;
+    bool consume_curfew_reached();
     void sleep_to_dawn();
 
     bool can_pay_patintero() const;    // fewer than 3 paid wins today
@@ -74,8 +106,12 @@ private:
     Vector<int> betting_history_;
 
     int day_ = 1;
-    float time_of_day_ = 0.0f;
+    float minute_of_day_ = static_cast<float>(kDayStartMinutes);
+    bool curfew_triggered_today_ = false;
+    bool curfew_pending_ = false;
     int patintero_wins_today_ = 0;
+
+    void check_curfew();
     bool buffs_[2]{false, false};
 };
 

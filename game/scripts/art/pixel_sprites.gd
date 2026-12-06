@@ -91,6 +91,10 @@ static func preset_look(id: StringName) -> CharacterLook:
 			var mt: CharacterLook = CharacterLook.make(Color("b6784c"), Color("1e1a18"), Color("3d6cb8"), Color("323846"), 14, true)
 			mt.build = 2; mt.face_style = 6; mt.outfit_style = 2; mt.bottom_style = 1; mt.shoe_style = 1; mt.accessory = &"towel"
 			return mt
+		&"mom":
+			var mom: CharacterLook = CharacterLook.make(Color("d69a6e"), Color("221814"), Color("d86452"), Color("364660"), 11, true)
+			mom.build = 1; mom.face_style = 2; mom.outfit_style = 5; mom.bottom_style = 2; mom.shoe_style = 1
+			return mom
 		_:
 			var p: CharacterLook = CharacterLook.make(Color("e8ae80"), Color("4e2e1a"), Color("e87828"), Color("466052"), 0, false)
 			p.outfit_style = 0; p.bottom_style = 3; p.accessory = &"backpack"

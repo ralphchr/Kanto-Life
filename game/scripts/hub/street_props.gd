@@ -103,12 +103,13 @@ func _wire(surface: SurfaceTool, from: Vector3, to: Vector3, sag: float) -> void
 
 ## Flags on strings between the poles, one triangle every 0.55 m, all in one mesh.
 func _banderitas() -> void:
-	var colors: Array[Color] = [PixelTextures.RED, PixelTextures.YELLOW, PixelTextures.BLUE, PixelTextures.GREEN, PixelTextures.PINK, Color.WHITE]
+	var colors: Array[Color] = [XmasArt.RED, XmasArt.GOLD, XmasArt.GREEN, XmasArt.CREAM]
 	var flags: SurfaceTool = SurfaceTool.new()
 	flags.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var strings: SurfaceTool = SurfaceTool.new()
 	strings.begin(Mesh.PRIMITIVE_LINES)
-	var runs: Array[Vector2] = [Vector2(-11.4, 5.9), Vector2(5.9, 11.9)]
+	# The span from 5.9 to 11.9 carries the Merry Christmas banner instead (XmasStreet).
+	var runs: Array[Vector2] = [Vector2(-11.4, 5.9)]
 	for run: Vector2 in runs:
 		var from: Vector3 = Vector3(run.x, 4.3, POLE_Z + 0.2)
 		var to: Vector3 = Vector3(run.y, 4.3, POLE_Z + 0.2)

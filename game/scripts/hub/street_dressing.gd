@@ -14,6 +14,7 @@ var _is_night_lit: bool = false
 var _night_known: bool = false
 var _ambient_life: AmbientLife = null
 var _ambient_audio: AmbientAudio = null
+var _xmas: XmasStreet = null
 
 
 func _ready() -> void:
@@ -37,9 +38,37 @@ func _ready() -> void:
 	_ambient_audio.name = "AmbientAudio"
 	add_child(_ambient_audio)
 
+	# Added after the merge so its animated parols and lights stay separate nodes.
+	_xmas = XmasStreet.new()
+	_xmas.name = "Christmas"
+	add_child(_xmas)
+
 	set_sunset_or_night(false)
 	await get_tree().process_frame
 	_tint_sprites()
+
+
+var _base_lamp_energy: Array[float] = []
+var _base_mat_emission: Array[float] = []
+
+
+func set_lamp_strength(strength: float) -> void:
+	var s: float = clampf(strength, 0.0, 1.0)
+	set_sunset_or_night(s > 0.02)
+	if _kit == null:
+		return
+	if _base_lamp_energy.size() != _kit.lamps.size():
+		_base_lamp_energy.clear()
+		for light: OmniLight3D in _kit.lamps:
+			_base_lamp_energy.append(light.light_energy)
+	if _base_mat_emission.size() != _kit.night_mats.size():
+		_base_mat_emission.clear()
+		for mat: StandardMaterial3D in _kit.night_mats:
+			_base_mat_emission.append(mat.emission_energy_multiplier)
+	for i: int in range(_kit.lamps.size()):
+		_kit.lamps[i].light_energy = _base_lamp_energy[i] * s
+	for i: int in range(_kit.night_mats.size()):
+		_kit.night_mats[i].emission_energy_multiplier = _base_mat_emission[i] * s
 
 
 ## Switches poste lights, lit windows, signs and bulbs. Safe to call every frame.
@@ -60,6 +89,8 @@ func set_sunset_or_night(lights_on: bool) -> void:
 
 
 func set_raining(on: bool) -> void:
+	if _xmas != null:
+		_xmas.set_raining(on)
 	var kids: Node3D = get_node_or_null("AmbientKids") as Node3D
 	if kids != null:
 		kids.visible = not on

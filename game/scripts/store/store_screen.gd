@@ -1,0 +1,64 @@
+extends Control
+## Store UI controller. The hub supplies a persistent C++ StoreSession.
+signal closed
+
+const VIEW_SCENE: PackedScene = preload("res://scenes/store/store_view.tscn")
+var _session: Object = null
+var _view: Control = null
+
+func set_store_session(session: Object) -> void:
+    _session = session
+    if is_node_ready():
+        _refresh_all()
+
+func _ready() -> void:
+    set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _view = VIEW_SCENE.instantiate() as Control
+    _view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    add_child(_view)
+    _view.prev_pressed.connect(_on_prev)
+    _view.next_pressed.connect(_on_next)
+    _view.add_pressed.connect(_on_add)
+    _view.undo_pressed.connect(_on_undo)
+    _view.buy_pressed.connect(_on_buy)
+    _view.leave_pressed.connect(close)
+    _refresh_all()
+
+func _refresh_all() -> void:
+    if _session == null or _view == null:
+        return
+    _session.call("sync_day")
+    _view.set_pesos(int(_session.call("get_pesos")))
+    _view.set_items(_session.call("get_visible_items"))
+    _view.set_cart(_session.call("get_cart_lines"), int(_session.call("get_cart_total")))
+    _view.set_pila(_session.call("get_pila"))
+
+func _on_prev() -> void:
+    _session.call("shelf_prev")
+    _refresh_all()
+
+func _on_next() -> void:
+    _session.call("shelf_next")
+    _refresh_all()
+
+func _on_add(id: StringName) -> void:
+    var error_text: String = str(_session.call("add_to_cart", str(id)))
+    if not error_text.is_empty():
+        _view.show_error(error_text)
+        if error_text == "Sold out.":
+            _view.show_sold_out(id)
+    _refresh_all()
+
+func _on_undo() -> void:
+    if not bool(_session.call("undo_last")):
+        _view.show_error("Cart is empty.")
+    _refresh_all()
+
+func _on_buy() -> void:
+    var error_text: String = str(_session.call("checkout"))
+    if not error_text.is_empty():
+        _view.show_error(error_text)
+    _refresh_all()
+
+func close() -> void:
+    closed.emit()

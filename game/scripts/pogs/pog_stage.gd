@@ -9,11 +9,16 @@ signal outcome_finished
 enum Landing { FACE_DOWN, FACE_UP, EDGE, KNOCKED_AWAY }
 
 const POG_RADIUS: float = 0.20
-const POG_HEIGHT: float = 0.02
+const POG_HEIGHT: float = 0.20 * 0.18  # 0.18 x radius so the stack reads clearly
 const MAX_MISS: float = POG_RADIUS * 1.45
 const DROP_HEIGHT: float = 0.85
 const REBOUND_HEIGHT: float = 1.55
 const YAW_JITTER: float = 0.15
+
+const BAND_COLORS: Array[Color] = [
+	Color("f0884a"), Color("38a8a2"), Color("f6c445"),
+	Color("d9453a"), Color("8a5ec4"), Color("4f8fe0"),
+]
 
 const DROP_TIME: float = 0.22
 const STAGGER_TIME: float = 0.16
@@ -44,12 +49,19 @@ var _stage: Node3D
 var _camera: Camera3D
 var _pogs_root: Node3D
 var _slammer: MeshInstance3D
-var _aim_ring: MeshInstance3D
+var _aim_guide: AimGuide
 var _dust: CPUParticles3D
 var _sparks: CPUParticles3D
 var _camera_home: Vector3 = Vector3.ZERO
 
 var _pog_mesh: CylinderMesh = null
+var _band_mesh: CylinderMesh = null
+var _top_disc_mesh: PlaneMesh = null
+var _pog_back_tex: Texture2D = null
+var _outline_mat: StandardMaterial3D = null
+var _cream_mat: StandardMaterial3D = null
+var _band_mats: Array[StandardMaterial3D] = []
+var _chalk_decal: Decal = null
 var _shadow_mesh: QuadMesh = null
 var _shadow_mat: StandardMaterial3D = null
 var _mat_cache: Dictionary = {}
@@ -64,24 +76,30 @@ func _ready() -> void:
 	rng.seed = 2026
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	stretch = true
-	stretch_shrink = 2
+	stretch_shrink = 3
 
 	_viewport = $SubViewport as SubViewport
 	_stage = $SubViewport/Stage3D as Node3D
 	_camera = $SubViewport/Stage3D/Camera3D as Camera3D
 	_pogs_root = $SubViewport/Stage3D/Pogs as Node3D
 	_slammer = $SubViewport/Stage3D/Slammer as MeshInstance3D
-	_aim_ring = $SubViewport/Stage3D/AimRing as MeshInstance3D
+	_aim_guide = $SubViewport/AimGuide as AimGuide
+	_camera.fov = 30.0
+	_camera.look_at(Vector3(0.0, 0.09, 0.0), Vector3.UP)
 	_camera_home = _camera.position
 
 	_setup_table()
 	_setup_shared_meshes()
+	_setup_chalk_and_slammer()
 	_dust = _make_dust()
 	_stage.add_child(_dust)
 	_sparks = _make_sparks()
 	_stage.add_child(_sparks)
 	_slammer.visible = false
-	_aim_ring.visible = false
+	if _aim_guide != null:
+		_aim_guide.camera = _camera
+		_aim_guide.pog_radius = POG_RADIUS
+		_aim_guide.hide()
 
 	# Standalone F6 demo
 	if get_parent() == get_tree().root:
@@ -104,13 +122,37 @@ func set_fast_forward(fast: bool) -> void:
 		_fx_tween.set_speed_scale(spd)
 
 
-func set_aim_preview(offset_norm: Vector2, active: bool) -> void:
-	if _aim_ring == null:
+func _top_face_center() -> Vector3:
+	if _pogs_root != null and _pogs_root.get_child_count() > 0:
+		var top_pog := _pogs_root.get_child(0) as Node3D
+		if top_pog != null:
+			return top_pog.position + Vector3(0.0, POG_HEIGHT * 0.5, 0.0)
+	return _top_center()
+
+
+func start_aim_guide() -> void:
+	if _aim_guide == null:
 		return
-	_aim_ring.visible = active
-	if active:
-		var top_y: float = maxf(0.02, _pogs_root.get_child_count() * POG_HEIGHT + 0.012)
-		_aim_ring.position = Vector3(offset_norm.x * MAX_MISS, top_y, offset_norm.y * MAX_MISS * DEPTH_SQUASH)
+	_aim_guide.top_center = _top_face_center()
+	_aim_guide.reset()
+
+
+func update_aim_guide(needle: float, zone_center: float, in_zone: bool) -> void:
+	if _aim_guide == null:
+		return
+	var aim_offset_x: float = (needle - zone_center) / 0.5 * 0.9 * POG_RADIUS
+	_aim_guide.offset = Vector2(aim_offset_x, 0.0)
+	_aim_guide.state = AimGuide.State.ZONE if in_zone else AimGuide.State.SWEEP
+
+
+func lock_aim_guide() -> void:
+	if _aim_guide != null:
+		_aim_guide.lock()
+
+
+func hide_aim_guide() -> void:
+	if _aim_guide != null:
+		_aim_guide.hide()
 
 
 ## Rebuilds the visible stack. ids[0] = top of stack (matches PogsSession.get_stack_ids).
@@ -119,6 +161,8 @@ func show_stack(ids: PackedInt32Array, session: Object = null) -> void:
 	_reset_feel()
 	_fast_forward = false
 	_slammer.visible = false
+	if _camera != null:
+		_camera.fov = 30.0
 
 	for old: Node in _pogs_root.get_children():
 		_pogs_root.remove_child(old)
@@ -129,11 +173,31 @@ func show_stack(ids: PackedInt32Array, session: Object = null) -> void:
 		var design_id: int = ids[i]
 		var pog: MeshInstance3D = MeshInstance3D.new()
 		pog.mesh = _pog_mesh
-		pog.material_override = _material_for(design_id, session)
+		pog.material_override = _cream_mat
 		pog.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		# Face-down: rotated PI around X so back is up.
-		pog.basis = Basis(Vector3.UP, rng.randf_range(-YAW_JITTER, YAW_JITTER)) * Basis(Vector3.RIGHT, PI)
-		pog.position = Vector3(0.0, _level_height(n - 1 - i), 0.0)
+		pog.rotation = Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)
+		var ox: float = rng.randf_range(-0.04, 0.04) * POG_RADIUS
+		var oz: float = rng.randf_range(-0.04, 0.04) * POG_RADIUS
+		pog.position = Vector3(ox, _level_height(n - 1 - i), oz)
+
+		var band := MeshInstance3D.new()
+		band.mesh = _band_mesh
+		band.material_override = _band_mats[i % _band_mats.size()]
+		band.position = Vector3(0.0, -POG_HEIGHT * 0.375, 0.0)
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pog.add_child(band)
+
+		var top_face := MeshInstance3D.new()
+		top_face.mesh = _top_disc_mesh
+		var top_mat := StandardMaterial3D.new()
+		top_mat.albedo_texture = _pog_back_tex
+		top_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		top_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		top_mat.alpha_scissor_threshold = 0.5
+		top_face.material_override = top_mat
+		top_face.position = Vector3(0.0, POG_HEIGHT * 0.5 + 0.001, 0.0)
+		top_face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pog.add_child(top_face)
 
 		var shadow: MeshInstance3D = MeshInstance3D.new()
 		shadow.mesh = _shadow_mesh
@@ -162,6 +226,12 @@ func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 
 	_slammer.position = start_pos
 	_slammer.visible = true
+	hide_aim_guide()
+	if _camera != null:
+		_camera.fov = 30.0
+		var fov_tw := create_tween()
+		fov_tw.tween_property(_camera, ^"fov", 24.0, DROP_TIME * 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fov_tw.tween_property(_camera, ^"fov", 30.0, 0.28).set_delay(0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	var spd: float = 3.0 if _fast_forward else 1.0
 	_tween = create_tween().set_parallel(true)
@@ -347,27 +417,23 @@ func _exit_tree() -> void:
 
 
 func _configure_slammer(kind: StringName) -> void:
-	var cyl: CylinderMesh = _slammer.mesh as CylinderMesh
-	var mat: StandardMaterial3D = cyl.material as StandardMaterial3D
+	var torus: TorusMesh = _slammer.mesh as TorusMesh
+	if torus == null:
+		return
+	var mat: StandardMaterial3D = torus.material as StandardMaterial3D
+	if mat == null:
+		return
+	mat.next_pass = _outline_mat
 	match kind:
 		&"bigat":
-			cyl.top_radius = 0.22
-			cyl.bottom_radius = 0.22
-			cyl.height = 0.085
 			mat.albedo_color = Color("3a3e48")
 			mat.metallic = 0.75
 		&"gilid":
-			cyl.top_radius = 0.26
-			cyl.bottom_radius = 0.26
-			cyl.height = 0.045
 			mat.albedo_color = Color("d8dce6")
 			mat.metallic = 0.50
 		_:
-			cyl.top_radius = 0.22
-			cyl.bottom_radius = 0.22
-			cyl.height = 0.060
-			mat.albedo_color = Color("e0a838")
-			mat.metallic = 0.45
+			mat.albedo_color = Color("f6c445")
+			mat.metallic = 0.35
 
 
 func _slam_point(aim_accuracy: float) -> Vector3:
@@ -424,12 +490,43 @@ func _setup_table() -> void:
 
 
 func _setup_shared_meshes() -> void:
+	_outline_mat = StandardMaterial3D.new()
+	_outline_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_outline_mat.cull_mode = BaseMaterial3D.CULL_FRONT
+	_outline_mat.albedo_color = Color("2b1d14")
+	_outline_mat.grow = true
+	_outline_mat.grow_amount = POG_RADIUS * 0.03
+
+	_cream_mat = StandardMaterial3D.new()
+	_cream_mat.albedo_color = Color("ecdcb8")
+	_cream_mat.roughness = 0.9
+	_cream_mat.next_pass = _outline_mat
+
+	_band_mats.clear()
+	for c: Color in BAND_COLORS:
+		var bm := StandardMaterial3D.new()
+		bm.albedo_color = c
+		bm.roughness = 0.9
+		_band_mats.append(bm)
+
+	_pog_back_tex = load("res://ui/kanto_ui_1080p/pogs_vs_buboy/3d/pog_back.png") as Texture2D
+
 	_pog_mesh = CylinderMesh.new()
 	_pog_mesh.top_radius = POG_RADIUS
 	_pog_mesh.bottom_radius = POG_RADIUS
 	_pog_mesh.height = POG_HEIGHT
 	_pog_mesh.radial_segments = 48
 	_pog_mesh.rings = 0
+
+	_band_mesh = CylinderMesh.new()
+	_band_mesh.top_radius = POG_RADIUS * 1.01
+	_band_mesh.bottom_radius = POG_RADIUS * 1.01
+	_band_mesh.height = POG_HEIGHT * 0.25
+	_band_mesh.radial_segments = 48
+	_band_mesh.rings = 0
+
+	_top_disc_mesh = PlaneMesh.new()
+	_top_disc_mesh.size = Vector2(POG_RADIUS * 1.96, POG_RADIUS * 1.96)
 
 	_shadow_mesh = QuadMesh.new()
 	_shadow_mesh.size = Vector2(POG_RADIUS * 2.3, POG_RADIUS * 2.3)
@@ -438,6 +535,15 @@ func _setup_shared_meshes() -> void:
 	_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_shadow_mat.albedo_color = Color(0.08, 0.05, 0.12, 0.35)
+
+
+func _setup_chalk_and_slammer() -> void:
+	_chalk_decal = Decal.new()
+	_chalk_decal.texture_albedo = load("res://ui/kanto_ui_1080p/pogs_vs_buboy/3d/chalk_ring.png") as Texture2D
+	var d_size: float = POG_RADIUS * 2.0 * 2.8
+	_chalk_decal.size = Vector3(d_size, 0.25, d_size)
+	_chalk_decal.position = Vector3(0.0, 0.0, 0.0)
+	_stage.add_child(_chalk_decal)
 
 
 func _make_dust() -> CPUParticles3D:

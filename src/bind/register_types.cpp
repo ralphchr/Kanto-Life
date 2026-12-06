@@ -8,6 +8,7 @@
 #include "patintero_session.h"
 #include "pogs_album_view.h"
 #include "pogs_session.h"
+#include "store_session.h"
 
 using namespace godot;
 
@@ -19,6 +20,7 @@ void initialize_kanto_life_module(ModuleInitializationLevel p_level) {
     ClassDB::register_class<PatinteroSession>();
     ClassDB::register_class<PogsSession>();
     ClassDB::register_class<PogsAlbumView>();
+    ClassDB::register_class<StoreSession>();
 }
 
 void uninitialize_kanto_life_module(ModuleInitializationLevel p_level) {

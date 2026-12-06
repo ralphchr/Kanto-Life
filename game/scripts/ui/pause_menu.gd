@@ -1,24 +1,27 @@
 extends Control
-## Pause overlay. Pauses the whole tree; this node keeps running (PROCESS_MODE_ALWAYS).
-## Views inside one panel: Main (Resume, Settings, Controls, Quit), Settings (4 volume sliders + "Show controls"),
-## Controls. Esc goes back one view, then closes. Quit asks first. Settings live in user://settings.cfg (UiSettings).
+## Pause overlay at 1920x1080: pad-paper + stickers style for Main, Settings, and How to Play (Controls).
+## Esc goes back one view, then closes. Quit asks first via KitDialog.
 
 enum View { MAIN, SETTINGS, CONTROLS }
 
 const SLIDERS: Array = SettingsView.SLIDERS
+const PAUSE_DIR := "res://ui/kanto_ui_1080p/pause/"
+const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 
 @onready var _dim: ColorRect = %Dim
 @onready var _panel: PanelContainer = %Panel
-@onready var _box: VBoxContainer = %Box
 
 var _views: Array[Control] = []
 var _view: int = View.MAIN
-var _title: Label
 var _first_focus: Array[Control] = []
 var _main_items: Array[Control] = []
-var _resume_btn: KitMenuButton
+var _resume_btn: TextureButton
+var _cursor_pog: TextureRect
+var _cursor_base_y: float = 349.0
+var _bob_t: float = 0.0
 var _quit_dialog: KitDialog
 var _settings_view: SettingsView
+var _how_view: HowToPlayView
 var _tw: Tween
 
 
@@ -27,16 +30,13 @@ func _ready() -> void:
 	KitTheme.apply(self)
 	hide()
 	UiSettings.load_and_apply()
-	var bar: PanelContainer = PanelContainer.new()
-	bar.theme_type_variation = &"Banner"
-	_title = Label.new()
-	_title.theme_type_variation = &"OnBar"
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bar.add_child(_title)
-	_box.add_child(bar)
+	if _panel != null:
+		_panel.hide()
+
 	_views = [_build_main(), _build_settings(), _build_controls()]
 	for v: Control in _views:
-		_box.add_child(v)
+		add_child(v)
+
 	_quit_dialog = KitDialog.new()
 	_quit_dialog.sfx.connect(_sfx)
 	_quit_dialog.confirmed.connect(_on_quit_confirmed)
@@ -47,26 +47,40 @@ func _ready() -> void:
 	_set_view(View.MAIN, false)
 
 
+func _process(delta: float) -> void:
+	if visible and _view == View.MAIN and _cursor_pog != null and _cursor_pog.visible:
+		_bob_t += delta
+		_cursor_pog.position.y = _cursor_base_y + sin(_bob_t * 5.0) * 2.0
+
+
 func _sfx(id: StringName) -> void:
 	SoundBank.play_sfx(id, self)
 
 
-func _btn(text: String, tone: StringName, icon: String, on_press: Callable) -> KitMenuButton:
-	var b: KitMenuButton = KitMenuButton.new()
-	b.text = text
-	b.tone = tone
-	b.icon_name = icon
-	b.custom_minimum_size = Vector2(360, 52)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	b.sfx.connect(_sfx)
-	b.pressed.connect(on_press)
+func _make_pause_btn(stem: String, y_pos: int, on_press: Callable) -> TextureButton:
+	var b := TextureButton.new()
+	b.texture_normal = load(PAUSE_DIR + "btn_%s_normal.png" % stem) as Texture2D
+	b.texture_hover = load(PAUSE_DIR + "btn_%s_hover.png" % stem) as Texture2D
+	b.texture_focused = load(PAUSE_DIR + "btn_%s_hover.png" % stem) as Texture2D
+	b.texture_pressed = load(PAUSE_DIR + "btn_%s_pressed.png" % stem) as Texture2D
+	b.stretch_mode = TextureButton.STRETCH_KEEP
+	b.focus_mode = Control.FOCUS_ALL
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.pressed.connect(func() -> void:
+		_sfx(&"ui_click")
+		on_press.call())
 	b.mouse_entered.connect(func() -> void:
 		if not b.disabled:
+			_sfx(&"ui_hover")
 			b.grab_focus())
+	b.focus_entered.connect(func() -> void:
+		_cursor_base_y = float(y_pos + 30)
+		if _cursor_pog != null:
+			_cursor_pog.position = Vector2(679.0, _cursor_base_y)
+			_cursor_pog.visible = true)
 	return b
 
 
-## Up from the first control lands on the last and down from the last lands on the first.
 func _wrap(items: Array[Control]) -> void:
 	for i: int in range(items.size()):
 		var prev: Control = items[(i - 1 + items.size()) % items.size()]
@@ -76,20 +90,65 @@ func _wrap(items: Array[Control]) -> void:
 
 
 func _build_main() -> Control:
-	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	_resume_btn = _btn("Resume", &"orange", "resume", close)
-	var settings: KitMenuButton = _btn("Settings", &"teal", "settings", func() -> void: _set_view(View.SETTINGS))
-	var controls: KitMenuButton = _btn("Controls", &"teal", "controls", func() -> void: _set_view(View.CONTROLS))
-	var quit: KitMenuButton = _btn("Quit", &"dark", "quit", func() -> void:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	var page := TextureRect.new()
+	page.texture = load(PAUSE_DIR + "pause_page.png") as Texture2D
+	page.stretch_mode = TextureRect.STRETCH_KEEP
+	page.position = Vector2(619, 159)
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(page)
+
+	var title := TextureRect.new()
+	title.texture = load(PAUSE_DIR + "pause_title.png") as Texture2D
+	title.stretch_mode = TextureRect.STRETCH_KEEP
+	title.position = Vector2(798, 139)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(title)
+
+	var vbox := VBoxContainer.new()
+	vbox.position = Vector2(730, 319)
+	vbox.add_theme_constant_override("separation", 3)
+	root.add_child(vbox)
+
+	_resume_btn = _make_pause_btn("resume", 319, close)
+	var settings := _make_pause_btn("settings", 439, func() -> void: _set_view(View.SETTINGS))
+	var controls := _make_pause_btn("controls", 559, func() -> void: _set_view(View.CONTROLS))
+	var quit := _make_pause_btn("quit", 679, func() -> void:
 		_quit_dialog.open_dialog("Quit?", "Leave the game? Unsaved progress will be lost.", "Quit", "Back"))
+
 	var items: Array[Control] = [_resume_btn, settings, controls, quit]
 	for b: Control in items:
-		v.add_child(b)
+		vbox.add_child(b)
 	_wrap(items)
 	_main_items = items
 	_first_focus.append(_resume_btn)
-	return v
+
+	_cursor_pog = TextureRect.new()
+	_cursor_pog.texture = load(PAUSE_DIR + "focus_cursor_pog.png") as Texture2D
+	_cursor_pog.stretch_mode = TextureRect.STRETCH_KEEP
+	_cursor_pog.position = Vector2(679, 349)
+	_cursor_pog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_cursor_pog)
+
+	var hint := Label.new()
+	hint.text = "press Esc to resume"
+	hint.position = Vector2(666, 838)
+	hint.size = Vector2(588, 28)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_theme_font_override("font", load(FONT_SEMIBOLD) as FontFile)
+	hint.add_theme_font_size_override("font_size", 24)
+	hint.add_theme_color_override("font_color", Color("5a6a90"))
+	hint.add_theme_constant_override("outline_size", 0)
+	hint.add_theme_constant_override("shadow_offset_x", 0)
+	hint.add_theme_constant_override("shadow_offset_y", 0)
+	hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	root.add_child(hint)
+
+	return root
 
 
 func _build_settings() -> Control:
@@ -101,17 +160,11 @@ func _build_settings() -> Control:
 
 
 func _build_controls() -> Control:
-	var v: VBoxContainer = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
-	var help: KitControlsHelp = KitControlsHelp.new()
-	help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_child(help)
-	var back: KitMenuButton = _btn("Back", &"teal", "left", func() -> void: _set_view(View.MAIN))
-	v.add_child(back)
-	var items: Array[Control] = [back]
-	_wrap(items)
-	_first_focus.append(back)
-	return v
+	_how_view = HowToPlayView.new()
+	_how_view.sfx.connect(_sfx)
+	_how_view.back_pressed.connect(func() -> void: _set_view(View.MAIN))
+	_first_focus.append(_how_view.first_focus_control())
+	return _how_view
 
 
 func _set_view(v: int, sound: bool = true) -> void:
@@ -119,14 +172,11 @@ func _set_view(v: int, sound: bool = true) -> void:
 	_view = v
 	for i: int in range(_views.size()):
 		_views[i].visible = i == v
-	_title.text = ["PAUSED", "SETTINGS", "CONTROLS"][v]
-	_panel.reset_size()
 	if sound and v != View.MAIN:
 		_sfx(&"ui_page")
 	elif sound:
 		_sfx(&"ui_cancel")
 	if visible:
-		# coming back to the main list, focus lands on the button that opened the view
 		var target: Control = _main_items[from] if v == View.MAIN and from != View.MAIN else _first_focus[v]
 		target.grab_focus.call_deferred()
 	if v == View.SETTINGS and _settings_view != null:
@@ -148,15 +198,13 @@ func open(initial_view: int = View.MAIN) -> void:
 	get_tree().paused = true
 	_sfx(&"ui_open")
 	_dim.modulate.a = 0.0
-	_panel.modulate.a = 0.0
-	_panel.pivot_offset = _panel.size * 0.5
-	_panel.scale = Vector2(0.9, 0.9)
+	var active_v: Control = _views[_view]
+	active_v.modulate.a = 0.0
 	if _tw != null:
 		_tw.kill()
 	_tw = create_tween().set_parallel(true)
 	_tw.tween_property(_dim, "modulate:a", 1.0, 0.15)
-	_tw.tween_property(_panel, "modulate:a", 1.0, 0.12)
-	_tw.tween_property(_panel, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tw.tween_property(active_v, "modulate:a", 1.0, 0.12)
 	(_resume_btn if initial_view == View.MAIN else _first_focus[initial_view]).grab_focus()
 
 
@@ -172,8 +220,6 @@ func close() -> void:
 	_sfx(&"ui_close")
 
 
-# Only runs while open; when closed, hub.gd (not paused) decides whether Esc opens us.
-# Esc inside Settings or Controls goes back to the main list first.
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and not _quit_dialog.visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()

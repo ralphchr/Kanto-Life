@@ -227,27 +227,13 @@ func _layout() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	var drift: float = sin(_time * 0.21) * 3.0
 	for layer: Dictionary in _layers:
 		var nodes: Array[TextureRect] = layer["nodes"]
 		var textures: Array[ImageTexture] = layer["textures"]
 		var fps: float = layer["fps"]
 		if fps > 0.0:
 			nodes[0].texture = textures[int(_time * fps) % textures.size()]
-		var x: float = -MARGIN_X - clampf(drift * float(layer["factor"]), -MARGIN_X, MARGIN_X)
-		match layer["motion"]:
-			&"scroll":
-				var w: float = textures[0].get_width()
-				var off: float = fmod(_time * 3.0, w)
-				nodes[0].position.x = off
-				nodes[1].position.x = off - w
-			&"depart":
-				# pulls away slowly at first, then faster, climbing a little toward the horizon
-				var t: float = maxf(_time - 0.6, 0.0)
-				var d: float = 7.0 * t + 4.0 * t * t
-				nodes[0].position = Vector2(roundf(-MARGIN_X + d), -roundf(minf(d * 0.03, 10.0)))
-			_:
-				nodes[0].position.x = x
+		nodes[0].position.x = -MARGIN_X
 	if _typing:
 		var before: int = int(_chars)
 		_chars += delta * CHARS_PER_SECOND

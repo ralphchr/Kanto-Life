@@ -8,6 +8,7 @@ const POGS_MATCH_SCENE: PackedScene = preload("res://scenes/pogs/pogs_match.tscn
 const POGS_ALBUM_SCENE: PackedScene = preload("res://scenes/pogs/pogs_album.tscn")
 const MAP_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/map_overlay.tscn")
 const BAG_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/bag_overlay.tscn")
+const STORE_SCREEN_SCRIPT = preload("res://scripts/store/store_screen.gd")
 
 @onready var _player: HubPlayer = $Player
 @onready var _prompt: Label = $UI/Prompt
@@ -18,6 +19,7 @@ const BAG_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/bag_overlay.tscn
 
 var _current_spot: Spot = null
 var _game_state: Object = null
+var _store_session: Object = null
 var _in_activity: bool = false
 var _active_overlay: Control = null
 var _is_night: bool = false
@@ -34,13 +36,14 @@ var _last_unlocked_pog_id: int = 0
 func _ready() -> void:
 	if ClassDB.class_exists(&"KantoGameState"):
 		_game_state = ClassDB.instantiate(&"KantoGameState")
+	if _game_state != null and ClassDB.class_exists(&"StoreSession"):
+		_store_session = ClassDB.instantiate(&"StoreSession")
+		_store_session.call("bind_game_state", _game_state)
 	for node: Node in $Spots.get_children():
 		var spot := node as Spot
 		spot.player_entered.connect(_on_spot_entered)
 		spot.player_left.connect(_on_spot_left)
-	KantoTheme.apply(_prompt)
-	_prompt.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.PAPER, 3, 12))
-	_prompt.add_theme_font_override("font", KantoTheme.font_bold())
+	_prompt.hide()
 	_hud.connect("album_pressed", _on_album_button_pressed)
 	_hud.connect("settings_pressed", _on_settings_button_pressed)
 	_hud.connect("bag_pressed", _on_bag_button_pressed)
@@ -60,18 +63,22 @@ func _ready() -> void:
 	_street_sounds = StreetSounds.new()
 	add_child(_street_sounds)
 	_apply_soundscape(false)
+	if _game_state != null and _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
+		_day_lighting.call("apply_time_of_day", float(_game_state.call("get_time_of_day")))
 	UiSettings.load_and_apply.call_deferred(false, get_tree())
 	_refresh_hud()
 
 
 func _process(delta: float) -> void:
-	if _in_activity or _game_state == null:
+	if _in_activity or _game_state == null or (_pause_menu != null and _pause_menu.visible):
 		return
 	_game_state.call("advance_time", delta)
 	var t: float = float(_game_state.call("get_time_of_day"))
 	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
 		_day_lighting.call("apply_time_of_day", t)
 	_refresh_hud()
+	_update_interact_prompt()
+	_check_curfew()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -114,13 +121,19 @@ func _handle_spot(spot_id: StringName) -> void:
 		_sleep()
 		return
 
-	if _game_state != null and bool(_game_state.call("is_night")):
+	if _game_state != null and not bool(_game_state.call("is_npc_available", String(spot_id))):
 		SoundBank.play_sfx(&"ui_error", self)
-		_prompt.text = "It is too late to play. Head home and get some sleep."
-		_prompt.show()
+		_hud.call("show_toast", String(_game_state.call("get_closed_hint", String(spot_id))), "", &"normal")
 		return
 
 	SoundBank.play_sfx(&"ui_confirm", self)
+	if spot_id == &"store":
+		if _store_session == null:
+			_hud.call("show_toast", "Store extension unavailable.", "", &"normal")
+			return
+		_begin_activity()
+		_open_store()
+		return
 	if spot_id == &"shed":
 		_begin_activity()
 		var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
@@ -137,10 +150,9 @@ func _sleep() -> void:
 	await fx.play_in(&"fade", "A new day!")
 	if _game_state != null:
 		_game_state.call("sleep_to_dawn")
-		_day_lighting.call("apply_time_of_day", 0.0)
+		_day_lighting.call("apply_time_of_day", float(_game_state.call("get_time_of_day")))
 		_refresh_hud()
-	_prompt.text = "Good morning! A new day on the Kanto."
-	_prompt.show()
+	_hud.call("show_toast", "Good morning! It looks like rain this afternoon." if (_game_state != null and bool(_game_state.call("get_weather_for_day", int(_game_state.call("get_day"))).get("has_rain", false))) else "Good morning! A new day on the Kanto.", "sun", &"good")
 	SoundBank.play_sfx(&"dawn_chime", self)
 	await fx.play_out(&"fade")
 	fx.queue_free()
@@ -157,6 +169,7 @@ func _begin_activity() -> void:
 		_player.call("stop_walking")
 	_player.set_physics_process(false)
 	_prompt.hide()
+	_hud.call("hide_interact_prompt")
 	_hud.call("set_hud_visible", false)
 
 
@@ -207,7 +220,7 @@ func _on_rain_changed(on: bool) -> void:
 
 
 func demo_set_state(t: float, rain_on: bool = false) -> void:
-	var night: bool = t >= 0.85
+	var night: bool = t >= (20.0 / 24.0) or t < (5.0 / 24.0)
 	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
 		_day_lighting.call("apply_time_of_day", t)
 	if _npc_manager != null:
@@ -221,6 +234,14 @@ func demo_set_state(t: float, rain_on: bool = false) -> void:
 func _play_hub_music() -> void:
 	# Fades from whatever is playing (day, night, Pogs) and just starts if nothing is.
 	SoundBank.crossfade_music(&"bgm_hub_night" if _is_night else &"bgm_hub_day", self)
+
+
+func _open_store() -> void:
+	var store_ui: Control = STORE_SCREEN_SCRIPT.new() as Control
+	store_ui.call("set_store_session", _store_session)
+	store_ui.connect("closed", _close_overlay)
+	_overlay_root.add_child(store_ui)
+	_active_overlay = store_ui
 
 
 func _open_pogs_match() -> void:
@@ -285,6 +306,8 @@ func _on_map_button_pressed() -> void:
 func _on_pause_visibility_changed() -> void:
 	if _pause_menu == null or _hud == null:
 		return
+	if _weather != null:
+		_weather.set_blocked(_pause_menu.visible or _in_activity)
 	if _pause_menu.visible:
 		_hud.call("set_hud_visible", false)
 	elif not _in_activity:
@@ -295,14 +318,51 @@ func _close_overlay() -> void:
 	if _active_overlay == null:
 		return
 	var was_match: bool = _active_overlay.has_signal("match_finished")
+	var match_slams: int = 0
+	if was_match and _active_overlay.has_method("get_slam_count"):
+		match_slams = int(_active_overlay.call("get_slam_count"))
 	_active_overlay.queue_free()
 	_active_overlay = null
+
+	var added_minutes: int = 0
+	var old_t: float = 0.0
+	var new_t: float = 0.0
+	if was_match and match_slams > 0 and _game_state != null:
+		old_t = float(_game_state.call("get_time_of_day"))
+		added_minutes = int(_game_state.call("minutes_for_hits", match_slams))
+		_game_state.call("apply_activity_time", added_minutes)
+		new_t = float(_game_state.call("get_time_of_day"))
+
 	_play_hub_music()  # no-op unless the overlay changed the music
 	_refresh_hud()
 	if was_match:
 		var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
 		await fx.play_out(&"flash")  # starts covered, then reveals the street
 		fx.queue_free()
+	_end_activity()
+
+	if added_minutes > 0:
+		if _day_lighting != null and _day_lighting.has_method("apply_time_of_day") and new_t > old_t:
+			var tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.tween_method(func(val: float) -> void:
+				_day_lighting.call("apply_time_of_day", val), old_t, new_t, 0.85)
+		if _hud != null and _hud.has_method("show_clock_toast"):
+			_hud.call("show_clock_toast", "+%d min" % added_minutes)
+	_check_curfew()
+
+
+func _check_curfew() -> void:
+	if _in_activity or _active_overlay != null or _game_state == null:
+		return
+	if not bool(_game_state.call("consume_curfew_reached")):
+		return
+	_begin_activity()
+	var bahay_spot: Node3D = $Spots.get_node_or_null("Bahay") as Node3D
+	var bahay_pos: Vector3 = bahay_spot.global_position if bahay_spot != null else Vector3(-13.0, 0.0, -2.0)
+	var scene := MomScene.new()
+	add_child(scene)
+	await scene.play(self, _player, bahay_pos, _game_state, _day_lighting)
+	scene.queue_free()
 	_end_activity()
 
 
@@ -314,20 +374,52 @@ func _refresh_hud() -> void:
 	var night: bool = bool(s.get("is_night", false))
 	if _npc_manager != null:
 		_npc_manager.update_clock(float(s.get("time_of_day", 0.0)), night)
+		_npc_manager.update_availability(_game_state)
+	var shed_avail: bool = bool(_game_state.call("is_npc_available", "shed"))
+	var npcs_node: Node = get_node_or_null("Npcs")
+	if npcs_node != null:
+		for npc: Node in npcs_node.get_children():
+			if npc is Node3D:
+				(npc as Node3D).visible = shed_avail
+				npc.set_process(shed_avail)
 	if night != _is_night:
 		if night:
 			SoundBank.play_sfx(&"night_fall", self)
 		_apply_soundscape(night)
+	if _weather != null:
+		_weather.apply_schedule(
+			bool(s.get("is_raining", false)),
+			float(s.get("rain_amount", 0.0)),
+			float(s.get("overcast_amount", 0.0)))
+	if _current_spot != null and not _in_activity:
+		_update_interact_prompt()
+
+
+func _update_interact_prompt() -> void:
+	if _hud == null or _current_spot == null or _in_activity:
+		return
+	if _game_state != null and not bool(_game_state.call("is_npc_available", String(_current_spot.spot_id))):
+		_hud.call("hide_interact_prompt")
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var world_pos: Vector3 = _current_spot.global_position + Vector3(0.0, 1.85, 0.0)
+	if cam.is_position_behind(world_pos):
+		_hud.call("hide_interact_prompt")
+		return
+	_hud.call("show_interact_prompt", cam.unproject_position(world_pos), _current_spot.title)
 
 
 func _on_spot_entered(spot: Spot) -> void:
 	_current_spot = spot
-	_prompt.text = "[E]  %s" % spot.title
-	_prompt.show()
+	_update_interact_prompt()
+	if _game_state != null and not bool(_game_state.call("is_npc_available", String(spot.spot_id))):
+		_hud.call("show_toast", String(_game_state.call("get_closed_hint", String(spot.spot_id))), "", &"normal")
 	SoundBank.play_sfx(&"ui_open", self).volume_db = -10.0
 
 
 func _on_spot_left(spot: Spot) -> void:
 	if _current_spot == spot:
 		_current_spot = null
-		_prompt.hide()
+		_hud.call("hide_interact_prompt")

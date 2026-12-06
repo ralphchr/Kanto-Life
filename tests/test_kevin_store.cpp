@@ -1,0 +1,100 @@
+#include "../src/rules/store_rules.h"
+#include <cassert>
+#include <cstdio>
+
+int main() {
+    using namespace kanto;
+    GameState gs;
+    StoreRules store(gs, 123u);
+    std::string why;
+    StoreItem item;
+    assert(store.get_item("candy", item) && item.price == 1 && item.stock == 30);
+    assert(!store.get_item("not-real", item));
+    assert(!store.add_to_cart("nope", why) && why == "Unknown item.");
+    assert(store.visible_items().size() == 4);
+    assert(store.visible_items()[0].id == "candy");
+    store.shelf_prev();
+    assert(store.visible_items()[0].id == "slammer_gilid");
+    store.shelf_next();
+    assert(store.visible_items()[0].id == "candy");
+    assert(store.add_to_cart("candy", why));
+    assert(store.add_to_cart("chichirya", why));
+    assert(store.cart_total() == 8 && store.cart_size() == 2);
+    assert(store.undo_last() && store.cart_total() == 1);
+    assert(store.checkout(why) && why.empty());
+    assert(gs.pesos() == 49 && gs.item_count("candy") == 1);
+    assert(store.history().size() == 1 && store.history()[0].id == "candy");
+
+    // An unaffordable cart is rejected without touching wallet or stock.
+    assert(store.add_to_cart("slammer_bigat", why));
+    assert(store.add_to_cart("slammer_gilid", why));
+    StoreItem before;
+    assert(store.get_item("slammer_bigat", before));
+    assert(!store.checkout(why) && why == "Not enough pesos.");
+    assert(gs.pesos() == 49 && store.cart_total() == 50);
+    StoreItem after;
+    assert(store.get_item("slammer_bigat", after) && before.stock == after.stock);
+    assert(store.undo_last());
+    assert(store.checkout(why));
+    assert(gs.item_count("slammer_bigat") == 1);
+    assert(!store.add_to_cart("slammer_bigat", why) && why == "Already bought.");
+    store.restock();
+    assert(store.get_item("slammer_bigat", after) && after.stock == 0);
+    assert(store.get_item("candy", after) && after.stock == 30);
+
+    // Store owns shared stock, NPC purchases can invalidate player carts.
+    for (int i = 0; i < 5; ++i) {
+        store.customer_arrives(i % 4, false);
+        assert(store.serve_next_customer("ice_candy", why));
+    }
+    assert(store.get_item("ice_candy", after) && after.stock == 1);
+    assert(store.add_to_cart("ice_candy", why));
+    store.customer_arrives(0, false);
+    assert(store.serve_next_customer("ice_candy", why));
+    assert(!store.checkout(why) && why == "Sold out.");
+    assert(store.cart_size() == 1);
+    assert(store.undo_last());
+    assert(!store.add_to_cart("ice_candy", why) && why == "Sold out.");
+
+    // Test cutting into the front of the queue.
+    store.customer_arrives(1, false);
+    store.customer_arrives(2, false);
+    store.customer_arrives(3, true);
+    assert(store.line_size() == 3);
+    assert(store.customer_at(0).variant == 3 && store.customer_at(0).cutter);
+    assert(store.customer_at(1).variant == 1);
+
+    // Special item effects and checkout history.
+    gs.earn(100);
+    assert(store.add_to_cart("softdrinks", why));
+    assert(store.add_to_cart("candy", why));
+    assert(store.add_to_cart("chichirya", why));
+    assert(store.checkout(why));
+    assert(gs.buff_active(Buff::Softdrinks));
+    int n = store.history().size();
+    assert(store.history()[n-3].id == "softdrinks");
+    assert(store.history()[n-2].id == "candy");
+    assert(store.history()[n-1].id == "chichirya");
+    assert(store.add_to_cart("blind_pack", why));
+    int pesos = gs.pesos();
+    assert(!store.checkout(why) && why == "Blind pack rewards unavailable.");
+    assert(gs.pesos() == pesos);
+    assert(store.undo_last());
+    gs.sleep_to_dawn();
+    store.sync_day();
+    assert(store.get_item("ice_candy", after) && after.stock == 6);
+    assert(store.get_item("slammer_bigat", after) && after.stock == 0);
+
+    // Verify 20% cutter mechanism is repeatable with the supplied seed.
+    GameState gs2;
+    StoreRules x(gs2, 77u), y(gs2, 77u);
+    int cut_count = 0;
+    for (int i = 0; i < 100; ++i) {
+        bool a = x.customer_arrives(i % 4);
+        bool b = y.customer_arrives(i % 4);
+        assert(a == b);
+        if (a) ++cut_count;
+    }
+    assert(cut_count > 0 && cut_count < 100);
+    std::puts("STORE RULES TESTS PASSED");
+}

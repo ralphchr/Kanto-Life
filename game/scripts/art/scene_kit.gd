@@ -429,7 +429,7 @@ static func wires(img: Image, a: Array[Vector2i], b: Array[Vector2i], c: Color, 
 
 
 ## A string of paper pennants. Returns the string's points.
-static func banderitas(img: Image, a: Vector2i, b: Vector2i, sag_px: int, seed_value: int, size: int = 6, line_c: Color = Color("3a2a22"), shade: Color = Color(0, 0, 0, 0)) -> void:
+static func banderitas(img: Image, a: Vector2i, b: Vector2i, sag_px: int, seed_value: int, size: int = 6, line_c: Color = Color("3a2a22"), shade: Color = Color(0, 0, 0, 0), sway_phase: int = 0) -> void:
 	var pts: Array[Vector2i] = PixelPaint.sag(img, a, b, sag_px, line_c, 1)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -442,6 +442,9 @@ static func banderitas(img: Image, a: Vector2i, b: Vector2i, sag_px: int, seed_v
 		if shade.a > 0.0:
 			c = c.lerp(shade, shade.a)
 		var sway: int = rng.randi_range(-1, 1)
+		if sway_phase != 0:
+			sway += 1 if (k + sway_phase) % 2 == 0 else -1
+			sway = clampi(sway, -2, 2)
 		PixelPaint.poly(img, PackedVector2Array([Vector2(p.x - size / 2.0, p.y + 1), Vector2(p.x + size / 2.0 + 0.5, p.y + 1),
 			Vector2(p.x + sway + 0.5, p.y + 1 + size * 1.2)]), c)
 		PixelPaint.rect(img, p.x - size / 2 + 1, p.y + 1, size - 1, 1, c.lightened(0.35))
