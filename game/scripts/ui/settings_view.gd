@@ -1,13 +1,13 @@
 class_name SettingsView
 extends Control
-## Sticker-style Settings screen laid out at 1280x720 over a dimmed backdrop.
-## Preserves all UiSettings audio, display, quality, and reset logic.
+## Sticker-style Settings screen laid out at 1920x1080 over a dimmed backdrop.
+## Preserves all UiSettings audio, display, quality, resolution, and reset logic.
 
 signal sfx(id: StringName)
 signal back_pressed
 
-const ASSET_DIR := "res://ui/kanto_ui_final/settings/"
-const SHARED_DIR := "res://ui/kanto_ui_final/shared/"
+const ASSET_DIR := "res://ui/kanto_ui_1080p/settings/"
+const SHARED_DIR := "res://ui/kanto_ui_1080p/shared/"
 const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
 const FONT_JERSEY := "res://assets/fonts/Jersey10.ttf"
@@ -19,23 +19,28 @@ const COL_OFF := Color("a0957c")
 const COL_RESET := Color("7b6c58")
 
 const SLIDERS: Array = [
-	[&"master", "Master", 263, 262, 267],
-	[&"music", "Music", 319, 318, 323],
-	[&"sfx", "SFX", 375, 374, 379],
-	[&"ambient", "Ambient", 431, 430, 435],
+	[&"master", "Master", 334, 333, 340],
+	[&"music", "Music", 418, 417, 424],
+	[&"sfx", "SFX", 502, 501, 508],
+	[&"ambient", "Ambient", 586, 585, 592],
 ]
 
 const CHECKBOXES: Array = [
-	[&"fullscreen", "Fullscreen", 103, 337, 327],
-	[&"vsync", "VSync", 59, 380, 370],
-	[&"shadows", "Shadows", 87, 423, 413],
-	[&"screen_shake", "Screen shake", 134, 466, 456],
-	[&"show_controls", "Show controls", 143, 509, 499],
+	[&"fullscreen", "Fullscreen", 154, 560, 544],
+	[&"vsync", "VSync", 88, 620, 604],
+	[&"shadows", "Shadows", 130, 680, 664],
+	[&"screen_shake", "Screen shake", 201, 740, 724],
+	[&"show_controls", "Show controls", 214, 800, 784],
 ]
 
 var _value_labels: Dictionary = {}
 var _sliders: Dictionary = {}
 var _quality_btns: Array[Button] = []
+var _res_left_btn: TextureButton = null
+var _res_right_btn: TextureButton = null
+var _res_val_lbl: Label = null
+var _res_options: Array[Vector2i] = []
+var _res_idx: int = 0
 var _checks: Dictionary = {}
 var _on_off_labels: Dictionary = {}
 var _focus_highlight: TextureRect = null
@@ -53,7 +58,7 @@ var _font_jersey: FontFile
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _ready() -> void:
@@ -61,18 +66,17 @@ func _ready() -> void:
 	_font_bold = load(FONT_BOLD) as FontFile
 	_font_jersey = load(FONT_JERSEY) as FontFile
 
-	# Background page & headers (native sizes, exact x/y)
-	_add_tex("settings_page.png", 196, 59)
-	_add_tex("settings_title.png", 515, 51)
-	_add_tex("label_audio.png", 315, 187)
-	_add_tex("label_display.png", 727, 187)
+	_add_tex("settings_page.png", 294, 28)
+	_add_tex("settings_title.png", 773, 16)
+	_add_tex("label_audio.png", 472, 220)
+	_add_tex("label_display.png", 1090, 220)
 
-	# Focus highlight sits behind rows, hidden until a row has focus
-	_focus_highlight = _add_tex("focus_highlight.png", 304, 309)
+	_focus_highlight = _add_tex("focus_highlight.png", 456, 403)
 	_focus_highlight.visible = false
 
 	_build_audio_sliders()
 	_build_quality_buttons()
+	_build_resolution_selector()
 	_build_checkboxes()
 	_build_bottom_buttons()
 
@@ -84,7 +88,6 @@ func _add_tex(png_name: String, x: int, y: int) -> TextureRect:
 	var tr: TextureRect = TextureRect.new()
 	tr.texture = load(ASSET_DIR + png_name) as Texture2D
 	tr.stretch_mode = TextureRect.STRETCH_KEEP
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tr.position = Vector2(x, y)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tr)
@@ -113,17 +116,17 @@ func _make_label(text: String, x: int, y: int, w: int, h: int, font: Font, sz: i
 func _build_audio_sliders() -> void:
 	var track_sb := StyleBoxTexture.new()
 	track_sb.texture = load(SHARED_DIR + "part_slider_track.png") as Texture2D
-	track_sb.texture_margin_left = 3.0
-	track_sb.texture_margin_top = 3.0
-	track_sb.texture_margin_right = 3.0
-	track_sb.texture_margin_bottom = 3.0
+	track_sb.texture_margin_left = 6.0
+	track_sb.texture_margin_top = 6.0
+	track_sb.texture_margin_right = 6.0
+	track_sb.texture_margin_bottom = 6.0
 
 	var fill_sb := StyleBoxTexture.new()
 	fill_sb.texture = load(SHARED_DIR + "part_slider_fill.png") as Texture2D
-	fill_sb.texture_margin_left = 3.0
-	fill_sb.texture_margin_top = 3.0
-	fill_sb.texture_margin_right = 3.0
-	fill_sb.texture_margin_bottom = 3.0
+	fill_sb.texture_margin_left = 6.0
+	fill_sb.texture_margin_top = 6.0
+	fill_sb.texture_margin_right = 6.0
+	fill_sb.texture_margin_bottom = 6.0
 
 	var grabber_tex: Texture2D = load(ASSET_DIR + "slider_grabber_pog.png") as Texture2D
 
@@ -134,16 +137,15 @@ func _build_audio_sliders() -> void:
 		var val_y: int = entry[3]
 		var sld_y: int = entry[4]
 
-		_make_label(title, 318, lbl_y, 100, 25, _font_semibold, 21, COL_BLUE)
+		_make_label(title, 477, lbl_y, 150, 38, _font_semibold, 32, COL_BLUE)
 
 		var s := HSlider.new()
-		s.position = Vector2(432, sld_y)
-		s.size = Vector2(196, 16)
-		s.custom_minimum_size = Vector2(196, 16)
+		s.position = Vector2(648, sld_y)
+		s.size = Vector2(294, 24)
+		s.custom_minimum_size = Vector2(294, 24)
 		s.min_value = 0.0
 		s.max_value = 1.0
 		s.step = 0.01
-		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		s.focus_mode = Control.FOCUS_ALL
 		s.add_theme_stylebox_override("slider", track_sb)
 		s.add_theme_stylebox_override("grabber_area", fill_sb)
@@ -155,60 +157,59 @@ func _build_audio_sliders() -> void:
 			flush_save()
 			if key == &"sfx":
 				sfx.emit(&"ui_click"))
-		_attach_focus_highlight(s, Vector2(304, sld_y - 14))
+		_attach_focus_highlight(s, Vector2(456, sld_y - 21))
 		add_child(s)
 
-		var pct: Label = _make_label("100%", 642, val_y, 60, 26, _font_bold, 22, COL_BLUE, HORIZONTAL_ALIGNMENT_RIGHT)
+		var pct: Label = _make_label("100%", 963, val_y, 90, 39, _font_bold, 33, COL_BLUE, HORIZONTAL_ALIGNMENT_RIGHT)
 		_value_labels[key] = pct
 		_sliders[key] = s
 		_focus_items.append(s)
 
 
 func _build_quality_buttons() -> void:
-	_make_label("Quality", 730, 241, 272, 22, _font_semibold, 18, COL_MUTED)
+	_make_label("Quality", 1095, 302, 408, 33, _font_semibold, 27, COL_MUTED)
 
 	var normal_sb := StyleBoxTexture.new()
 	normal_sb.texture = load(ASSET_DIR + "part_quality_normal.png") as Texture2D
-	normal_sb.texture_margin_left = 7.0
-	normal_sb.texture_margin_top = 7.0
-	normal_sb.texture_margin_right = 7.0
-	normal_sb.texture_margin_bottom = 12.0
-	normal_sb.content_margin_left = 14.0
-	normal_sb.content_margin_right = 14.0
-	normal_sb.content_margin_top = 7.0
-	normal_sb.content_margin_bottom = 11.0
+	normal_sb.texture_margin_left = 11.0
+	normal_sb.texture_margin_top = 11.0
+	normal_sb.texture_margin_right = 11.0
+	normal_sb.texture_margin_bottom = 18.0
+	normal_sb.content_margin_left = 21.0
+	normal_sb.content_margin_right = 21.0
+	normal_sb.content_margin_top = 11.0
+	normal_sb.content_margin_bottom = 17.0
 
 	var selected_sb := StyleBoxTexture.new()
 	selected_sb.texture = load(ASSET_DIR + "part_quality_selected.png") as Texture2D
-	selected_sb.texture_margin_left = 7.0
-	selected_sb.texture_margin_top = 7.0
-	selected_sb.texture_margin_right = 7.0
-	selected_sb.texture_margin_bottom = 12.0
-	selected_sb.content_margin_left = 14.0
-	selected_sb.content_margin_right = 14.0
-	selected_sb.content_margin_top = 7.0
-	selected_sb.content_margin_bottom = 11.0
+	selected_sb.texture_margin_left = 11.0
+	selected_sb.texture_margin_top = 11.0
+	selected_sb.texture_margin_right = 11.0
+	selected_sb.texture_margin_bottom = 18.0
+	selected_sb.content_margin_left = 21.0
+	selected_sb.content_margin_right = 21.0
+	selected_sb.content_margin_top = 11.0
+	selected_sb.content_margin_bottom = 17.0
 
 	var row := HBoxContainer.new()
-	row.position = Vector2(730, 271)
-	row.size = Vector2(272, 42)
+	row.position = Vector2(1095, 346)
+	row.size = Vector2(408, 63)
 	row.add_theme_constant_override("separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 
 	var bg := ButtonGroup.new()
 	var specs: Array = [
-		["Low", 69, 0],
-		["Medium", 99, 1],
-		["High", 70, 2],
+		["Low", 104, 0],
+		["Medium", 148, 1],
+		["High", 105, 2],
 	]
 	for spec: Array in specs:
 		var b := Button.new()
 		b.text = spec[0]
-		b.custom_minimum_size = Vector2(spec[1], 42)
+		b.custom_minimum_size = Vector2(spec[1], 63)
 		b.toggle_mode = true
 		b.button_group = bg
-		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.add_theme_stylebox_override("normal", normal_sb)
 		b.add_theme_stylebox_override("hover", normal_sb)
@@ -216,7 +217,7 @@ func _build_quality_buttons() -> void:
 		b.add_theme_stylebox_override("pressed", selected_sb)
 		b.add_theme_stylebox_override("hover_pressed", selected_sb)
 		b.add_theme_font_override("font", _font_bold)
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", 27)
 		var q_idx: int = spec[2]
 		b.pressed.connect(func() -> void:
 			sfx.emit(&"ui_click")
@@ -225,6 +226,61 @@ func _build_quality_buttons() -> void:
 		row.add_child(b)
 		_quality_btns.append(b)
 		_focus_items.append(b)
+
+
+func _build_resolution_selector() -> void:
+	_make_label("Resolution", 1095, 430, 408, 33, _font_semibold, 27, COL_MUTED)
+
+	_res_left_btn = TextureButton.new()
+	_res_left_btn.position = Vector2(1090, 470)
+	_res_left_btn.size = Vector2(61, 68)
+	_res_left_btn.texture_normal = load(ASSET_DIR + "res_arrow_left.png") as Texture2D
+	_res_left_btn.texture_hover = load(ASSET_DIR + "res_arrow_left_hover.png") as Texture2D
+	_res_left_btn.texture_focused = load(ASSET_DIR + "res_arrow_left_hover.png") as Texture2D
+	_res_left_btn.texture_pressed = load(ASSET_DIR + "res_arrow_left_hover.png") as Texture2D
+	_res_left_btn.stretch_mode = TextureButton.STRETCH_KEEP
+	_res_left_btn.focus_mode = Control.FOCUS_ALL
+	_res_left_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_res_left_btn.pressed.connect(func() -> void:
+		sfx.emit(&"ui_click")
+		_cycle_resolution(-1))
+	_attach_focus_highlight(_res_left_btn, Vector2(-1, -1))
+	add_child(_res_left_btn)
+	_focus_items.append(_res_left_btn)
+
+	_res_val_lbl = _make_label("1920 x 1080", 1158, 476, 252, 51, _font_bold, 28, COL_BLUE, HORIZONTAL_ALIGNMENT_CENTER)
+
+	_res_right_btn = TextureButton.new()
+	_res_right_btn.position = Vector2(1417, 470)
+	_res_right_btn.size = Vector2(61, 68)
+	_res_right_btn.texture_normal = load(ASSET_DIR + "res_arrow_right.png") as Texture2D
+	_res_right_btn.texture_hover = load(ASSET_DIR + "res_arrow_right_hover.png") as Texture2D
+	_res_right_btn.texture_focused = load(ASSET_DIR + "res_arrow_right_hover.png") as Texture2D
+	_res_right_btn.texture_pressed = load(ASSET_DIR + "res_arrow_right_hover.png") as Texture2D
+	_res_right_btn.stretch_mode = TextureButton.STRETCH_KEEP
+	_res_right_btn.focus_mode = Control.FOCUS_ALL
+	_res_right_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_res_right_btn.pressed.connect(func() -> void:
+		sfx.emit(&"ui_click")
+		_cycle_resolution(1))
+	_attach_focus_highlight(_res_right_btn, Vector2(-1, -1))
+	add_child(_res_right_btn)
+	_focus_items.append(_res_right_btn)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	var owner: Control = get_viewport().gui_get_focus_owner()
+	if owner == _res_left_btn or owner == _res_right_btn:
+		if event.is_action_pressed("ui_left"):
+			sfx.emit(&"ui_click")
+			_cycle_resolution(-1)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_right"):
+			sfx.emit(&"ui_click")
+			_cycle_resolution(1)
+			get_viewport().set_input_as_handled()
 
 
 func _build_checkboxes() -> void:
@@ -239,16 +295,15 @@ func _build_checkboxes() -> void:
 		var lbl_y: int = entry[3]
 		var cb_y: int = entry[4]
 
-		_make_label(title, 730, lbl_y, lbl_w, 24, _font_semibold, 20, COL_BLUE)
-		var status_lbl: Label = _make_label("OFF", 918, lbl_y, 30, 24, _font_jersey, 22, COL_OFF, HORIZONTAL_ALIGNMENT_RIGHT)
+		_make_label(title, 1095, lbl_y, lbl_w, 36, _font_semibold, 30, COL_BLUE)
+		var status_lbl: Label = _make_label("OFF", 1377, lbl_y, 45, 36, _font_jersey, 33, COL_OFF, HORIZONTAL_ALIGNMENT_RIGHT)
 		_on_off_labels[key] = status_lbl
 
 		var cb := CheckBox.new()
 		cb.text = ""
-		cb.position = Vector2(958, cb_y)
-		cb.size = Vector2(44, 44)
-		cb.custom_minimum_size = Vector2(44, 44)
-		cb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		cb.position = Vector2(1437, cb_y)
+		cb.size = Vector2(66, 66)
+		cb.custom_minimum_size = Vector2(66, 66)
 		cb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		cb.add_theme_stylebox_override("normal", empty)
 		cb.add_theme_stylebox_override("hover", empty)
@@ -272,13 +327,13 @@ func _build_checkboxes() -> void:
 func _build_bottom_buttons() -> void:
 	var empty := StyleBoxEmpty.new()
 
-	_add_tex("icon_eraser.png", 318, 590)
-	_make_label("Reset to defaults", 358, 591, 156, 21, _font_bold, 17, COL_RESET)
+	_add_tex("icon_eraser.png", 478, 918)
+	_make_label("Reset to defaults", 537, 920, 234, 32, _font_bold, 26, COL_RESET)
 	_reset_btn = Button.new()
 	_reset_btn.flat = true
 	_reset_btn.text = ""
-	_reset_btn.position = Vector2(318, 590)
-	_reset_btn.size = Vector2(196, 22)
+	_reset_btn.position = Vector2(480, 918)
+	_reset_btn.size = Vector2(291, 34)
 	_reset_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_reset_btn.add_theme_stylebox_override("normal", empty)
 	_reset_btn.add_theme_stylebox_override("hover", empty)
@@ -293,14 +348,13 @@ func _build_bottom_buttons() -> void:
 
 	_back_btn = TextureButton.new()
 	_back_btn.name = "BackBtn"
-	_back_btn.position = Vector2(783, 567)
-	_back_btn.size = Vector2(224, 73)
+	_back_btn.position = Vector2(1174, 882)
+	_back_btn.size = Vector2(337, 112)
 	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
 	_back_btn.texture_hover = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
 	_back_btn.texture_focused = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
 	_back_btn.texture_pressed = load(SHARED_DIR + "btn_back_pressed.png") as Texture2D
 	_back_btn.stretch_mode = TextureButton.STRETCH_KEEP
-	_back_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_back_btn.focus_mode = Control.FOCUS_ALL
 	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_back_btn.pressed.connect(func() -> void:
@@ -349,11 +403,31 @@ func sync_from_settings() -> void:
 		(_sliders[key] as HSlider).set_value_no_signal(val)
 		(_value_labels[key] as Label).text = "%d%%" % roundi(val * 100.0)
 	_refresh_quality_buttons()
+	_res_options = UiSettings.available_resolutions()
+	_res_idx = _res_options.find(UiSettings.resolution)
+	if _res_idx < 0:
+		_res_idx = _res_options.size() - 1
+	_update_resolution_label()
 	_sync_check(&"fullscreen", UiSettings.fullscreen)
 	_sync_check(&"vsync", UiSettings.vsync)
 	_sync_check(&"shadows", UiSettings.shadows)
 	_sync_check(&"screen_shake", UiSettings.screen_shake)
 	_sync_check(&"show_controls", UiSettings.show_controls)
+
+
+func _update_resolution_label() -> void:
+	if _res_val_lbl != null and _res_idx >= 0 and _res_idx < _res_options.size():
+		var r: Vector2i = _res_options[_res_idx]
+		_res_val_lbl.text = "%d x %d" % [r.x, r.y]
+
+
+func _cycle_resolution(delta: int) -> void:
+	if _res_options.is_empty():
+		return
+	_res_idx = (_res_idx + delta + _res_options.size()) % _res_options.size()
+	UiSettings.resolution = _res_options[_res_idx]
+	_update_resolution_label()
+	_apply_and_save()
 
 
 func _sync_check(key: StringName, on: bool) -> void:

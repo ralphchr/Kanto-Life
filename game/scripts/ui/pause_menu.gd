@@ -1,11 +1,11 @@
 extends Control
-## Pause overlay: pad-paper + stickers style for Main, Settings, and How to Play (Controls).
+## Pause overlay at 1920x1080: pad-paper + stickers style for Main, Settings, and How to Play (Controls).
 ## Esc goes back one view, then closes. Quit asks first via KitDialog.
 
 enum View { MAIN, SETTINGS, CONTROLS }
 
 const SLIDERS: Array = SettingsView.SLIDERS
-const PAUSE_DIR := "res://ui/kanto_ui_final/pause/"
+const PAUSE_DIR := "res://ui/kanto_ui_1080p/pause/"
 const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 
 @onready var _dim: ColorRect = %Dim
@@ -17,7 +17,7 @@ var _first_focus: Array[Control] = []
 var _main_items: Array[Control] = []
 var _resume_btn: TextureButton
 var _cursor_pog: TextureRect
-var _cursor_base_y: float = 233.0
+var _cursor_base_y: float = 349.0
 var _bob_t: float = 0.0
 var _quit_dialog: KitDialog
 var _settings_view: SettingsView
@@ -28,7 +28,7 @@ var _tw: Tween
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	KitTheme.apply(self)
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	hide()
 	UiSettings.load_and_apply()
 	if _panel != null:
@@ -65,7 +65,6 @@ func _make_pause_btn(stem: String, y_pos: int, on_press: Callable) -> TextureBut
 	b.texture_focused = load(PAUSE_DIR + "btn_%s_hover.png" % stem) as Texture2D
 	b.texture_pressed = load(PAUSE_DIR + "btn_%s_pressed.png" % stem) as Texture2D
 	b.stretch_mode = TextureButton.STRETCH_KEEP
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func() -> void:
@@ -76,9 +75,9 @@ func _make_pause_btn(stem: String, y_pos: int, on_press: Callable) -> TextureBut
 			_sfx(&"ui_hover")
 			b.grab_focus())
 	b.focus_entered.connect(func() -> void:
-		_cursor_base_y = float(y_pos + 20)
+		_cursor_base_y = float(y_pos + 30)
 		if _cursor_pog != null:
-			_cursor_pog.position = Vector2(453.0, _cursor_base_y)
+			_cursor_pog.position = Vector2(679.0, _cursor_base_y)
 			_cursor_pog.visible = true)
 	return b
 
@@ -94,31 +93,31 @@ func _wrap(items: Array[Control]) -> void:
 func _build_main() -> Control:
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	var page := TextureRect.new()
 	page.texture = load(PAUSE_DIR + "pause_page.png") as Texture2D
 	page.stretch_mode = TextureRect.STRETCH_KEEP
-	page.position = Vector2(413, 106)
+	page.position = Vector2(619, 159)
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(page)
 
 	var title := TextureRect.new()
 	title.texture = load(PAUSE_DIR + "pause_title.png") as Texture2D
 	title.stretch_mode = TextureRect.STRETCH_KEEP
-	title.position = Vector2(532, 93)
+	title.position = Vector2(798, 139)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(title)
 
 	var vbox := VBoxContainer.new()
-	vbox.position = Vector2(487, 213)
+	vbox.position = Vector2(730, 319)
 	vbox.add_theme_constant_override("separation", 3)
 	root.add_child(vbox)
 
-	_resume_btn = _make_pause_btn("resume", 213, close)
-	var settings := _make_pause_btn("settings", 293, func() -> void: _set_view(View.SETTINGS))
-	var controls := _make_pause_btn("controls", 373, func() -> void: _set_view(View.CONTROLS))
-	var quit := _make_pause_btn("quit", 453, func() -> void:
+	_resume_btn = _make_pause_btn("resume", 319, close)
+	var settings := _make_pause_btn("settings", 439, func() -> void: _set_view(View.SETTINGS))
+	var controls := _make_pause_btn("controls", 559, func() -> void: _set_view(View.CONTROLS))
+	var quit := _make_pause_btn("quit", 679, func() -> void:
 		_quit_dialog.open_dialog("Quit?", "Leave the game? Unsaved progress will be lost.", "Quit", "Back"))
 
 	var items: Array[Control] = [_resume_btn, settings, controls, quit]
@@ -131,19 +130,19 @@ func _build_main() -> Control:
 	_cursor_pog = TextureRect.new()
 	_cursor_pog.texture = load(PAUSE_DIR + "focus_cursor_pog.png") as Texture2D
 	_cursor_pog.stretch_mode = TextureRect.STRETCH_KEEP
-	_cursor_pog.position = Vector2(453, 233)
+	_cursor_pog.position = Vector2(679, 349)
 	_cursor_pog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_cursor_pog)
 
 	var hint := Label.new()
 	hint.text = "press Esc to resume"
-	hint.position = Vector2(444, 559)
-	hint.size = Vector2(392, 19)
+	hint.position = Vector2(666, 838)
+	hint.size = Vector2(588, 28)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_font_override("font", load(FONT_SEMIBOLD) as FontFile)
-	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_font_size_override("font_size", 24)
 	hint.add_theme_color_override("font_color", Color("5a6a90"))
 	hint.add_theme_constant_override("outline_size", 0)
 	hint.add_theme_constant_override("shadow_offset_x", 0)

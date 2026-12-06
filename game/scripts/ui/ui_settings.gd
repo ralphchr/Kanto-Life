@@ -7,6 +7,13 @@ const SECTION: String = "settings"
 ## The sliders and the buses they drive. The SFX slider also drives the UI bus (clicks are effects too).
 const KEYS: Array[StringName] = [&"master", &"music", &"sfx", &"ambient"]
 const QUALITY_NAMES: Array[String] = ["Low", "Medium", "High"]
+const RESOLUTION_OPTIONS: Array[Vector2i] = [
+	Vector2i(1280, 720),
+	Vector2i(1600, 900),
+	Vector2i(1920, 1080),
+	Vector2i(2560, 1440),
+	Vector2i(3840, 2160),
+]
 
 static var path: String = "user://settings.cfg"
 static var volumes: Dictionary = {&"master": 1.0, &"music": 0.8, &"sfx": 1.0, &"ambient": 0.8}
@@ -16,13 +23,35 @@ static var fullscreen: bool = false
 static var vsync: bool = true
 static var shadows: bool = true
 static var graphics_quality: int = 2  # 0=Low, 1=Medium, 2=High
+static var resolution: Vector2i = Vector2i(1920, 1080)
 static var _loaded: bool = false
+
+
+static func available_resolutions() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if DisplayServer.get_name() == "headless":
+		return RESOLUTION_OPTIONS.duplicate()
+	var scr: Vector2i = DisplayServer.screen_get_size()
+	for opt: Vector2i in RESOLUTION_OPTIONS:
+		if opt.x <= scr.x and opt.y <= scr.y:
+			out.append(opt)
+	if out.is_empty():
+		out.append(Vector2i(1280, 720))
+	return out
+
+
+static func default_resolution() -> Vector2i:
+	var avail: Array[Vector2i] = available_resolutions()
+	if avail.has(Vector2i(1920, 1080)):
+		return Vector2i(1920, 1080)
+	return avail[avail.size() - 1]
 
 
 ## Reads the file (if any) once, then pushes volumes and graphics settings.
 static func load_and_apply(force: bool = false, tree: SceneTree = null) -> void:
 	if not _loaded or force:
 		_loaded = true
+		resolution = default_resolution()
 		var cfg: ConfigFile = ConfigFile.new()
 		if cfg.load(path) == OK:
 			for k: StringName in KEYS:
@@ -33,6 +62,11 @@ static func load_and_apply(force: bool = false, tree: SceneTree = null) -> void:
 			vsync = bool(cfg.get_value(SECTION, "vsync", vsync))
 			shadows = bool(cfg.get_value(SECTION, "shadows", shadows))
 			graphics_quality = clampi(int(cfg.get_value(SECTION, "graphics_quality", graphics_quality)), 0, 2)
+			var rw: int = int(cfg.get_value(SECTION, "resolution_w", resolution.x))
+			var rh: int = int(cfg.get_value(SECTION, "resolution_h", resolution.y))
+			var candidate := Vector2i(rw, rh)
+			if available_resolutions().has(candidate):
+				resolution = candidate
 	for k: StringName in KEYS:
 		apply_volume(k)
 	apply_graphics(tree)
@@ -64,10 +98,17 @@ static func apply_volume(key: StringName) -> void:
 
 
 static func apply_graphics(tree: SceneTree = null) -> void:
+	var scr_size: Vector2i = Vector2i(1920, 1080)
 	if DisplayServer.get_name() != "headless":
+		scr_size = DisplayServer.screen_get_size()
 		var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != mode:
 			DisplayServer.window_set_mode(mode)
+		if not fullscreen:
+			if DisplayServer.window_get_size() != resolution:
+				DisplayServer.window_set_size(resolution)
+			var scr_pos: Vector2i = DisplayServer.screen_get_position()
+			DisplayServer.window_set_position(scr_pos + (scr_size - resolution) / 2)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	var st: SceneTree = tree if tree != null else (Engine.get_main_loop() as SceneTree)
 	if st == null or st.root == null:
@@ -90,6 +131,8 @@ static func apply_graphics(tree: SceneTree = null) -> void:
 			vp.scaling_3d_scale = 1.0
 			RenderingServer.directional_shadow_atlas_set_size(4096, true)
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	if fullscreen and scr_size.y > 0:
+		vp.scaling_3d_scale = clampf(float(resolution.y) / float(scr_size.y), 0.25, 1.0)
 	var cur: Node = st.current_scene
 	if cur != null:
 		var sun: DirectionalLight3D = cur.get_node_or_null("Sun") as DirectionalLight3D
@@ -108,6 +151,7 @@ static func reset_defaults(tree: SceneTree = null) -> void:
 	vsync = true
 	shadows = true
 	graphics_quality = 2
+	resolution = default_resolution()
 	for k: StringName in KEYS:
 		apply_volume(k)
 	apply_graphics(tree)
@@ -124,4 +168,6 @@ static func save() -> void:
 	cfg.set_value(SECTION, "vsync", vsync)
 	cfg.set_value(SECTION, "shadows", shadows)
 	cfg.set_value(SECTION, "graphics_quality", graphics_quality)
+	cfg.set_value(SECTION, "resolution_w", resolution.x)
+	cfg.set_value(SECTION, "resolution_h", resolution.y)
 	cfg.save(path)

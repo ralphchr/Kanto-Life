@@ -1,5 +1,5 @@
 extends Control
-## Pad-paper + stickers Pog Album screen: 6 slots per page, 5 pages, 30 pogs.
+## Pad-paper + stickers Pog Album screen at 1920x1080: 6 slots per page, 5 pages, 30 pogs.
 ## Every value comes from C++ PogsAlbumView (backed by AVL<int>).
 
 signal closed
@@ -7,8 +7,8 @@ signal closed
 const PAGE_SIZE: int = 6
 const TOTAL_PAGES: int = 5
 const FADE_SECONDS: float = 0.12
-const ALBUM_DIR := "res://ui/kanto_ui_final/pog_album/"
-const SHARED_DIR := "res://ui/kanto_ui_final/shared/"
+const ALBUM_DIR := "res://ui/kanto_ui_1080p/pog_album/"
+const SHARED_DIR := "res://ui/kanto_ui_1080p/shared/"
 const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
 const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 
@@ -46,7 +46,7 @@ var _chip_common_tex: Texture2D
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	_font_bold = load(FONT_BOLD) as FontFile
 	_font_semibold = load(FONT_SEMIBOLD) as FontFile
@@ -64,44 +64,44 @@ func _ready() -> void:
 	add_child(dim)
 
 	# Draw order: page first, then title, then everything else
-	_add_tex(ALBUM_DIR + "album_page.png", 50, 32)
-	_add_tex(ALBUM_DIR + "album_title.png", 509, 23)
-	_add_tex(ALBUM_DIR + "album_count_icon.png", 835, 100)
+	_add_tex(ALBUM_DIR + "album_page.png", 75, 48)
+	_add_tex(ALBUM_DIR + "album_title.png", 763, 34)
+	_add_tex(ALBUM_DIR + "album_count_icon.png", 1252, 150)
 
-	# Collected count (26px #2b1d14 + 18px #7a5634 "/30")
+	# Collected count (39px #2b1d14 + 27px #7a5634 "/30")
 	var count_box := HBoxContainer.new()
-	count_box.position = Vector2(883, 106)
-	count_box.size = Vector2(47, 31)
+	count_box.position = Vector2(1324, 159)
+	count_box.size = Vector2(70, 46)
 	count_box.add_theme_constant_override("separation", 0)
 	count_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(count_box)
 
-	_collected_num_lbl = _make_plain_label("0", _font_bold, 26, COL_INK)
+	_collected_num_lbl = _make_plain_label("0", _font_bold, 39, COL_INK)
 	_collected_num_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
 	count_box.add_child(_collected_num_lbl)
 
-	var total_lbl := _make_plain_label("/30", _font_bold, 18, COL_NUM)
+	var total_lbl := _make_plain_label("/30", _font_bold, 27, COL_NUM)
 	total_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
 	count_box.add_child(total_lbl)
 
 	# Progress bar
 	var track_sb := StyleBoxTexture.new()
 	track_sb.texture = load(SHARED_DIR + "part_slider_track.png") as Texture2D
-	track_sb.texture_margin_left = 3.0
-	track_sb.texture_margin_top = 3.0
-	track_sb.texture_margin_right = 3.0
-	track_sb.texture_margin_bottom = 3.0
+	track_sb.texture_margin_left = 6.0
+	track_sb.texture_margin_top = 6.0
+	track_sb.texture_margin_right = 6.0
+	track_sb.texture_margin_bottom = 6.0
 
 	var fill_sb := StyleBoxTexture.new()
 	fill_sb.texture = load(SHARED_DIR + "part_slider_fill.png") as Texture2D
-	fill_sb.texture_margin_left = 3.0
-	fill_sb.texture_margin_top = 3.0
-	fill_sb.texture_margin_right = 3.0
-	fill_sb.texture_margin_bottom = 3.0
+	fill_sb.texture_margin_left = 6.0
+	fill_sb.texture_margin_top = 6.0
+	fill_sb.texture_margin_right = 6.0
+	fill_sb.texture_margin_bottom = 6.0
 
 	_progress = ProgressBar.new()
-	_progress.position = Vector2(940, 112)
-	_progress.size = Vector2(200, 18)
+	_progress.position = Vector2(1410, 168)
+	_progress.size = Vector2(300, 27)
 	_progress.show_percentage = false
 	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_progress.add_theme_stylebox_override("background", track_sb)
@@ -114,39 +114,38 @@ func _ready() -> void:
 	add_child(_slots_root)
 
 	# Prev / Dots / Page text / Next / Back
-	_prev_btn = _make_nav_btn("prev", 163, 581, func() -> void: _change_page(-1))
-	_next_btn = _make_nav_btn("next", 520, 581, func() -> void: _change_page(1))
+	_prev_btn = _make_nav_btn("prev", 244, 871, 202, 105, func() -> void: _change_page(-1))
+	_next_btn = _make_nav_btn("next", 779, 871, 203, 105, func() -> void: _change_page(1))
 
 	var dots_box := HBoxContainer.new()
-	dots_box.position = Vector2(308, 606)
-	dots_box.size = Vector2(102, 14)
-	dots_box.add_theme_constant_override("separation", 8)
+	dots_box.position = Vector2(462, 909)
+	dots_box.size = Vector2(153, 21)
+	dots_box.add_theme_constant_override("separation", 12)
 	dots_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dots_box)
 	for _i: int in range(TOTAL_PAGES):
 		var d := TextureRect.new()
 		d.texture = _dot_off_tex
 		d.stretch_mode = TextureRect.STRETCH_KEEP
-		d.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		dots_box.add_child(d)
 		_dots.append(d)
 
-	_page_label = _make_plain_label("Page 1 / 5", _font_semibold, 18, COL_BLUE)
-	_page_label.position = Vector2(428, 602)
-	_page_label.size = Vector2(85, 22)
+	_page_label = _make_plain_label("Page 1 / 5", _font_semibold, 27, COL_BLUE)
+	_page_label.position = Vector2(642, 903)
+	_page_label.size = Vector2(128, 33)
 	_page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_page_label)
 
+	# Back button (rect 1395, 879 -> texture at rect - (11, 12))
 	_back_btn = TextureButton.new()
 	_back_btn.name = "BackBtn"
-	_back_btn.position = Vector2(930 - 7, 586 - 7)
-	_back_btn.size = Vector2(224, 73)
+	_back_btn.position = Vector2(1395 - 11, 879 - 12)
+	_back_btn.size = Vector2(337, 112)
 	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
 	_back_btn.texture_hover = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
 	_back_btn.texture_focused = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
 	_back_btn.texture_pressed = load(SHARED_DIR + "btn_back_pressed.png") as Texture2D
 	_back_btn.stretch_mode = TextureButton.STRETCH_KEEP
-	_back_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_back_btn.focus_mode = Control.FOCUS_ALL
 	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_back_btn.pressed.connect(close)
@@ -233,7 +232,7 @@ func _render_page() -> void:
 		var col: int = idx % 3
 		var row: int = idx / 3
 		var slot := _build_slot(entries[idx] as Dictionary)
-		slot.position = Vector2(170 + col * 330, 162 + row * 218)
+		slot.position = Vector2(255 + col * 495, 243 + row * 327)
 		_slots_root.add_child(slot)
 
 
@@ -244,7 +243,7 @@ func _build_slot(entry: Dictionary) -> Control:
 	var rarity_idx: int = _rarity_to_index(rarity_str)
 
 	var slot := Control.new()
-	slot.size = Vector2(300, 196)
+	slot.size = Vector2(450, 294)
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var frame := TextureRect.new()
@@ -257,45 +256,45 @@ func _build_slot(entry: Dictionary) -> Control:
 		var backing := TextureRect.new()
 		backing.texture = _backing_tex
 		backing.stretch_mode = TextureRect.STRETCH_KEEP
-		backing.position = Vector2(22, 43)
+		backing.position = Vector2(33, 64)
 		backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(backing)
 
 		var pog := TextureRect.new()
 		pog.texture = PogFaces.texture_for(id_num, rarity_idx)
-		pog.position = Vector2(29, 50)
-		pog.size = Vector2(96, 96)
+		pog.position = Vector2(51, 83)  # backing (33, 64) + (18, 19)
+		pog.size = Vector2(128, 128)
 		pog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pog.stretch_mode = TextureRect.STRETCH_SCALE
 		pog.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		pog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(pog)
 
-		var num := _make_plain_label("#%02d" % id_num, _font_bold, 22, COL_NUM)
-		num.position = Vector2(152, 53)
-		num.size = Vector2(128, 26)
+		var num := _make_plain_label("#%02d" % id_num, _font_bold, 33, COL_NUM)
+		num.position = Vector2(228, 79)
+		num.size = Vector2(198, 39)
 		slot.add_child(num)
 
-		var nm := _make_plain_label(String(entry.get("name", "")), _font_bold, 22, COL_INK)
-		nm.position = Vector2(152, 81)
-		nm.size = Vector2(138, 26)
+		var nm := _make_plain_label(String(entry.get("name", "")), _font_bold, 33, COL_INK)
+		nm.position = Vector2(228, 121)
+		nm.size = Vector2(210, 39)
 		slot.add_child(nm)
 
 		if rarity_idx == 0:
 			var chip := TextureRect.new()
 			chip.texture = _chip_common_tex
 			chip.stretch_mode = TextureRect.STRETCH_KEEP
-			chip.position = Vector2(149, 112)
+			chip.position = Vector2(223, 167)
 			chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(chip)
 		else:
 			var chip_col: Color = KantoTheme.RARITY_COLORS[rarity_idx]
 			var chip_panel := PanelContainer.new()
-			chip_panel.position = Vector2(152, 115)
-			chip_panel.custom_minimum_size = Vector2(83, 32)
-			chip_panel.add_theme_stylebox_override("panel", KantoTheme.box(chip_col, 2, 4))
+			chip_panel.position = Vector2(228, 172)
+			chip_panel.custom_minimum_size = Vector2(125, 48)
+			chip_panel.add_theme_stylebox_override("panel", KantoTheme.box(chip_col, 3, 6))
 			chip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var chip_lbl := _make_plain_label(rarity_str, _font_bold, 15, COL_INK if rarity_idx != 2 else Color.WHITE)
+			var chip_lbl := _make_plain_label(rarity_str, _font_bold, 22, COL_INK if rarity_idx != 2 else Color.WHITE)
 			chip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			chip_panel.add_child(chip_lbl)
 			slot.add_child(chip_panel)
@@ -303,41 +302,40 @@ func _build_slot(entry: Dictionary) -> Control:
 		var locked_art := TextureRect.new()
 		locked_art.texture = _locked_tex
 		locked_art.stretch_mode = TextureRect.STRETCH_KEEP
-		locked_art.position = Vector2(27, 48)
+		locked_art.position = Vector2(41, 72)
 		locked_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(locked_art)
 
-		var num := _make_plain_label("#%02d" % id_num, _font_bold, 22, COL_LOCKED)
-		num.position = Vector2(152, 56)
-		num.size = Vector2(80, 26)
+		var num := _make_plain_label("#%02d" % id_num, _font_bold, 33, COL_LOCKED)
+		num.position = Vector2(228, 84)
+		num.size = Vector2(120, 39)
 		slot.add_child(num)
 
-		var qm := _make_plain_label("???", _font_bold, 22, COL_LOCKED)
-		qm.position = Vector2(152, 84)
-		qm.size = Vector2(80, 26)
+		var qm := _make_plain_label("???", _font_bold, 33, COL_LOCKED)
+		qm.position = Vector2(228, 126)
+		qm.size = Vector2(120, 39)
 		slot.add_child(qm)
 
 		var lock_ic := TextureRect.new()
 		lock_ic.texture = _lock_icon_tex
 		lock_ic.stretch_mode = TextureRect.STRETCH_KEEP
-		lock_ic.position = Vector2(152, 118)
+		lock_ic.position = Vector2(228, 177)
 		lock_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(lock_ic)
 
 	return slot
 
 
-func _make_nav_btn(stem: String, x: int, y: int, on_press: Callable) -> TextureButton:
+func _make_nav_btn(stem: String, x: int, y: int, w: int, h: int, on_press: Callable) -> TextureButton:
 	var b := TextureButton.new()
 	b.position = Vector2(x, y)
-	b.size = Vector2(134, 69)
+	b.size = Vector2(w, h)
 	b.texture_normal = load(ALBUM_DIR + "btn_%s_normal.png" % stem) as Texture2D
 	b.texture_hover = load(ALBUM_DIR + "btn_%s_hover.png" % stem) as Texture2D
 	b.texture_focused = load(ALBUM_DIR + "btn_%s_hover.png" % stem) as Texture2D
 	b.texture_pressed = load(ALBUM_DIR + "btn_%s_pressed.png" % stem) as Texture2D
 	b.texture_disabled = load(ALBUM_DIR + "btn_%s_disabled.png" % stem) as Texture2D
 	b.stretch_mode = TextureButton.STRETCH_KEEP
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(on_press)
@@ -349,7 +347,6 @@ func _add_tex(path: String, x: int, y: int) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.texture = load(path) as Texture2D
 	tr.stretch_mode = TextureRect.STRETCH_KEEP
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tr.position = Vector2(x, y)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tr)

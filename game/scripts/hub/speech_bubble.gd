@@ -5,7 +5,7 @@ extends Node3D
 
 const SHOW_RADIUS: float = 3.2
 const HIDE_RADIUS: float = 3.6
-const TAIL_X: float = 30.0
+const TAIL_X: float = 45.0
 const INK := Color("2b1d14")
 
 static var _cached_style: StyleBoxTexture = null
@@ -27,15 +27,15 @@ var _showing: bool = false
 static func _get_bubble_style() -> StyleBoxTexture:
 	if _cached_style == null:
 		var sb := StyleBoxTexture.new()
-		sb.texture = load("res://assets/ui/hud/speech_bubble_9slice.png") as Texture2D
-		sb.texture_margin_left = 8.0
-		sb.texture_margin_top = 8.0
-		sb.texture_margin_right = 8.0
-		sb.texture_margin_bottom = 12.0
-		sb.content_margin_left = 14.0
-		sb.content_margin_right = 14.0
-		sb.content_margin_top = 6.0
-		sb.content_margin_bottom = 10.0
+		sb.texture = load("res://ui/kanto_ui_1080p/hud/speech_bubble_9slice.png") as Texture2D
+		sb.texture_margin_left = 12.0
+		sb.texture_margin_top = 12.0
+		sb.texture_margin_right = 12.0
+		sb.texture_margin_bottom = 18.0
+		sb.content_margin_left = 22.0
+		sb.content_margin_top = 14.0
+		sb.content_margin_right = 22.0
+		sb.content_margin_bottom = 20.0
 		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 		_cached_style = sb
@@ -50,7 +50,7 @@ static func _get_bubble_font() -> Font:
 
 static func _get_tail_tex() -> Texture2D:
 	if _cached_tail_tex == null:
-		_cached_tail_tex = load("res://assets/ui/hud/speech_bubble_tail.png") as Texture2D
+		_cached_tail_tex = load("res://ui/kanto_ui_1080p/hud/speech_bubble_tail.png") as Texture2D
 	return _cached_tail_tex
 
 
@@ -62,13 +62,12 @@ static func create_sticker_bubble(owner_node: Node) -> Dictionary:
 
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	root.visible = false
 	layer.add_child(root)
 
 	var panel := PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	panel.add_theme_stylebox_override("panel", _get_bubble_style())
 	root.add_child(panel)
 
@@ -76,7 +75,7 @@ static func create_sticker_bubble(owner_node: Node) -> Dictionary:
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lbl.add_theme_font_override("font", _get_bubble_font())
-	lbl.add_theme_font_size_override("font_size", 17)
+	lbl.add_theme_font_size_override("font_size", 26)
 	lbl.add_theme_color_override("font_color", INK)
 	lbl.add_theme_constant_override("outline_size", 0)
 	lbl.add_theme_constant_override("shadow_offset_x", 0)
@@ -87,7 +86,6 @@ static func create_sticker_bubble(owner_node: Node) -> Dictionary:
 	var tail := TextureRect.new()
 	tail.texture = _get_tail_tex()
 	tail.stretch_mode = TextureRect.STRETCH_KEEP
-	tail.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(tail)
 
@@ -109,7 +107,7 @@ static func update_bubble_layout(parts: Dictionary, text: String) -> void:
 	panel.reset_size()
 	var psz: Vector2 = panel.get_combined_minimum_size()
 	panel.size = psz
-	tail.position = Vector2(TAIL_X, psz.y - 7.0)
+	tail.position = Vector2(TAIL_X, psz.y - 6.0)
 
 
 static func position_bubble_over_world(parts: Dictionary, viewport: Viewport, world_pos: Vector3) -> void:
@@ -126,8 +124,7 @@ static func position_bubble_over_world(parts: Dictionary, viewport: Viewport, wo
 	if psz == Vector2.ZERO:
 		psz = panel.get_combined_minimum_size()
 	var screen_pt: Vector2 = cam.unproject_position(world_pos)
-	# Tail x = 30, tail width = 18 (tip ~x+4), tail height = 17, overlap = 7 -> tip at (34, psz.y + 10)
-	root.position = (screen_pt - Vector2(TAIL_X + 4.0, psz.y + 10.0)).round()
+	root.position = (screen_pt - Vector2(TAIL_X + 6.0, psz.y + 19.0)).round()
 	root.visible = true
 
 

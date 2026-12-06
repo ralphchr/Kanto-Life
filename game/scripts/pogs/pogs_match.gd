@@ -42,14 +42,25 @@ var _sfx_player: AudioStreamPlayer = null
 
 var _title_label: Label
 var _hint_label: Label
+var _hint_sub_label: Label
 var _stack_label: Label
-var _stack_head: HBoxContainer
-var _stage_frame: PanelContainer
+var _stack_head: Control
+var _stage_frame: Control
+var _viewport_frame: TextureRect
 var _stage: PogStage
+var _tray_you_frame: Control
+var _tray_opp_frame: Control
 var _tray_you_label: Label
-var _tray_you: HFlowContainer
+var _tray_you: GridContainer
 var _tray_opp_label: Label
-var _tray_opp: HFlowContainer
+var _tray_opp: GridContainer
+var _step_bet: TextureRect
+var _step_rps: TextureRect
+var _step_slam: TextureRect
+var _buboy_chip: Control
+var _buboy_status_label: Label
+var _buboy_dot_timer: float = 0.0
+var _buboy_dots: int = 3
 
 var _stake_panel: VBoxContainer
 var _opp_option: OptionButton
@@ -67,19 +78,23 @@ var _pot_icons: HBoxContainer
 var _stake_error: Label
 var _confirm_btn: Button
 
-var _rps_panel: VBoxContainer
+var _rps_panel: Control
 var _reveal_label: Label
 var _hand_buttons: Array[Button] = []
+var _hand_name_labels: Array[Label] = []
+var _hand_hint_labels: Array[Label] = []
 
-var _slam_panel: VBoxContainer
+var _slam_panel: Control
+var _aim_row: Control
+var _power_row: Control
 var _aim_track: Panel
-var _aim_zone: ColorRect
-var _aim_cursor: ColorRect
+var _aim_zone: NinePatchRect
+var _aim_cursor: TextureRect
 var _aim_value: Label
 var _power_track: Panel
-var _sweet_spot_rect: ColorRect
-var _power_needle: ColorRect
-var _slam_button: Button
+var _sweet_spot_rect: NinePatchRect
+var _power_needle: TextureRect
+var _slam_button: TextureButton
 
 var _result_panel: VBoxContainer
 var _banner: PanelContainer
@@ -220,78 +235,204 @@ func _button(text: String, handler: Callable, min_size: Vector2 = Vector2(0, 48)
 	return b
 
 
+const UI_PVB := "res://ui/kanto_ui_1080p/pogs_vs_buboy/"
+const FONT_BOLD_PATH := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
+const FONT_SEMIBOLD_PATH := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
+const PVB_INK := Color("#2b1d14")
+const PVB_BLUE_SUB := Color("#5a6a90")
+const PVB_BROWN_SUB := Color("#7a5634")
+
+
+func _tex(file: String) -> Texture2D:
+	return load(UI_PVB + file) as Texture2D
+
+
+func _font_bold() -> Font:
+	return load(FONT_BOLD_PATH) as Font
+
+
+func _font_semibold() -> Font:
+	return load(FONT_SEMIBOLD_PATH) as Font
+
+
+func _img(file: String, pos: Vector2) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = _tex(file)
+	t.stretch_mode = TextureRect.STRETCH_KEEP
+	t.position = pos
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+func _pvb_style(file: String, bottom: int = 18) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = _tex(file)
+	sb.texture_margin_left = 12.0
+	sb.texture_margin_top = 12.0
+	sb.texture_margin_right = 12.0
+	sb.texture_margin_bottom = float(bottom)
+	return sb
+
+
 func _build_ui() -> void:
-	var bg := Panel.new()
-	bg.add_theme_stylebox_override("panel", KantoTheme.checker_bg())
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
-	add_child(margin)
-	var main := PanelContainer.new()
-	margin.add_child(main)
-	var root := _vbox(8)
-	main.add_child(root)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var dim := ColorRect.new()
+	dim.color = Color(0.08, 0.06, 0.05, 0.58)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
 
-	var bar := PanelContainer.new()
-	bar.theme_type_variation = &"Banner"
-	var bar_row := HBoxContainer.new()
-	bar_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar_row.add_theme_constant_override("separation", 12)
-	bar.add_child(bar_row)
-	bar_row.add_child(PixelIcons.rect("pog", 4))
-	_title_label = _label("Pogs", 40)
-	_title_label.theme_type_variation = &"OnBar"
-	bar_row.add_child(_title_label)
-	bar_row.add_child(PixelIcons.rect("pog", 4))
-	root.add_child(bar)
-	var hint_box := PanelContainer.new()
-	hint_box.theme_type_variation = &"Inset"
-	_hint_label = _label("", 24)
-	hint_box.add_child(_hint_label)
-	root.add_child(hint_box)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
 
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	root.add_child(body)
+	root.add_child(_img("pvb_page.png", Vector2(0, 33)))
+	root.add_child(_img("pvb_title.png", Vector2(634, 16)))
 
-	var you_box: Array = _tray("You", KantoTheme.TEAL)
-	body.add_child(you_box[0])
+	_title_label = Label.new()
+	_title_label.visible = false
+	root.add_child(_title_label)
+
+	# Step tracker
+	_step_bet = _img("step_bet_done.png", Vector2(580, 169))
+	root.add_child(_step_bet)
+	var dash1 := Label.new()
+	dash1.text = "---"
+	dash1.position = Vector2(721, 190)
+	dash1.size = Vector2(52, 32)
+	dash1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dash1.add_theme_font_override("font", _font_bold())
+	dash1.add_theme_font_size_override("font_size", 24)
+	dash1.add_theme_color_override("font_color", PVB_BROWN_SUB)
+	root.add_child(dash1)
+
+	_step_rps = _img("step_rps_now.png", Vector2(773, 169))
+	root.add_child(_step_rps)
+	var dash2 := Label.new()
+	dash2.text = "---"
+	dash2.position = Vector2(1136, 190)
+	dash2.size = Vector2(53, 32)
+	dash2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dash2.add_theme_font_override("font", _font_bold())
+	dash2.add_theme_font_size_override("font_size", 24)
+	dash2.add_theme_color_override("font_color", PVB_BROWN_SUB)
+	root.add_child(dash2)
+
+	_step_slam = _img("step_slam_todo.png", Vector2(1189, 169))
+	root.add_child(_step_slam)
+
+	# Left & Right Score Cards
+	var you_box: Array = _tray("You", KantoTheme.TEAL, 177, "label_you.png", "Win a round to start your stack")
+	_tray_you_frame = you_box[0]
 	_tray_you_label = you_box[1]
 	_tray_you = you_box[2]
+	root.add_child(_tray_you_frame)
 
-	var center := _vbox(6)
-	center.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
-	center.custom_minimum_size = Vector2(640, 0)
-	center.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.add_child(center)
-	var stack_head := HBoxContainer.new()
-	_stack_head = stack_head
-	stack_head.alignment = BoxContainer.ALIGNMENT_CENTER
-	stack_head.add_theme_constant_override("separation", 8)
-	stack_head.add_child(PixelIcons.rect("bag", 1))
-	_stack_label = _label("Stack", 24)
-	stack_head.add_child(_stack_label)
-	center.add_child(stack_head)
-	_stage_frame = PanelContainer.new()
-	_stage_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_stage_frame.add_theme_stylebox_override("panel", KantoTheme.flat(KantoTheme.INK, KantoTheme.INK, 2, 2))
-	_stage = POG_STAGE_SCENE.instantiate() as PogStage
-	_stage_frame.add_child(_stage)
-	_build_flip_counter(_stage_frame)
-	center.add_child(_stage_frame)
-	_build_stake(center)
-	_build_rps(center)
-	_build_slam(center)
-	_build_result(center)
-
-	var opp_box: Array = _tray("Opponent", KantoTheme.ORANGE)
-	body.add_child(opp_box[0])
+	var opp_box: Array = _tray("Buboy", KantoTheme.ORANGE, 1551, "label_buboy.png", "Don't let Buboy fill this up")
+	_tray_opp_frame = opp_box[0]
 	_tray_opp_label = opp_box[1]
 	_tray_opp = opp_box[2]
+	root.add_child(_tray_opp_frame)
+
+	# 3D Table SubViewportContainer at (501, 252, 990, 420)
+	_stage_frame = Control.new()
+	_stage_frame.position = Vector2(501, 252)
+	_stage_frame.size = Vector2(990, 420)
+	_stage = POG_STAGE_SCENE.instantiate() as PogStage
+	_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_stage_frame.add_child(_stage)
+	_build_flip_counter(_stage_frame)
+	root.add_child(_stage_frame)
+
+	# Photo frame ABOVE the SubViewportContainer
+	_viewport_frame = _img("viewport_frame.png", Vector2(484, 235))
+	root.add_child(_viewport_frame)
+
+	# Stack chip (top-left inside 3D table)
+	var stack_chip := NinePatchRect.new()
+	stack_chip.texture = _tex("part_chip_gold.png")
+	stack_chip.patch_margin_left = 9
+	stack_chip.patch_margin_top = 9
+	stack_chip.patch_margin_right = 9
+	stack_chip.patch_margin_bottom = 12
+	stack_chip.position = Vector2(519, 270)
+	stack_chip.size = Vector2(236, 56)
+	stack_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stack_head = stack_chip
+	root.add_child(stack_chip)
+	stack_chip.add_child(_img("icon_stack_pog.png", Vector2(17, 5)))
+	_stack_label = Label.new()
+	_stack_label.text = "6 face-down"
+	_stack_label.position = Vector2(67, 14)
+	_stack_label.size = Vector2(158, 28)
+	_stack_label.add_theme_font_override("font", _font_bold())
+	_stack_label.add_theme_font_size_override("font_size", 24)
+	_stack_label.add_theme_color_override("font_color", PVB_INK)
+	stack_chip.add_child(_stack_label)
+
+	# Buboy status chip (top-right inside 3D table)
+	var buboy_chip := NinePatchRect.new()
+	buboy_chip.texture = _tex("part_chip_white.png")
+	buboy_chip.patch_margin_left = 9
+	buboy_chip.patch_margin_top = 9
+	buboy_chip.patch_margin_right = 9
+	buboy_chip.patch_margin_bottom = 12
+	buboy_chip.position = Vector2(1186, 270)
+	buboy_chip.size = Vector2(286, 51)
+	buboy_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_buboy_chip = buboy_chip
+	root.add_child(buboy_chip)
+	_buboy_status_label = Label.new()
+	_buboy_status_label.text = "Buboy is picking..."
+	_buboy_status_label.position = Vector2(23, 10)
+	_buboy_status_label.size = Vector2(246, 28)
+	_buboy_status_label.add_theme_font_override("font", _font_bold())
+	_buboy_status_label.add_theme_font_size_override("font_size", 24)
+	_buboy_status_label.add_theme_color_override("font_color", PVB_INK)
+	buboy_chip.add_child(_buboy_status_label)
+
+	# Instruction row (centered HBox so _hint_label and _hint_sub_label never overlap)
+	var hint_row := HBoxContainer.new()
+	hint_row.position = Vector2(501, 701)
+	hint_row.size = Vector2(990, 42)
+	hint_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hint_row.add_theme_constant_override("separation", 18)
+	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hint_row)
+
+	_hint_label = Label.new()
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint_label.add_theme_font_override("font", _font_bold())
+	_hint_label.add_theme_font_size_override("font_size", 36)
+	_hint_label.add_theme_color_override("font_color", PVB_INK)
+	hint_row.add_child(_hint_label)
+
+	_hint_sub_label = Label.new()
+	_hint_sub_label.text = "press 1, 2 or 3"
+	_hint_sub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint_sub_label.add_theme_font_override("font", _font_semibold())
+	_hint_sub_label.add_theme_font_size_override("font_size", 24)
+	_hint_sub_label.add_theme_color_override("font_color", PVB_BLUE_SUB)
+	hint_row.add_child(_hint_sub_label)
+
+	var stake_wrap := Control.new()
+	stake_wrap.position = Vector2(650, 240)
+	stake_wrap.size = Vector2(620, 560)
+	stake_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(stake_wrap)
+	_build_stake(stake_wrap)
+	_build_rps(root)
+	_build_slam(root)
+
+	var result_wrap := Control.new()
+	result_wrap.position = Vector2(540, 700)
+	result_wrap.size = Vector2(840, 340)
+	result_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(result_wrap)
+	_build_result(result_wrap)
+
 	_confetti = _ConfettiLayer.new()
 	add_child(_confetti)
 	_challenge_ui = PogsChallengeUi.new()
@@ -307,30 +448,67 @@ func _build_ui() -> void:
 	add_child(_challenge_ui)
 
 
-## Returns [panel, header label, flow container] for a "won pogs" tray.
-func _tray(title: String, accent: Color) -> Array:
-	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(196, 0)
-	p.theme_type_variation = &"Inset"
-	var v := _vbox(8)
-	p.add_child(v)
-	var head := PanelContainer.new()
-	head.add_theme_stylebox_override("panel", KantoTheme.box(accent, 3, 4))
-	var head_row := HBoxContainer.new()
-	head_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	head_row.add_theme_constant_override("separation", 6)
-	head_row.add_child(PixelIcons.rect("pog", 1))
-	var l := _label(title, 24)
-	l.theme_type_variation = &"OnBar"
-	l.add_theme_font_size_override("font_size", 24)
-	head_row.add_child(l)
-	head.add_child(head_row)
-	v.add_child(head)
-	var f := HFlowContainer.new()
-	f.add_theme_constant_override("h_separation", 4)
-	f.add_theme_constant_override("v_separation", 4)
-	v.add_child(f)
-	return [p, l, f]
+## Returns [card_root, score_label, grid_container] for a 1080p score card.
+func _tray(_title: String, _accent: Color, card_x: int, label_file: String, tip_text: String) -> Array:
+	var card := Control.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(_img("score_card_frame.png", Vector2(card_x, 252)))
+	card.add_child(_img(label_file, Vector2(card_x + 16, 271)))
+
+	var score := Label.new()
+	score.text = "0"
+	score.position = Vector2(card_x + 188, 278)
+	score.size = Vector2(66, 57)
+	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	score.add_theme_font_override("font", load("res://assets/fonts/Jersey10.ttf") as Font)
+	score.add_theme_font_size_override("font_size", 72)
+	score.add_theme_color_override("font_color", PVB_INK)
+	card.add_child(score)
+
+	var sub := Label.new()
+	sub.text = "pogs won"
+	sub.position = Vector2(card_x, 369)
+	sub.size = Vector2(270, 28)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_override("font", _font_semibold())
+	sub.add_theme_font_size_override("font_size", 24)
+	sub.add_theme_color_override("font_color", PVB_BLUE_SUB)
+	card.add_child(sub)
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 15)
+	grid.add_theme_constant_override("v_separation", 15)
+	grid.position = Vector2(card_x + 21, 414)
+	grid.size = Vector2(228, 390)
+	for _i: int in range(15):
+		var slot := TextureRect.new()
+		slot.texture = _tex("pog_slot_won.png")
+		slot.stretch_mode = TextureRect.STRETCH_KEEP
+		slot.custom_minimum_size = Vector2(66, 66)
+		var art := TextureRect.new()
+		art.name = "Art"
+		art.position = Vector2(1, 1)
+		art.size = Vector2(64, 64)
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.visible = false
+		slot.add_child(art)
+		grid.add_child(slot)
+	card.add_child(grid)
+
+	var tip := Label.new()
+	tip.text = tip_text
+	tip.position = Vector2(card_x + 18, 884)
+	tip.size = Vector2(234, 58)
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.add_theme_font_override("font", _font_semibold())
+	tip.add_theme_font_size_override("font_size", 22)
+	tip.add_theme_color_override("font_color", PVB_BLUE_SUB)
+	card.add_child(tip)
+	return [card, score, grid]
 
 
 func _build_stake(parent: Control) -> void:
@@ -478,59 +656,211 @@ func _on_stake_chip_pressed(n: int) -> void:
 
 
 func _build_rps(parent: Control) -> void:
-	_rps_panel = _vbox(10)
+	_rps_panel = Control.new()
+	_rps_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_rps_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(_rps_panel)
-	_reveal_label = _label("", 24)
-	_reveal_label.custom_minimum_size = Vector2(620, 68)
+
+	_reveal_label = Label.new()
+	_reveal_label.position = Vector2(501, 648)
+	_reveal_label.size = Vector2(990, 40)
+	_reveal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_reveal_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_reveal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_reveal_label.add_theme_font_override("font", _font_bold())
+	_reveal_label.add_theme_font_size_override("font_size", 26)
+	_reveal_label.add_theme_color_override("font_color", PVB_INK)
 	_rps_panel.add_child(_reveal_label)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
-	_rps_panel.add_child(row)
+
+	var card_xs: Array[int] = [570, 863, 1156]
+	var icons: Array[String] = ["icon_rock.png", "icon_scissors.png", "icon_paper.png"]
+	var keys: Array[String] = ["key_1.png", "key_2.png", "key_3.png"]
+	var key_xs: Array[int] = [215, 219, 223]
+	var hints: Array[String] = ["beats scissors", "beats paper", "beats rock"]
+	var sb_normal: StyleBoxTexture = _pvb_style("hand_card_normal.png", 18)
+	var sb_hover: StyleBoxTexture = _pvb_style("hand_card_hover.png", 18)
+	var sb_pressed: StyleBoxTexture = _pvb_style("hand_card_pressed.png", 18)
+	var sb_empty := StyleBoxEmpty.new()
+
+	_hand_buttons.clear()
+	_hand_name_labels.clear()
+	_hand_hint_labels.clear()
 	for i: int in range(3):
-		var b := _button("%s\n[%d]" % [HAND_NAMES[i], i + 1], _on_rps_hand_pressed.bind(i), Vector2(170, 110))
-		b.theme_type_variation = &"TealButton"
-		b.add_theme_font_size_override("font_size", 32)
-		b.add_theme_font_override("font", KantoTheme.font_bold())
-		row.add_child(b)
+		var b := Button.new()
+		b.position = Vector2(card_xs[i], 755)
+		b.size = Vector2(265, 193)
+		b.custom_minimum_size = Vector2(265, 193)
+		b.focus_mode = Control.FOCUS_ALL
+		b.add_theme_stylebox_override("normal", sb_normal)
+		b.add_theme_stylebox_override("disabled", sb_normal)
+		b.add_theme_stylebox_override("hover", sb_hover)
+		b.add_theme_stylebox_override("focus", sb_empty)
+		b.add_theme_stylebox_override("pressed", sb_pressed)
+		b.pressed.connect(func() -> void:
+			_on_rps_hand_pressed(i))
+
+		var icon := TextureRect.new()
+		var tex: Texture2D = _tex(icons[i])
+		icon.texture = tex
+		icon.stretch_mode = TextureRect.STRETCH_KEEP
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var iw: float = float(tex.get_width()) if tex != null else 76.0
+		icon.position = Vector2((265.0 - iw) * 0.5, 26.0)
+		b.add_child(icon)
+
+		var keycap := _img(keys[i], Vector2(key_xs[i], -13))
+		b.add_child(keycap)
+
+		var name_lbl := Label.new()
+		name_lbl.text = HAND_NAMES[i]
+		name_lbl.position = Vector2(0, 100)
+		name_lbl.size = Vector2(265, 36)
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_lbl.add_theme_font_override("font", _font_bold())
+		name_lbl.add_theme_font_size_override("font_size", 32)
+		name_lbl.add_theme_color_override("font_color", PVB_INK)
+		b.add_child(name_lbl)
+
+		var hint_lbl := Label.new()
+		hint_lbl.text = hints[i]
+		hint_lbl.position = Vector2(0, 141)
+		hint_lbl.size = Vector2(265, 26)
+		hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hint_lbl.add_theme_font_override("font", _font_semibold())
+		hint_lbl.add_theme_font_size_override("font_size", 21)
+		hint_lbl.add_theme_color_override("font_color", PVB_BROWN_SUB)
+		b.add_child(hint_lbl)
+
+		b.focus_entered.connect(_update_hand_card_visual.bind(i))
+		b.focus_exited.connect(_update_hand_card_visual.bind(i))
+		b.mouse_entered.connect(_update_hand_card_visual.bind(i))
+		b.mouse_exited.connect(_update_hand_card_visual.bind(i))
+
+		_rps_panel.add_child(b)
 		_hand_buttons.append(b)
+		_hand_name_labels.append(name_lbl)
+		_hand_hint_labels.append(hint_lbl)
+		_update_hand_card_visual(i)
 
 
-func _make_track() -> Panel:
+func _update_hand_card_visual(idx: int) -> void:
+	if idx < 0 or idx >= _hand_buttons.size():
+		return
+	var b: Button = _hand_buttons[idx]
+	var active: bool = (b.has_focus() or b.is_hovered()) and not b.disabled
+	b.position.y = 746.0 if active else 755.0
+	b.add_theme_stylebox_override("normal", _pvb_style("hand_card_hover.png" if active else "hand_card_normal.png", 18))
+	var name_lbl: Label = _hand_name_labels[idx]
+	var hint_lbl: Label = _hand_hint_labels[idx]
+	if active:
+		name_lbl.add_theme_color_override("font_color", Color.WHITE)
+		name_lbl.add_theme_color_override("font_outline_color", PVB_INK)
+		name_lbl.add_theme_constant_override("outline_size", 3)
+		hint_lbl.add_theme_color_override("font_color", Color("#e2fffb"))
+	else:
+		name_lbl.add_theme_color_override("font_color", PVB_INK)
+		name_lbl.remove_theme_color_override("font_outline_color")
+		name_lbl.add_theme_constant_override("outline_size", 0)
+		hint_lbl.add_theme_color_override("font_color", PVB_BROWN_SUB)
+
+
+func _make_track(pos: Vector2) -> Panel:
 	var t := Panel.new()
-	t.custom_minimum_size = Vector2(0, 30)
-	t.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.PAPER_DARK, 0, 0, true))
+	t.position = pos
+	t.size = Vector2(705, 39)
+	t.custom_minimum_size = Vector2(705, 39)
+	var sb := StyleBoxTexture.new()
+	sb.texture = _tex("meter_track.png")
+	sb.texture_margin_left = 6.0
+	sb.texture_margin_top = 6.0
+	sb.texture_margin_right = 6.0
+	sb.texture_margin_bottom = 6.0
+	t.add_theme_stylebox_override("panel", sb)
 	t.resized.connect(_layout_bars)
 	return t
 
 
+func _make_zone(file: String) -> NinePatchRect:
+	var z := NinePatchRect.new()
+	z.texture = _tex(file)
+	z.patch_margin_left = 6
+	z.patch_margin_top = 6
+	z.patch_margin_right = 6
+	z.patch_margin_bottom = 6
+	z.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return z
+
+
+func _set_slam_btn_textures(prefix: String) -> void:
+	if _slam_button == null:
+		return
+	_slam_button.texture_normal = _tex(prefix + "_normal.png")
+	_slam_button.texture_hover = _tex(prefix + "_hover.png")
+	_slam_button.texture_focused = _tex(prefix + "_hover.png")
+	_slam_button.texture_pressed = _tex(prefix + "_pressed.png")
+	_slam_button.texture_disabled = _tex(prefix + "_normal.png")
+
+
 func _build_slam(parent: Control) -> void:
-	_slam_panel = _vbox(6)
+	_slam_panel = Control.new()
+	_slam_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_slam_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(_slam_panel)
-	_aim_value = _label("AIM: lock the cursor in the green zone", 24)
-	_slam_panel.add_child(_aim_value)
-	_aim_track = _make_track()
-	_slam_panel.add_child(_aim_track)
-	_aim_zone = ColorRect.new()
-	_aim_zone.color = KantoTheme.GOOD
+
+	_aim_row = Control.new()
+	_aim_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_aim_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slam_panel.add_child(_aim_row)
+	_aim_row.add_child(_img("label_aim.png", Vector2(614, 748)))
+	_aim_track = _make_track(Vector2(744, 762))
+	_aim_row.add_child(_aim_track)
+	_aim_zone = _make_zone("zone_aim.png")
 	_aim_track.add_child(_aim_zone)
-	_aim_cursor = ColorRect.new()
-	_aim_cursor.color = KantoTheme.INK
-	_aim_cursor.size = Vector2(8, 30)
+	_aim_cursor = _img("needle.png", Vector2(0, -21))
+	_aim_cursor.size = Vector2(30, 69)
 	_aim_track.add_child(_aim_cursor)
-	_slam_panel.add_child(_label("POWER: stop the needle inside the gold sweet spot", 24))
-	_power_track = _make_track()
-	_slam_panel.add_child(_power_track)
-	_sweet_spot_rect = ColorRect.new()
-	_sweet_spot_rect.color = KantoTheme.GOLD
+	_aim_value = Label.new()
+	_aim_value.text = "lock the cursor in the green zone"
+	_aim_value.position = Vector2(744, 810)
+	_aim_value.size = Vector2(705, 27)
+	_aim_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_aim_value.add_theme_font_override("font", _font_semibold())
+	_aim_value.add_theme_font_size_override("font_size", 22)
+	_aim_value.add_theme_color_override("font_color", PVB_BLUE_SUB)
+	_aim_row.add_child(_aim_value)
+
+	_power_row = Control.new()
+	_power_row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_power_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slam_panel.add_child(_power_row)
+	_power_row.add_child(_img("label_power.png", Vector2(564, 844)))
+	_power_track = _make_track(Vector2(744, 858))
+	_power_row.add_child(_power_track)
+	_sweet_spot_rect = _make_zone("zone_power.png")
 	_power_track.add_child(_sweet_spot_rect)
-	_power_needle = ColorRect.new()
-	_power_needle.color = KantoTheme.BAD
-	_power_needle.size = Vector2(8, 30)
+	_power_needle = _img("needle.png", Vector2(0, -21))
+	_power_needle.size = Vector2(30, 69)
 	_power_track.add_child(_power_needle)
-	_slam_button = _button("LOCK AIM [Space]", _on_slam_button_pressed)
+	var power_hint := Label.new()
+	power_hint.text = "stop the needle inside the gold sweet spot"
+	power_hint.position = Vector2(744, 902)
+	power_hint.size = Vector2(705, 27)
+	power_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	power_hint.add_theme_font_override("font", _font_semibold())
+	power_hint.add_theme_font_size_override("font_size", 22)
+	power_hint.add_theme_color_override("font_color", PVB_BLUE_SUB)
+	_power_row.add_child(power_hint)
+
+	_slam_button = TextureButton.new()
+	_slam_button.position = Vector2(835, 931)
+	_slam_button.size = Vector2(412, 111)
+	_slam_button.stretch_mode = TextureButton.STRETCH_KEEP
+	_slam_button.focus_mode = Control.FOCUS_ALL
+	_set_slam_btn_textures("btn_lock_aim")
+	_slam_button.pressed.connect(func() -> void:
+		_pop(_slam_button)
+		_on_slam_button_pressed())
 	_slam_panel.add_child(_slam_button)
 
 
@@ -603,9 +933,45 @@ func _chip(id: int, px: int) -> PanelContainer:
 
 
 func _fill_chips(box: Control, ids: PackedInt32Array, px: int) -> void:
+	if box is GridContainer:
+		var slots: Array[Node] = box.get_children()
+		for i: int in range(slots.size()):
+			var slot: Node = slots[i]
+			var art: TextureRect = slot.get_node_or_null("Art") as TextureRect
+			if art == null:
+				continue
+			if i < ids.size():
+				var id: int = ids[i]
+				var info: Dictionary = _session.call("get_design_info", id)
+				var r: int = clampi(int(info.get("rarity_index", 0)), 0, 3)
+				art.texture = PogFaces.texture_for(id, r)
+				art.tooltip_text = "#%d %s (%s)" % [id, String(info.get("name", "")), String(info.get("rarity", ""))]
+				art.visible = true
+			else:
+				art.texture = null
+				art.visible = false
+		return
 	_clear(box)
 	for id: int in ids:
 		box.add_child(_chip(id, px))
+
+
+func _update_step_tracker() -> void:
+	if _step_bet == null:
+		return
+	match _phase:
+		Phase.STAKE:
+			_step_bet.texture = _tex("step_bet_now.png")
+			_step_rps.texture = _tex("step_rps_todo.png")
+			_step_slam.texture = _tex("step_slam_todo.png")
+		Phase.BATO_BATO_PIK, Phase.REVEAL:
+			_step_bet.texture = _tex("step_bet_done.png")
+			_step_rps.texture = _tex("step_rps_now.png")
+			_step_slam.texture = _tex("step_slam_todo.png")
+		_:
+			_step_bet.texture = _tex("step_bet_done.png")
+			_step_rps.texture = _tex("step_rps_done.png")
+			_step_slam.texture = _tex("step_slam_now.png")
 
 
 func _show_only_panel(active: Control) -> void:
@@ -614,6 +980,18 @@ func _show_only_panel(active: Control) -> void:
 	var show_stage: bool = (active != _stake_panel and active != _result_panel)
 	_stack_head.visible = show_stage
 	_stage_frame.visible = show_stage
+	if _viewport_frame != null:
+		_viewport_frame.visible = show_stage
+	if _tray_you_frame != null:
+		_tray_you_frame.visible = (active != _stake_panel)
+	if _tray_opp_frame != null:
+		_tray_opp_frame.visible = (active != _stake_panel)
+	if _buboy_chip != null:
+		_buboy_chip.visible = (_phase == Phase.BATO_BATO_PIK or _phase == Phase.REVEAL or _phase == Phase.OPPONENT_TURN)
+	_hint_label.visible = (active != _stake_panel)
+	if _hint_sub_label != null:
+		_hint_sub_label.visible = (_phase == Phase.BATO_BATO_PIK)
+	_update_step_tracker()
 	if not show_stage and _flip_counter_panel != null:
 		_flip_counter_panel.visible = false
 	if _challenge_ui != null:
@@ -726,11 +1104,11 @@ func _layout_bars() -> void:
 	]
 	for t: Array in bars:
 		var track: Panel = t[0]
-		var zone: ColorRect = t[1]
-		var item: ColorRect = t[2]
+		var zone: NinePatchRect = t[1]
+		var item: TextureRect = t[2]
 		var span: float = maxf(1.0, track.size.x - item.size.x)
-		zone.position = Vector2(item.size.x * 0.5 + (float(t[3]) - float(t[4]) * 0.5) * span, 3)
-		zone.size = Vector2(maxf(6.0, float(t[4]) * span), track.size.y - 6)
+		zone.position = Vector2(item.size.x * 0.5 + (float(t[3]) - float(t[4]) * 0.5) * span, 4)
+		zone.size = Vector2(maxf(24.0, float(t[4]) * span), 30)
 
 
 # ---------------------------------------------------------------- phases
@@ -853,16 +1231,24 @@ func _snapshot_album_before() -> void:
 
 func _enter_rps_phase() -> void:
 	_phase = Phase.BATO_BATO_PIK
-	_hint_label.text = "Rock-Paper-Scissors! Pick a hand (1 / 2 / 3)."
+	_hint_label.text = "Pick your hand!"
 	_reveal_label.text = ""
+	_buboy_dots = 3
+	_buboy_dot_timer = 0.0
+	if _buboy_status_label != null:
+		_buboy_status_label.text = "%s is picking..." % _opp_name()
 	_set_hands_enabled(true)
 	_show_only_panel(_rps_panel)
 	_refresh_stack_display()
+	if not _hand_buttons.is_empty():
+		_hand_buttons[0].grab_focus()
+		_update_hand_card_visual(0)
 
 
 func _set_hands_enabled(on: bool) -> void:
-	for b: Button in _hand_buttons:
-		b.disabled = not on
+	for i: int in range(_hand_buttons.size()):
+		_hand_buttons[i].disabled = not on
+		_update_hand_card_visual(i)
 
 
 func _on_rps_hand_pressed(hand_index: int) -> void:
@@ -872,8 +1258,9 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 	_sound(&"pogs_rps_pick")
 	get_tree().create_timer(0.15).timeout.connect(_sound.bind(&"pogs_rps_reveal"))  # after the pick, not on top
 	var outcome: int = int(res.get("result", 0))
+	var opp_hand: String = HAND_NAMES[int(res.get("opponent_hand", 0))]
 	var line: String = "You: %s   vs   %s: %s" % [
-		HAND_NAMES[int(res.get("player_hand", 0))], _opp_name(), HAND_NAMES[int(res.get("opponent_hand", 0))]]
+		HAND_NAMES[int(res.get("player_hand", 0))], _opp_name(), opp_hand]
 	if outcome == 0:
 		_reveal_label.text = line + "  -  Draw! Again!"
 		_pop(_reveal_label)
@@ -881,6 +1268,8 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 	_phase = Phase.REVEAL
 	_set_hands_enabled(false)
 	var first: bool = outcome == 1
+	if _buboy_status_label != null:
+		_buboy_status_label.text = "%s: %s!" % [_opp_name(), opp_hand]
 	_reveal_label.add_theme_color_override("font_color", KantoTheme.GOOD.darkened(0.3) if first else KantoTheme.BAD.darkened(0.25))
 	_reveal_label.text = line + ("  -  You go first!" if first else "  -  Opponent goes first!")
 	_pop(_reveal_label)
@@ -900,21 +1289,26 @@ func _enter_player_aim() -> void:
 	_power_t = 0.0
 	_sweet_spot_width = float(_session.call("get_sweet_spot_width"))
 	_sweet_spot_center = 0.5
-	_aim_value.text = "AIM: lock the cursor in the green zone"
+	_hint_label.text = "Space / E / click para i-lock ang AIM!"
+	_aim_value.text = "lock the cursor in the green zone"
+	_aim_row.modulate.a = 1.0
+	_power_row.modulate.a = 0.45
 	_power_needle.visible = false
 	_slam_button.disabled = false
-	_slam_button.text = "LOCK AIM [Space]"
-	_hint_label.text = "Space / E / click para i-lock ang AIM!"
+	_set_slam_btn_textures("btn_lock_aim")
 	_show_only_panel(_slam_panel)
 	_layout_bars()
+	_slam_button.grab_focus()
 
 
 func _enter_player_power() -> void:
 	_phase = Phase.PLAYER_POWER
 	_power_t = 0.0
+	_aim_row.modulate.a = 0.45
+	_power_row.modulate.a = 1.0
 	_power_needle.visible = true
 	_aim_value.text = "AIM locked: %d%%" % roundi(_locked_aim * 100.0)
-	_slam_button.text = "SLAM! [Space]"
+	_set_slam_btn_textures("btn_slam")
 	_hint_label.text = "Hit the gold sweet spot for POWER!"
 
 
@@ -923,6 +1317,13 @@ func _norm(t: float) -> float:
 
 
 func _process(delta: float) -> void:
+	if (_phase == Phase.BATO_BATO_PIK or _phase == Phase.OPPONENT_TURN) and _buboy_status_label != null:
+		_buboy_dot_timer += delta
+		if _buboy_dot_timer >= 0.38:
+			_buboy_dot_timer = 0.0
+			_buboy_dots = (_buboy_dots % 3) + 1
+			var dots: String = ".".repeat(_buboy_dots)
+			_buboy_status_label.text = ("%s is picking%s" if _phase == Phase.BATO_BATO_PIK else "%s is aiming%s") % [_opp_name(), dots]
 	if _phase == Phase.PLAYER_AIM:
 		_aim_t += delta * 2.2
 		var n: float = _norm(_aim_t)
@@ -977,10 +1378,15 @@ func _enter_opponent_turn() -> void:
 	_phase = Phase.OPPONENT_TURN
 	_stage.set_aim_preview(Vector2.ZERO, false)
 	_hint_label.text = "Si %s ang magpapabagsak..." % _opp_name()
-	_aim_value.text = "AIM: -"
+	_aim_value.text = "wait for %s..." % _opp_name()
+	_aim_row.modulate.a = 0.45
+	_power_row.modulate.a = 0.45
 	_power_needle.visible = false
-	_slam_button.text = "Hinihintay si %s..." % _opp_name()
 	_slam_button.disabled = true
+	_buboy_dots = 3
+	_buboy_dot_timer = 0.0
+	if _buboy_status_label != null:
+		_buboy_status_label.text = "%s is aiming..." % _opp_name()
 	_show_only_panel(_slam_panel)
 	_layout_bars()
 	await get_tree().create_timer(1.1).timeout
@@ -1200,10 +1606,10 @@ func _refresh_stack_display() -> void:
 	var summary: Dictionary = _session.call("get_match_summary")
 	var p_won: PackedInt32Array = summary.get("player_won", PackedInt32Array())
 	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
-	_stack_label.text = "Stack: %d pog(s) face-down" % stack_ids.size()
+	_stack_label.text = "%d face-down" % stack_ids.size()
 	if _phase != Phase.FLIP_ANIM:
 		_stage.show_stack(stack_ids, _session)
-	_tray_you_label.text = "You: %d" % p_won.size()
-	_tray_opp_label.text = "%s: %d" % [_opp_name(), o_won.size()]
-	_fill_chips(_tray_you, p_won, 32)
-	_fill_chips(_tray_opp, o_won, 32)
+	_tray_you_label.text = str(p_won.size())
+	_tray_opp_label.text = str(o_won.size())
+	_fill_chips(_tray_you, p_won, 64)
+	_fill_chips(_tray_opp, o_won, 64)

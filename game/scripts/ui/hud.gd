@@ -1,5 +1,5 @@
 extends Control
-## Die-cut sticker HUD overlay at 1280x720: top-left counters, top-right clock,
+## Die-cut sticker HUD overlay at 1920x1080: top-left counters, top-right clock,
 ## bottom-left hotbar, and shared LabelSettings.
 
 signal album_pressed
@@ -7,13 +7,14 @@ signal settings_pressed
 signal bag_pressed
 signal map_pressed
 
-const ASSET_DIR := "res://assets/ui/hud/"
+const ASSET_DIR := "res://ui/kanto_ui_1080p/hud/"
 const SUNSET_AT: float = 0.55
 const NIGHT_AT: float = 0.85
 
 const INK := Color("2b1d14")
 const ALBUM_TOTAL_COL := Color("7a5634")
 const DAY_COL := Color("c25e2a")
+const OUTLINE_PX: int = 12
 
 var _coin_label: Label = null
 var _pog_label: Label = null
@@ -33,21 +34,18 @@ var _hud_wanted: bool = true
 var _last_album_count: int = -1
 
 
-const OUTLINE_PX: int = 16
-
-
 static func build_base_label_settings() -> LabelSettings:
 	var px_bold: FontFile = load("res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf") as FontFile
 
 	var ls: LabelSettings = LabelSettings.new()
 	ls.font = px_bold
-	ls.font_size = 36
+	ls.font_size = 54
 	ls.font_color = INK
 	ls.outline_size = OUTLINE_PX
 	ls.outline_color = Color.WHITE
 	ls.shadow_size = OUTLINE_PX
 	ls.shadow_color = Color(0.169, 0.114, 0.078, 0.45)
-	ls.shadow_offset = Vector2(0.0, 4.0)
+	ls.shadow_offset = Vector2(0.0, 6.0)
 	return ls
 
 
@@ -63,7 +61,7 @@ func get_label_settings(font_size: int, color: Color = INK) -> LabelSettings:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	KantoTheme.apply(self)
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_base_ls = build_base_label_settings()
 
 	_build_top_left()
@@ -74,27 +72,27 @@ func _ready() -> void:
 	_toast = KitToast.new()
 	_toast.sfx.connect(func(id: StringName) -> void: SoundBank.play_sfx(id, self))
 	get_parent().add_child.call_deferred(_toast)
-	_toast.set_deferred("offset_top", 84.0)
+	_toast.set_deferred("offset_top", 120.0)
 
 	UiSettings.load_and_apply()
 
 
 func _build_top_left() -> void:
-	var coin_row: HBoxContainer = _make_counter_row(Vector2(20.0, 18.0), "hud_icon_coin.png")
-	_coin_label = _make_sticker_label("50", 36, INK)
+	var coin_row: HBoxContainer = _make_counter_row(Vector2(30.0, 27.0), "hud_icon_coin.png")
+	_coin_label = _make_sticker_label("50", 54, INK)
 	coin_row.add_child(_coin_label)
 
-	var pog_row: HBoxContainer = _make_counter_row(Vector2(150.0, 18.0), "hud_icon_pogs.png")
-	_pog_label = _make_sticker_label("10", 36, INK)
+	var pog_row: HBoxContainer = _make_counter_row(Vector2(225.0, 27.0), "hud_icon_pogs.png")
+	_pog_label = _make_sticker_label("10", 54, INK)
 	pog_row.add_child(_pog_label)
 
-	var album_row: HBoxContainer = _make_counter_row(Vector2(278.0, 20.0), "hud_icon_album.png")
+	var album_row: HBoxContainer = _make_counter_row(Vector2(417.0, 30.0), "hud_icon_album.png")
 	var num_box: HBoxContainer = HBoxContainer.new()
 	num_box.add_theme_constant_override("separation", 0)
 	num_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	num_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_album_label = _make_sticker_label("0", 36, INK)
-	var total_lbl: Label = _make_sticker_label("/30", 22, ALBUM_TOTAL_COL)
+	_album_label = _make_sticker_label("0", 54, INK)
+	var total_lbl: Label = _make_sticker_label("/30", 33, ALBUM_TOTAL_COL)
 	total_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
 	num_box.add_child(_album_label)
 	num_box.add_child(total_lbl)
@@ -103,7 +101,7 @@ func _build_top_left() -> void:
 
 func _make_counter_row(pos: Vector2, icon_name: String) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", -2)
+	row.add_theme_constant_override("separation", 9)
 	row.position = pos
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -114,7 +112,6 @@ func _make_counter_row(pos: Vector2, icon_name: String) -> HBoxContainer:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
 	add_child(row)
-	row.set_deferred("pivot_offset", row.size * 0.5)
 	return row
 
 
@@ -124,21 +121,20 @@ func _build_top_right() -> void:
 	time_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	time_box.anchor_left = 1.0
 	time_box.anchor_right = 1.0
-	time_box.offset_left = -360.0
-	time_box.offset_top = 30.0
-	time_box.offset_right = -142.0
+	time_box.offset_left = -560.0
+	time_box.offset_top = 45.0
+	time_box.offset_right = -213.0
 	time_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	time_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	_clock_label = _make_sticker_label("3:00 PM", 34, INK)
+	_clock_label = _make_sticker_label("3:00 PM", 51, INK)
 	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	time_box.add_child(_clock_label)
 
-	_day_label = _make_sticker_label("DAY 1 · Afternoon", 17, DAY_COL)
+	_day_label = _make_sticker_label("DAY 1 · Afternoon", 26, DAY_COL)
 	_day_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	time_box.add_child(_day_label)
 	add_child(time_box)
-	time_box.set_deferred("pivot_offset", time_box.size * 0.5)
 
 	var face_tex: Texture2D = load(ASSET_DIR + "clock_face.png") as Texture2D
 	var face: TextureRect = TextureRect.new()
@@ -146,21 +142,21 @@ func _build_top_right() -> void:
 	face.stretch_mode = TextureRect.STRETCH_KEEP
 	face.anchor_left = 1.0
 	face.anchor_right = 1.0
-	face.offset_left = -22.0 - 104.0
-	face.offset_top = 14.0
-	face.offset_right = -22.0
-	face.offset_bottom = 14.0 + 108.0
-	face.size = Vector2(104.0, 108.0)
+	face.offset_left = -33.0 - 156.0
+	face.offset_top = 21.0
+	face.offset_right = -33.0
+	face.offset_bottom = 21.0 + 162.0
+	face.size = Vector2(156.0, 162.0)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(face)
 
-	var dial_center := Vector2(52.0, 52.0)
+	var dial_center := Vector2(78.0, 78.0)
 
 	var hour_tex: Texture2D = load(ASSET_DIR + "clock_hand_hour.png") as Texture2D
 	_hour_hand = TextureRect.new()
 	_hour_hand.texture = hour_tex
 	_hour_hand.stretch_mode = TextureRect.STRETCH_KEEP
-	var hsz: Vector2 = hour_tex.get_size() if hour_tex != null else Vector2(6.0, 48.0)
+	var hsz: Vector2 = hour_tex.get_size() if hour_tex != null else Vector2(9.0, 72.0)
 	_hour_hand.size = hsz
 	_hour_hand.position = dial_center - hsz * 0.5
 	_hour_hand.pivot_offset = hsz * 0.5
@@ -171,7 +167,7 @@ func _build_top_right() -> void:
 	_minute_hand = TextureRect.new()
 	_minute_hand.texture = min_tex
 	_minute_hand.stretch_mode = TextureRect.STRETCH_KEEP
-	var msz: Vector2 = min_tex.get_size() if min_tex != null else Vector2(4.0, 68.0)
+	var msz: Vector2 = min_tex.get_size() if min_tex != null else Vector2(6.0, 102.0)
 	_minute_hand.size = msz
 	_minute_hand.position = dial_center - msz * 0.5
 	_minute_hand.pivot_offset = msz * 0.5
@@ -182,7 +178,7 @@ func _build_top_right() -> void:
 	var cap: TextureRect = TextureRect.new()
 	cap.texture = cap_tex
 	cap.stretch_mode = TextureRect.STRETCH_KEEP
-	var csz: Vector2 = cap_tex.get_size() if cap_tex != null else Vector2(12.0, 12.0)
+	var csz: Vector2 = cap_tex.get_size() if cap_tex != null else Vector2(18.0, 18.0)
 	cap.size = csz
 	cap.position = dial_center - csz * 0.5
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -193,8 +189,8 @@ func _build_hotbar() -> void:
 	_buttons = HudButtons.new()
 	_buttons.anchor_top = 1.0
 	_buttons.anchor_bottom = 1.0
-	_buttons.offset_left = 20.0
-	_buttons.offset_bottom = -20.0
+	_buttons.offset_left = 30.0
+	_buttons.offset_bottom = -30.0
 	_buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_buttons.album_pressed.connect(func() -> void: album_pressed.emit())
 	_buttons.settings_pressed.connect(func() -> void: settings_pressed.emit())
@@ -205,11 +201,9 @@ func _build_hotbar() -> void:
 
 func _build_interact_prompt() -> void:
 	_interact_prompt = HBoxContainer.new()
-	_interact_prompt.add_theme_constant_override("separation", 6)
+	_interact_prompt.add_theme_constant_override("separation", 9)
 	_interact_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_interact_prompt.visible = false
-	_interact_prompt.resized.connect(func() -> void:
-		_interact_prompt.pivot_offset = _interact_prompt.size * 0.5)
 
 	var key_icon: TextureRect = TextureRect.new()
 	key_icon.texture = load(ASSET_DIR + "prompt_key_e.png") as Texture2D
@@ -218,7 +212,7 @@ func _build_interact_prompt() -> void:
 	key_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_interact_prompt.add_child(key_icon)
 
-	_interact_label = _make_sticker_label("Talk", 20, INK)
+	_interact_label = _make_sticker_label("Talk", 30, INK)
 	_interact_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_interact_prompt.add_child(_interact_label)
 	add_child(_interact_prompt)
@@ -232,7 +226,6 @@ func show_interact_prompt(screen_pos: Vector2, label_text: String = "Talk") -> v
 	_interact_prompt.reset_size()
 	var sz: Vector2 = _interact_prompt.get_combined_minimum_size()
 	_interact_prompt.size = sz
-	_interact_prompt.pivot_offset = sz * 0.5
 	_interact_prompt.position = screen_pos - Vector2(sz.x * 0.5, sz.y)
 	_interact_prompt.visible = true
 

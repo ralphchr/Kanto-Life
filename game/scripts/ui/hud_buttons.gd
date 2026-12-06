@@ -1,14 +1,14 @@
 class_name HudButtons
 extends HBoxContainer
-## Bottom-left sticker hotbar: Album (J), Bag (I), Map (M), Settings (Esc).
+## Bottom-left sticker hotbar at 1920x1080: Album (J), Bag (I), Map (M), Settings (Esc).
 
 signal album_pressed
 signal settings_pressed
 signal bag_pressed
 signal map_pressed
 
-const GAP: int = 14
-const ASSET_DIR := "res://assets/ui/hud/"
+const GAP: int = 21
+const ASSET_DIR := "res://ui/kanto_ui_1080p/hud/"
 
 var _buttons: Dictionary = {}
 var _album_badge: TextureRect = null
@@ -20,22 +20,22 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var album_btn: TextureButton = _add_btn(&"album", "hotbar_album.png", -4.0, func() -> void:
+	var album_btn: TextureButton = _add_btn(&"album", "hotbar_album.png", func() -> void:
 		set_album_badge(false)
 		album_pressed.emit())
 	_album_badge = TextureRect.new()
 	_album_badge.texture = load(ASSET_DIR + "hotbar_badge_new.png") as Texture2D
 	_album_badge.stretch_mode = TextureRect.STRETCH_KEEP
-	_album_badge.position = Vector2(-6.0, -8.0)
+	_album_badge.position = Vector2(-9.0, -12.0)
 	_album_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_album_badge.visible = false
 	album_btn.add_child(_album_badge)
 
-	_add_btn(&"bag", "hotbar_bag.png", 3.0, func() -> void:
+	_add_btn(&"bag", "hotbar_bag.png", func() -> void:
 		bag_pressed.emit())
-	_add_btn(&"map", "hotbar_map.png", -2.0, func() -> void:
+	_add_btn(&"map", "hotbar_map.png", func() -> void:
 		map_pressed.emit())
-	_add_btn(&"settings", "hotbar_settings.png", 3.0, func() -> void:
+	_add_btn(&"settings", "hotbar_settings.png", func() -> void:
 		settings_pressed.emit())
 
 
@@ -48,7 +48,7 @@ func get_button(id: StringName) -> BaseButton:
 	return _buttons.get(id) as BaseButton
 
 
-func _add_btn(id: StringName, png_name: String, tilt_deg: float, on_press: Callable) -> TextureButton:
+func _add_btn(id: StringName, png_name: String, on_press: Callable) -> TextureButton:
 	var tex: Texture2D = load(ASSET_DIR + png_name) as Texture2D
 	var btn: TextureButton = TextureButton.new()
 	btn.name = String(id).capitalize() + "Btn"

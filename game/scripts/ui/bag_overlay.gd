@@ -1,10 +1,10 @@
 extends Control
-## Pad-paper + stickers Bag overlay: displays pesos, pogs-in-bag, and 5 item slots.
+## Pad-paper + stickers Bag overlay at 1920x1080: displays pesos, pogs-in-bag, and 5 item slots.
 
 signal closed
 
-const BAG_DIR := "res://ui/kanto_ui_final/bag/"
-const SHARED_DIR := "res://ui/kanto_ui_final/shared/"
+const BAG_DIR := "res://ui/kanto_ui_1080p/bag/"
+const SHARED_DIR := "res://ui/kanto_ui_1080p/shared/"
 const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
 
@@ -25,7 +25,7 @@ var _slot_tex: Texture2D = null
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	var f_semi: FontFile = load(FONT_SEMIBOLD) as FontFile
 	var f_bold: FontFile = load(FONT_BOLD) as FontFile
@@ -37,51 +37,49 @@ func _ready() -> void:
 	add_child(dim)
 
 	# Draw order: page first, then title, then everything else
-	_add_tex(BAG_DIR + "bag_page.png", 353, 84)
-	_add_tex(BAG_DIR + "bag_title.png", 566, 71)
+	_add_tex(BAG_DIR + "bag_page.png", 529, 126)
+	_add_tex(BAG_DIR + "bag_title.png", 848, 106)
 
 	# Pesos row
-	_add_tex(SHARED_DIR + "hud_icon_coin.png", 474, 198)
-	_make_label("Pesos", 532, 209, 65, 26, f_semi, 22, COL_BLUE)
-	_pesos_val_lbl = _make_label(str(_pesos), 760, 202, 86, 41, f_bold, 34, COL_INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	_add_tex(SHARED_DIR + "hud_icon_coin.png", 711, 297)
+	_make_label("Pesos", 798, 314, 98, 39, f_semi, 33, COL_BLUE)
+	_pesos_val_lbl = _make_label(str(_pesos), 1140, 303, 130, 62, f_bold, 51, COL_INK, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	# Pogs row
-	_add_tex(SHARED_DIR + "hud_icon_pogs.png", 474, 264)
-	_make_label("Pogs in bag", 532, 275, 118, 26, f_semi, 22, COL_BLUE)
-	_pogs_val_lbl = _make_label(str(_bag_count), 760, 268, 86, 41, f_bold, 34, COL_INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	_add_tex(SHARED_DIR + "hud_icon_pogs.png", 711, 396)
+	_make_label("Pogs in bag", 798, 412, 177, 39, f_semi, 33, COL_BLUE)
+	_pogs_val_lbl = _make_label(str(_bag_count), 1140, 402, 128, 62, f_bold, 51, COL_INK, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	# Items section
-	_add_tex(BAG_DIR + "label_items.png", 471, 347)
+	_add_tex(BAG_DIR + "label_items.png", 706, 520)
 
 	_grid = GridContainer.new()
 	_grid.columns = 5
-	_grid.position = Vector2(474, 414)
-	_grid.size = Vector2(366, 62)
-	_grid.add_theme_constant_override("h_separation", 14)
-	_grid.add_theme_constant_override("v_separation", 14)
+	_grid.position = Vector2(711, 621)
+	_grid.size = Vector2(549, 93)
+	_grid.add_theme_constant_override("h_separation", 21)
+	_grid.add_theme_constant_override("v_separation", 21)
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for _i: int in range(5):
 		var slot := TextureRect.new()
 		slot.texture = _slot_tex
 		slot.stretch_mode = TextureRect.STRETCH_KEEP
-		slot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_grid.add_child(slot)
 	add_child(_grid)
 
-	_hint_lbl = _make_label("Items from the tindahan will show up here", 474, 498, 382, 19, f_semi, 16, COL_MUTED)
+	_hint_lbl = _make_label("Items from the tindahan will show up here", 711, 747, 573, 28, f_semi, 24, COL_MUTED)
 
-	# Back button (rect 539, 544 -> texture at rect - 7)
+	# Back button (rect 808, 816 -> texture at rect - (11, 12))
 	_back_btn = TextureButton.new()
 	_back_btn.name = "BackBtn"
-	_back_btn.position = Vector2(539 - 7, 544 - 7)
-	_back_btn.size = Vector2(224, 73)
+	_back_btn.position = Vector2(808 - 11, 816 - 12)
+	_back_btn.size = Vector2(337, 112)
 	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
 	_back_btn.texture_hover = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
 	_back_btn.texture_focused = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
 	_back_btn.texture_pressed = load(SHARED_DIR + "btn_back_pressed.png") as Texture2D
 	_back_btn.stretch_mode = TextureButton.STRETCH_KEEP
-	_back_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_back_btn.focus_mode = Control.FOCUS_ALL
 	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_back_btn.pressed.connect(close)
@@ -118,7 +116,6 @@ func set_items(item_textures: Array[Texture2D]) -> void:
 			icon.texture = item_textures[i]
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 			icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			slot.add_child(icon)
 
@@ -127,7 +124,6 @@ func _add_tex(path: String, x: int, y: int) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.texture = load(path) as Texture2D
 	tr.stretch_mode = TextureRect.STRETCH_KEEP
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tr.position = Vector2(x, y)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(tr)
