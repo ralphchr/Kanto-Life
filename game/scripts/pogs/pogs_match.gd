@@ -427,8 +427,8 @@ func _build_ui() -> void:
 	_build_slam(root)
 
 	var result_wrap := Control.new()
-	result_wrap.position = Vector2(540, 700)
-	result_wrap.size = Vector2(840, 340)
+	result_wrap.position = Vector2(546, 340)
+	result_wrap.size = Vector2(900, 500)
 	result_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(result_wrap)
 	_build_result(result_wrap)
@@ -865,24 +865,37 @@ func _build_slam(parent: Control) -> void:
 
 
 func _build_result(parent: Control) -> void:
-	_result_panel = _vbox(8)
+	_result_panel = _vbox(18)
+	_result_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_result_panel.alignment = BoxContainer.ALIGNMENT_CENTER
 	parent.add_child(_result_panel)
 	_banner = PanelContainer.new()
 	_banner_label = _label("", 56)
-	_banner_label.add_theme_color_override("font_color", KantoTheme.INK)
+	_banner_label.add_theme_font_override("font", _font_bold())
+	_banner_label.add_theme_color_override("font_color", PVB_INK)
 	_banner.add_child(_banner_label)
 	_result_panel.add_child(_banner)
-	_net_label = _label("", 24)
+	_net_label = _label("", 28)
+	_net_label.add_theme_font_override("font", _font_semibold())
+	_net_label.add_theme_color_override("font_color", PVB_INK)
 	_result_panel.add_child(_net_label)
 	_result_row = HFlowContainer.new()
 	_result_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	_result_row.add_theme_constant_override("h_separation", 10)
+	_result_row.add_theme_constant_override("v_separation", 10)
 	_result_panel.add_child(_result_row)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 18)
 	_result_panel.add_child(row)
-	row.add_child(_button("Play Again", _on_play_again_pressed, Vector2(200, 48)))
-	row.add_child(_button("Back to the Street", _on_exit_pressed, Vector2(200, 48)))
+	var again_btn: Button = _button("Play Again", _on_play_again_pressed, Vector2(240, 58))
+	again_btn.add_theme_font_override("font", _font_bold())
+	again_btn.add_theme_font_size_override("font_size", 24)
+	var exit_btn: Button = _button("Back to the Street", _on_exit_pressed, Vector2(280, 58))
+	exit_btn.add_theme_font_override("font", _font_bold())
+	exit_btn.add_theme_font_size_override("font_size", 24)
+	row.add_child(again_btn)
+	row.add_child(exit_btn)
 
 
 # ---------------------------------------------------------------- helpers
@@ -988,7 +1001,7 @@ func _show_only_panel(active: Control) -> void:
 		_tray_opp_frame.visible = (active != _stake_panel)
 	if _buboy_chip != null:
 		_buboy_chip.visible = (_phase == Phase.BATO_BATO_PIK or _phase == Phase.REVEAL or _phase == Phase.OPPONENT_TURN)
-	_hint_label.visible = (active != _stake_panel)
+	_hint_label.visible = (active != _stake_panel and active != _result_panel)
 	if _hint_sub_label != null:
 		_hint_sub_label.visible = (_phase == Phase.BATO_BATO_PIK)
 	_update_step_tracker()
