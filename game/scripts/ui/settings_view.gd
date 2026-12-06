@@ -6,7 +6,8 @@ extends Control
 signal sfx(id: StringName)
 signal back_pressed
 
-const ASSET_DIR := "res://assets/ui/settings/"
+const ASSET_DIR := "res://ui/kanto_ui_final/settings/"
+const SHARED_DIR := "res://ui/kanto_ui_final/shared/"
 const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
 const FONT_JERSEY := "res://assets/fonts/Jersey10.ttf"
@@ -111,14 +112,14 @@ func _make_label(text: String, x: int, y: int, w: int, h: int, font: Font, sz: i
 
 func _build_audio_sliders() -> void:
 	var track_sb := StyleBoxTexture.new()
-	track_sb.texture = load(ASSET_DIR + "part_slider_track.png") as Texture2D
+	track_sb.texture = load(SHARED_DIR + "part_slider_track.png") as Texture2D
 	track_sb.texture_margin_left = 3.0
 	track_sb.texture_margin_top = 3.0
 	track_sb.texture_margin_right = 3.0
 	track_sb.texture_margin_bottom = 3.0
 
 	var fill_sb := StyleBoxTexture.new()
-	fill_sb.texture = load(ASSET_DIR + "part_slider_fill.png") as Texture2D
+	fill_sb.texture = load(SHARED_DIR + "part_slider_fill.png") as Texture2D
 	fill_sb.texture_margin_left = 3.0
 	fill_sb.texture_margin_top = 3.0
 	fill_sb.texture_margin_right = 3.0
@@ -294,10 +295,10 @@ func _build_bottom_buttons() -> void:
 	_back_btn.name = "BackBtn"
 	_back_btn.position = Vector2(783, 567)
 	_back_btn.size = Vector2(224, 73)
-	_back_btn.texture_normal = load(ASSET_DIR + "btn_back_normal.png") as Texture2D
-	_back_btn.texture_hover = load(ASSET_DIR + "btn_back_hover.png") as Texture2D
-	_back_btn.texture_focused = load(ASSET_DIR + "btn_back_hover.png") as Texture2D
-	_back_btn.texture_pressed = load(ASSET_DIR + "btn_back_pressed.png") as Texture2D
+	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
+	_back_btn.texture_hover = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
+	_back_btn.texture_focused = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
+	_back_btn.texture_pressed = load(SHARED_DIR + "btn_back_pressed.png") as Texture2D
 	_back_btn.stretch_mode = TextureButton.STRETCH_KEEP
 	_back_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_back_btn.focus_mode = Control.FOCUS_ALL

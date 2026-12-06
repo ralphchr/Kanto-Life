@@ -1,12 +1,21 @@
 extends Control
-## Pog Album screen: 6 designs per page, locked designs shown as "?", counter x/30.
-## Pure view: every value comes from C++ PogsAlbumView (backed by AVL<int>).
+## Pad-paper + stickers Pog Album screen: 6 slots per page, 5 pages, 30 pogs.
+## Every value comes from C++ PogsAlbumView (backed by AVL<int>).
 
 signal closed
 
 const PAGE_SIZE: int = 6
-const TOTAL_PAGES: int = 5  # 30 / 6
+const TOTAL_PAGES: int = 5
 const FADE_SECONDS: float = 0.12
+const ALBUM_DIR := "res://ui/kanto_ui_final/pog_album/"
+const SHARED_DIR := "res://ui/kanto_ui_final/shared/"
+const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
+const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
+
+const COL_INK := Color("2b1d14")
+const COL_NUM := Color("7a5634")
+const COL_LOCKED := Color("7d8fb3")
+const COL_BLUE := Color("2b3a67")
 
 var _album: Object = null
 var _game_state: Object = null
@@ -14,29 +23,136 @@ var _page_index: int = 0
 var _highlight_id: int = 0
 var _tween: Tween = null
 
-@onready var _counter_label: Label = %CounterLabel
-@onready var _progress: ProgressBar = %Progress
-@onready var _banner: Control = %BannerBox
-@onready var _page_label: Label = %PageLabel
-@onready var _grid: GridContainer = %CardGrid
-@onready var _prev_btn: Button = %PrevBtn
-@onready var _next_btn: Button = %NextBtn
+var _collected_num_lbl: Label = null
+var _progress: ProgressBar = null
+var _page_label: Label = null
+var _slots_root: Control = null
+var _prev_btn: TextureButton = null
+var _next_btn: TextureButton = null
+var _back_btn: TextureButton = null
+var _dots: Array[TextureRect] = []
+
+var _font_bold: FontFile
+var _font_semibold: FontFile
+var _dot_on_tex: Texture2D
+var _dot_off_tex: Texture2D
+var _slot_frame_tex: Texture2D
+var _backing_tex: Texture2D
+var _locked_tex: Texture2D
+var _lock_icon_tex: Texture2D
+var _chip_common_tex: Texture2D
 
 
 func _ready() -> void:
-	KantoTheme.apply(self)
-	(%TitleIcon as TextureRect).texture = PixelIcons.icon("album", 2)
-	_banner.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.GOLD, 3, 6))
-	_prev_btn.icon = PixelIcons.icon("prev", 1)
-	_next_btn.icon = PixelIcons.icon("next", 1)
-	_next_btn.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var bg: ColorRect = $Bg
-	var checker: Panel = Panel.new()
-	checker.add_theme_stylebox_override("panel", KantoTheme.checker_bg())
-	checker.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.add_child(checker)
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	_font_bold = load(FONT_BOLD) as FontFile
+	_font_semibold = load(FONT_SEMIBOLD) as FontFile
+	_dot_on_tex = load(ALBUM_DIR + "page_dot_on.png") as Texture2D
+	_dot_off_tex = load(ALBUM_DIR + "page_dot_off.png") as Texture2D
+	_slot_frame_tex = load(ALBUM_DIR + "slot_frame.png") as Texture2D
+	_backing_tex = load(ALBUM_DIR + "pog_sticker_backing.png") as Texture2D
+	_locked_tex = load(ALBUM_DIR + "pog_locked.png") as Texture2D
+	_lock_icon_tex = load(ALBUM_DIR + "icon_lock.png") as Texture2D
+	_chip_common_tex = load(ALBUM_DIR + "chip_common.png") as Texture2D
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.08, 0.03, 0.1, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+
+	# Draw order: page first, then title, then everything else
+	_add_tex(ALBUM_DIR + "album_page.png", 50, 32)
+	_add_tex(ALBUM_DIR + "album_title.png", 509, 23)
+	_add_tex(ALBUM_DIR + "album_count_icon.png", 835, 100)
+
+	# Collected count (26px #2b1d14 + 18px #7a5634 "/30")
+	var count_box := HBoxContainer.new()
+	count_box.position = Vector2(883, 106)
+	count_box.size = Vector2(47, 31)
+	count_box.add_theme_constant_override("separation", 0)
+	count_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(count_box)
+
+	_collected_num_lbl = _make_plain_label("0", _font_bold, 26, COL_INK)
+	_collected_num_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
+	count_box.add_child(_collected_num_lbl)
+
+	var total_lbl := _make_plain_label("/30", _font_bold, 18, COL_NUM)
+	total_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
+	count_box.add_child(total_lbl)
+
+	# Progress bar
+	var track_sb := StyleBoxTexture.new()
+	track_sb.texture = load(SHARED_DIR + "part_slider_track.png") as Texture2D
+	track_sb.texture_margin_left = 3.0
+	track_sb.texture_margin_top = 3.0
+	track_sb.texture_margin_right = 3.0
+	track_sb.texture_margin_bottom = 3.0
+
+	var fill_sb := StyleBoxTexture.new()
+	fill_sb.texture = load(SHARED_DIR + "part_slider_fill.png") as Texture2D
+	fill_sb.texture_margin_left = 3.0
+	fill_sb.texture_margin_top = 3.0
+	fill_sb.texture_margin_right = 3.0
+	fill_sb.texture_margin_bottom = 3.0
+
+	_progress = ProgressBar.new()
+	_progress.position = Vector2(940, 112)
+	_progress.size = Vector2(200, 18)
+	_progress.show_percentage = false
+	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_progress.add_theme_stylebox_override("background", track_sb)
+	_progress.add_theme_stylebox_override("fill", fill_sb)
+	add_child(_progress)
+
+	_slots_root = Control.new()
+	_slots_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_slots_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_slots_root)
+
+	# Prev / Dots / Page text / Next / Back
+	_prev_btn = _make_nav_btn("prev", 163, 581, func() -> void: _change_page(-1))
+	_next_btn = _make_nav_btn("next", 520, 581, func() -> void: _change_page(1))
+
+	var dots_box := HBoxContainer.new()
+	dots_box.position = Vector2(308, 606)
+	dots_box.size = Vector2(102, 14)
+	dots_box.add_theme_constant_override("separation", 8)
+	dots_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dots_box)
+	for _i: int in range(TOTAL_PAGES):
+		var d := TextureRect.new()
+		d.texture = _dot_off_tex
+		d.stretch_mode = TextureRect.STRETCH_KEEP
+		d.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		dots_box.add_child(d)
+		_dots.append(d)
+
+	_page_label = _make_plain_label("Page 1 / 5", _font_semibold, 18, COL_BLUE)
+	_page_label.position = Vector2(428, 602)
+	_page_label.size = Vector2(85, 22)
+	_page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	add_child(_page_label)
+
+	_back_btn = TextureButton.new()
+	_back_btn.name = "BackBtn"
+	_back_btn.position = Vector2(930 - 7, 586 - 7)
+	_back_btn.size = Vector2(224, 73)
+	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
+	_back_btn.texture_hover = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
+	_back_btn.texture_focused = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
+	_back_btn.texture_pressed = load(SHARED_DIR + "btn_back_pressed.png") as Texture2D
+	_back_btn.stretch_mode = TextureButton.STRETCH_KEEP
+	_back_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_back_btn.focus_mode = Control.FOCUS_ALL
+	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_back_btn.pressed.connect(close)
+	add_child(_back_btn)
+
 	if not ClassDB.class_exists(&"PogsAlbumView"):
-		_counter_label.text = "PogsAlbumView C++ class not registered. Build GDExtension first."
 		_prev_btn.disabled = true
 		_next_btn.disabled = true
 		return
@@ -47,6 +163,7 @@ func _ready() -> void:
 	else:
 		_album.call("seed_demo_unlocked")
 	_render_page()
+	_back_btn.grab_focus.call_deferred()
 
 
 func set_game_state(gs: Object) -> void:
@@ -71,10 +188,10 @@ func _input(event: InputEvent) -> void:
 	var key_event: InputEventKey = event as InputEventKey
 	if not key_event.pressed or key_event.echo:
 		return
-	if key_event.keycode == KEY_LEFT or key_event.keycode == KEY_A:
+	if key_event.keycode == KEY_LEFT or key_event.keycode == KEY_A or key_event.keycode == KEY_Q:
 		_change_page(-1)
 		get_viewport().set_input_as_handled()
-	elif key_event.keycode == KEY_RIGHT or key_event.keycode == KEY_D:
+	elif key_event.keycode == KEY_RIGHT or key_event.keycode == KEY_D or key_event.keycode == KEY_E:
 		_change_page(1)
 		get_viewport().set_input_as_handled()
 
@@ -88,9 +205,9 @@ func _change_page(delta: int) -> void:
 	_render_page()
 	if _tween != null:
 		_tween.kill()
-	_grid.modulate.a = 0.0
+	_slots_root.modulate.a = 0.0
 	_tween = create_tween()
-	_tween.tween_property(_grid, "modulate:a", 1.0, FADE_SECONDS)
+	_tween.tween_property(_slots_root, "modulate:a", 1.0, FADE_SECONDS)
 
 
 func _render_page() -> void:
@@ -98,85 +215,158 @@ func _render_page() -> void:
 		return
 	var unlocked_count: int = int(_album.call("get_count"))
 	var total_count: int = int(_album.call("get_total"))
-	_counter_label.text = "%d/%d" % [unlocked_count, total_count]
+	_collected_num_lbl.text = str(unlocked_count)
 	_progress.max_value = total_count
 	_progress.value = unlocked_count
-	_banner.visible = unlocked_count >= total_count
 	_page_label.text = "Page %d / %d" % [_page_index + 1, TOTAL_PAGES]
 	_prev_btn.disabled = _page_index == 0
 	_next_btn.disabled = _page_index == TOTAL_PAGES - 1
+	for i: int in range(_dots.size()):
+		_dots[i].texture = _dot_on_tex if i == _page_index else _dot_off_tex
 
-	for child: Node in _grid.get_children():
-		_grid.remove_child(child)
+	for child: Node in _slots_root.get_children():
+		_slots_root.remove_child(child)
 		child.queue_free()
 
 	var entries: Array = _album.call("get_page", _page_index, PAGE_SIZE)
-	for raw_entry: Variant in entries:
-		_grid.add_child(_make_card(raw_entry as Dictionary))
+	for idx: int in range(entries.size()):
+		var col: int = idx % 3
+		var row: int = idx / 3
+		var slot := _build_slot(entries[idx] as Dictionary)
+		slot.position = Vector2(170 + col * 330, 162 + row * 218)
+		_slots_root.add_child(slot)
 
 
-func _make_card(entry: Dictionary) -> PanelContainer:
+func _build_slot(entry: Dictionary) -> Control:
 	var is_unlocked: bool = bool(entry.get("unlocked", false))
 	var id_num: int = int(entry.get("id", 0))
-	var rarity_idx: int = _rarity_to_index(String(entry.get("rarity", "")))
-	var accent: Color = KantoTheme.RARITY_COLORS[rarity_idx] if is_unlocked else KantoTheme.BROWN.lightened(0.3)
+	var rarity_str: String = String(entry.get("rarity", "Common"))
+	var rarity_idx: int = _rarity_to_index(rarity_str)
 
-	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(150, 128)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var is_hi: bool = is_unlocked and id_num == _highlight_id
-	card.add_theme_stylebox_override("panel", KantoTheme.box(Color("fff3cc") if is_hi else (KantoTheme.PAPER if is_unlocked else KantoTheme.PAPER_DARK), 4 if is_hi else 3, 8, not is_unlocked))
-	if is_hi:
-		card.modulate = Color(1.15, 1.1, 0.95)
-		var tw: Tween = create_tween()
-		tw.tween_property(card, "modulate", Color.WHITE, 1.2)
+	var slot := Control.new()
+	slot.size = Vector2(300, 196)
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	card.add_child(row)
+	var frame := TextureRect.new()
+	frame.texture = _slot_frame_tex
+	frame.stretch_mode = TextureRect.STRETCH_KEEP
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(frame)
 
-	var frame: PanelContainer = PanelContainer.new()
-	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	frame.add_theme_stylebox_override("panel", KantoTheme.flat(accent.lightened(0.55) if is_unlocked else KantoTheme.PAPER_DARK.darkened(0.15), accent, 4, 4))
-	row.add_child(frame)
-	var tex_rect: TextureRect = TextureRect.new()
-	tex_rect.custom_minimum_size = Vector2(128, 128)  # 4x the 32px pog art
-	tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tex_rect.texture = PogFaces.texture_for(id_num, rarity_idx) if is_unlocked else PogFaces.locked_texture()
-	frame.add_child(tex_rect)
-
-	var info: VBoxContainer = VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	info.add_theme_constant_override("separation", 6)
-	row.add_child(info)
-	var num: Label = _label("#%02d" % id_num, KantoTheme.BROWN)
-	num.theme_type_variation = &"Heading"
-	num.add_theme_color_override("font_color", KantoTheme.BROWN)
-	info.add_child(num)
 	if is_unlocked:
-		var nm: Label = _label(String(entry.get("name", "")), KantoTheme.INK)
-		nm.add_theme_font_override("font", KantoTheme.font_bold())
-		info.add_child(nm)
-		var tag: PanelContainer = PanelContainer.new()
-		tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		tag.add_theme_stylebox_override("panel", KantoTheme.box(accent, 0, 3))
-		tag.add_child(_label(String(entry.get("rarity", "")), KantoTheme.INK if rarity_idx != 2 else KantoTheme.CREAM))
-		info.add_child(tag)
+		var backing := TextureRect.new()
+		backing.texture = _backing_tex
+		backing.stretch_mode = TextureRect.STRETCH_KEEP
+		backing.position = Vector2(22, 43)
+		backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(backing)
+
+		var pog := TextureRect.new()
+		pog.texture = PogFaces.texture_for(id_num, rarity_idx)
+		pog.position = Vector2(29, 50)
+		pog.size = Vector2(96, 96)
+		pog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pog.stretch_mode = TextureRect.STRETCH_SCALE
+		pog.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(pog)
+
+		var num := _make_plain_label("#%02d" % id_num, _font_bold, 22, COL_NUM)
+		num.position = Vector2(152, 53)
+		num.size = Vector2(128, 26)
+		slot.add_child(num)
+
+		var nm := _make_plain_label(String(entry.get("name", "")), _font_bold, 22, COL_INK)
+		nm.position = Vector2(152, 81)
+		nm.size = Vector2(138, 26)
+		slot.add_child(nm)
+
+		if rarity_idx == 0:
+			var chip := TextureRect.new()
+			chip.texture = _chip_common_tex
+			chip.stretch_mode = TextureRect.STRETCH_KEEP
+			chip.position = Vector2(149, 112)
+			chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			slot.add_child(chip)
+		else:
+			var chip_col: Color = KantoTheme.RARITY_COLORS[rarity_idx]
+			var chip_panel := PanelContainer.new()
+			chip_panel.position = Vector2(152, 115)
+			chip_panel.custom_minimum_size = Vector2(83, 32)
+			chip_panel.add_theme_stylebox_override("panel", KantoTheme.box(chip_col, 2, 4))
+			chip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var chip_lbl := _make_plain_label(rarity_str, _font_bold, 15, COL_INK if rarity_idx != 2 else Color.WHITE)
+			chip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			chip_panel.add_child(chip_lbl)
+			slot.add_child(chip_panel)
 	else:
-		info.add_child(_label("???", KantoTheme.BROWN))
-		info.add_child(PixelIcons.rect("lock", 1))
-	return card
+		var locked_art := TextureRect.new()
+		locked_art.texture = _locked_tex
+		locked_art.stretch_mode = TextureRect.STRETCH_KEEP
+		locked_art.position = Vector2(27, 48)
+		locked_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(locked_art)
+
+		var num := _make_plain_label("#%02d" % id_num, _font_bold, 22, COL_LOCKED)
+		num.position = Vector2(152, 56)
+		num.size = Vector2(80, 26)
+		slot.add_child(num)
+
+		var qm := _make_plain_label("???", _font_bold, 22, COL_LOCKED)
+		qm.position = Vector2(152, 84)
+		qm.size = Vector2(80, 26)
+		slot.add_child(qm)
+
+		var lock_ic := TextureRect.new()
+		lock_ic.texture = _lock_icon_tex
+		lock_ic.stretch_mode = TextureRect.STRETCH_KEEP
+		lock_ic.position = Vector2(152, 118)
+		lock_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(lock_ic)
+
+	return slot
 
 
-func _label(text: String, color: Color) -> Label:
-	var lbl: Label = Label.new()
+func _make_nav_btn(stem: String, x: int, y: int, on_press: Callable) -> TextureButton:
+	var b := TextureButton.new()
+	b.position = Vector2(x, y)
+	b.size = Vector2(134, 69)
+	b.texture_normal = load(ALBUM_DIR + "btn_%s_normal.png" % stem) as Texture2D
+	b.texture_hover = load(ALBUM_DIR + "btn_%s_hover.png" % stem) as Texture2D
+	b.texture_focused = load(ALBUM_DIR + "btn_%s_hover.png" % stem) as Texture2D
+	b.texture_pressed = load(ALBUM_DIR + "btn_%s_pressed.png" % stem) as Texture2D
+	b.texture_disabled = load(ALBUM_DIR + "btn_%s_disabled.png" % stem) as Texture2D
+	b.stretch_mode = TextureButton.STRETCH_KEEP
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	b.focus_mode = Control.FOCUS_ALL
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.pressed.connect(on_press)
+	add_child(b)
+	return b
+
+
+func _add_tex(path: String, x: int, y: int) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = load(path) as Texture2D
+	tr.stretch_mode = TextureRect.STRETCH_KEEP
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.position = Vector2(x, y)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tr)
+	return tr
+
+
+func _make_plain_label(text: String, font: Font, sz: int, col: Color) -> Label:
+	var lbl := Label.new()
 	lbl.text = text
-	lbl.add_theme_color_override("font_color", color)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_override("font", font)
+	lbl.add_theme_font_size_override("font_size", sz)
+	lbl.add_theme_color_override("font_color", col)
+	lbl.add_theme_constant_override("outline_size", 0)
+	lbl.add_theme_constant_override("shadow_offset_x", 0)
+	lbl.add_theme_constant_override("shadow_offset_y", 0)
+	lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	return lbl
 
 
@@ -192,18 +382,6 @@ func _rarity_to_index(rarity: String) -> int:
 			return 0
 
 
-func _on_prev_pressed() -> void:
-	_change_page(-1)
-
-
-func _on_next_pressed() -> void:
-	_change_page(1)
-
-
-func _on_close_pressed() -> void:
-	close()
-
-
 func close() -> void:
-	SoundBank.play_sfx(&"ui_close", get_tree().root)  # outlives this screen
+	SoundBank.play_sfx(&"ui_close", get_tree().root)
 	closed.emit()

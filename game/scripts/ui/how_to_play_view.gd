@@ -5,8 +5,8 @@ extends Control
 signal sfx(id: StringName)
 signal back_pressed
 
-const ASSET_DIR := "res://assets/ui/how_to_play/"
-const SETTINGS_DIR := "res://assets/ui/settings/"
+const ASSET_DIR := "res://ui/kanto_ui_final/how_to_play/"
+const SHARED_DIR := "res://ui/kanto_ui_final/shared/"
 const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
 const FONT_ATKINSON := "res://assets/fonts/AtkinsonHyperlegible-Regular.ttf"
@@ -84,7 +84,7 @@ func _ready() -> void:
 	bunot_desc.add_theme_font_override("normal_font", f_atk)
 	bunot_desc.add_theme_font_size_override("normal_font_size", 16)
 	bunot_desc.add_theme_color_override("default_color", COL_BLUE)
-	bunot_desc.text = "[img]res://assets/ui/how_to_play/coin_inline.png[/img]5 per draw. The only place to find the 2 legendary pogs."
+	bunot_desc.text = "[img]res://ui/kanto_ui_final/shared/coin_inline.png[/img]5 per draw. The only place to find the 2 legendary pogs."
 	add_child(bunot_desc)
 
 	# Goal row
@@ -106,17 +106,16 @@ func _ready() -> void:
 		slots.add_child(st)
 	add_child(slots)
 
-	# Back button
+	# Back button (rect 908, 582 -> texture at rect - 7)
 	_back_btn = TextureButton.new()
 	_back_btn.name = "BackBtn"
-	_back_btn.position = Vector2(937, 582)
-	_back_btn.size = Vector2(169, 54)
-	_back_btn.ignore_texture_size = true
-	_back_btn.stretch_mode = TextureButton.STRETCH_SCALE
-	_back_btn.texture_normal = load(SETTINGS_DIR + "btn_back_normal.png") as Texture2D
-	_back_btn.texture_hover = load(SETTINGS_DIR + "btn_back_hover.png") as Texture2D
-	_back_btn.texture_focused = load(SETTINGS_DIR + "btn_back_hover.png") as Texture2D
-	_back_btn.texture_pressed = load(SETTINGS_DIR + "btn_back_pressed.png") as Texture2D
+	_back_btn.position = Vector2(908 - 7, 582 - 7)
+	_back_btn.size = Vector2(224, 73)
+	_back_btn.stretch_mode = TextureButton.STRETCH_KEEP
+	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
+	_back_btn.texture_hover = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
+	_back_btn.texture_focused = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
+	_back_btn.texture_pressed = load(SHARED_DIR + "btn_back_pressed.png") as Texture2D
 	_back_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_back_btn.focus_mode = Control.FOCUS_ALL
 	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

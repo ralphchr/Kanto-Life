@@ -1,149 +1,109 @@
 extends Control
-## View-only neighborhood street map overlay: shows the five spots and the player's position.
+## Pad-paper + stickers Kanto Street Map overlay: shows map_board, place pins/tags, and player pin.
 
 signal closed
 
-const SPOT_COLORS: Dictionary = {
-	&"bahay": Color("f08a4b"),
-	&"store": Color("d9534f"),
-	&"shed": Color("3aa6a0"),
-	&"bench": Color("8a5a36"),
-	&"court": Color("4caf6a"),
-}
-
-const SPOT_LABELS: Dictionary = {
-	&"bahay": "Home",
-	&"store": "Sari-Sari",
-	&"shed": "Waiting Shed",
-	&"bench": "Hangout",
-	&"court": "Patintero",
-}
+const MAP_DIR := "res://ui/kanto_ui_final/map/"
+const SHARED_DIR := "res://ui/kanto_ui_final/shared/"
+const MAP_AREA := Rect2(338.0, 202.0, 648.0, 278.0)
 
 var _spots: Array[Dictionary] = []
 var _player_pos: Vector3 = Vector3.ZERO
-var _canvas: _MapCanvas = null
-var _close_btn: KitMenuButton = null
-
-
-class _MapCanvas extends Control:
-	var spots: Array[Dictionary] = []
-	var player_pos: Vector3 = Vector3.ZERO
-
-	func _init() -> void:
-		custom_minimum_size = Vector2(580, 210)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _world_to_map(pos: Vector3) -> Vector2:
-		var nx: float = clampf((pos.x + 18.0) / 38.0, 0.04, 0.96)
-		var nz: float = clampf((pos.z + 3.0) / 6.5, 0.15, 0.85)
-		return Vector2(24.0 + nx * (size.x - 48.0), 24.0 + nz * (size.y - 52.0))
-
-	func _draw() -> void:
-		var full: Rect2 = Rect2(Vector2.ZERO, size)
-		draw_rect(full, KantoTheme.INK)
-		var inner: Rect2 = full.grow(-3.0)
-		# Grass / yard band
-		draw_rect(inner, Color("4b6e44"))
-		# Sidewalk band
-		var walk_y: float = inner.position.y + 42.0
-		draw_rect(Rect2(inner.position.x, walk_y, inner.size.x, 36.0), Color("c9b48a"))
-		draw_rect(Rect2(inner.position.x, walk_y + 34.0, inner.size.x, 2.0), KantoTheme.INK)
-		# Asphalt street
-		var road_y: float = walk_y + 36.0
-		draw_rect(Rect2(inner.position.x, road_y, inner.size.x, 82.0), Color("4b4745"))
-		# Yellow dashed center line
-		var line_y: float = road_y + 40.0
-		var x: float = inner.position.x + 12.0
-		while x < inner.end.x - 16.0:
-			draw_rect(Rect2(x, line_y, 18.0, 3.0), KantoTheme.GOLD)
-			x += 32.0
-
-		var f: Font = KantoTheme.font()
-		# Draw spots
-		for s: Dictionary in spots:
-			var sid: StringName = s["id"]
-			var p: Vector2 = _world_to_map(s["pos"])
-			var col: Color = SPOT_COLORS.get(sid, KantoTheme.ORANGE)
-			var box: Rect2 = Rect2(p - Vector2(10.0, 10.0), Vector2(20.0, 20.0))
-			draw_rect(box, KantoTheme.INK)
-			draw_rect(box.grow(-2.0), col)
-			var label: String = String(SPOT_LABELS.get(sid, String(s["title"])))
-			var ts: Vector2 = f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
-			var ly: float = p.y + 26.0 if sid == &"court" else p.y - 18.0
-			var lp: Vector2 = Vector2(clampf(p.x - ts.x * 0.5, 8.0, size.x - ts.x - 8.0), ly)
-			draw_string_outline(f, lp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 4, KantoTheme.INK)
-			draw_string(f, lp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, KantoTheme.CREAM)
-
-		# Draw player dot
-		var pp: Vector2 = _world_to_map(player_pos)
-		draw_circle(pp, 9.0, KantoTheme.INK)
-		draw_circle(pp, 7.0, KantoTheme.GOLD)
-		draw_circle(pp, 3.0, KantoTheme.CREAM)
-		var you_pos: Vector2 = Vector2(pp.x - 14.0, pp.y + 24.0)
-		draw_string_outline(f, you_pos, "You", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 4, KantoTheme.INK)
-		draw_string(f, you_pos, "You", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, KantoTheme.GOLD)
+var _has_player_pos: bool = false
+var _pin_you: TextureRect = null
+var _tag_you: TextureRect = null
+var _back_btn: TextureButton = null
 
 
 func _ready() -> void:
-	KantoTheme.apply(self)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var dim: ColorRect = ColorRect.new()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	var dim := ColorRect.new()
 	dim.color = Color(0.08, 0.03, 0.1, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	# Draw order: page first, then title, then board, then pins & tags
+	_add_tex(MAP_DIR + "map_page.png", 224, 90)
+	_add_tex(MAP_DIR + "map_title.png", 425, 81)
+	_add_tex(MAP_DIR + "map_board.png", 331, 195)
 
-	var panel: PanelContainer = PanelContainer.new()
-	panel.theme_type_variation = &"Dialog"
-	center.add_child(panel)
+	# Place pins & centered tags
+	_add_tex(MAP_DIR + "pin_home.png", 406, 251)
+	_add_tex(MAP_DIR + "tag_home.png", 401, 299)
 
-	var box: VBoxContainer = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
-	panel.add_child(box)
+	_add_tex(MAP_DIR + "pin_sari_sari.png", 537, 251)
+	_add_tex(MAP_DIR + "tag_sari_sari.png", 518, 299)
 
-	var banner: PanelContainer = PanelContainer.new()
-	banner.theme_type_variation = &"Banner"
-	var head: Label = Label.new()
-	head.text = "Kanto Street Map"
-	head.theme_type_variation = &"OnBar"
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner.add_child(head)
-	box.add_child(banner)
+	_add_tex(MAP_DIR + "pin_waiting_shed.png", 675, 251)
+	_add_tex(MAP_DIR + "tag_waiting_shed.png", 644, 299)
 
-	_canvas = _MapCanvas.new()
-	_canvas.spots = _spots
-	_canvas.player_pos = _player_pos
-	box.add_child(_canvas)
+	_add_tex(MAP_DIR + "pin_hangout.png", 804, 251)
+	_add_tex(MAP_DIR + "tag_hangout.png", 787, 299)
 
-	_close_btn = KitMenuButton.new()
-	_close_btn.text = "Back [Esc]"
-	_close_btn.tone = &"teal"
-	_close_btn.custom_minimum_size = Vector2(200, 48)
-	_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_close_btn.sfx.connect(func(id: StringName) -> void: SoundBank.play_sfx(id, self))
-	_close_btn.pressed.connect(close)
-	box.add_child(_close_btn)
+	_add_tex(MAP_DIR + "pin_patintero.png", 874, 379)
+	_add_tex(MAP_DIR + "tag_patintero.png", 851, 427)
+
+	_pin_you = _add_tex(MAP_DIR + "pin_you.png", 642, 327)
+	_tag_you = _add_tex(MAP_DIR + "tag_you.png", 644, 377)
+	if _has_player_pos:
+		_update_player_marker()
+
+	# Back button (rect 539, 534 -> texture at rect - 7)
+	_back_btn = TextureButton.new()
+	_back_btn.name = "BackBtn"
+	_back_btn.position = Vector2(539 - 7, 534 - 7)
+	_back_btn.size = Vector2(224, 73)
+	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
+	_back_btn.texture_hover = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
+	_back_btn.texture_focused = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
+	_back_btn.texture_pressed = load(SHARED_DIR + "btn_back_pressed.png") as Texture2D
+	_back_btn.stretch_mode = TextureButton.STRETCH_KEEP
+	_back_btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_back_btn.focus_mode = Control.FOCUS_ALL
+	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_back_btn.pressed.connect(close)
+	add_child(_back_btn)
 
 	SoundBank.play_sfx(&"ui_open", self)
-	_close_btn.grab_focus.call_deferred()
+	_back_btn.grab_focus.call_deferred()
 
 
-func set_from_hub(spots_node: Node3D, player_node: Node3D) -> void:
+func set_from_hub(spots_node: Node, player_node: Node3D) -> void:
 	_spots.clear()
 	if spots_node != null:
-		for c: Node in spots_node.get_children():
-			if c is Spot:
-				var sp: Spot = c as Spot
-				_spots.append({"id": sp.spot_id, "title": sp.title, "pos": sp.position})
+		for n: Node in spots_node.get_children():
+			var s := n as Spot
+			if s != null:
+				_spots.append({"id": s.spot_id, "title": s.title, "pos": s.global_position})
 	if player_node != null:
-		_player_pos = player_node.position
-	if _canvas != null:
-		_canvas.spots = _spots
-		_canvas.player_pos = _player_pos
-		_canvas.queue_redraw()
+		_player_pos = player_node.global_position
+		_has_player_pos = true
+		_update_player_marker()
+
+
+func _update_player_marker() -> void:
+	if _pin_you == null or _tag_you == null:
+		return
+	var nx: float = clampf((_player_pos.x + 18.0) / 38.0, 0.06, 0.94)
+	var nz: float = clampf((_player_pos.z + 3.0) / 6.5, 0.18, 0.82)
+	var px: float = roundf(MAP_AREA.position.x + nx * MAP_AREA.size.x - 26.0)
+	var py: float = roundf(MAP_AREA.position.y + nz * MAP_AREA.size.y - 28.0)
+	_pin_you.position = Vector2(px, py)
+	_tag_you.position = Vector2(px + 2.0, py + 50.0)
+
+
+func _add_tex(path: String, x: int, y: int) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = load(path) as Texture2D
+	tr.stretch_mode = TextureRect.STRETCH_KEEP
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.position = Vector2(x, y)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tr)
+	return tr
 
 
 func close() -> void:
