@@ -13,6 +13,9 @@ void KantoGameState::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_minute_of_day"), &KantoGameState::get_minute_of_day);
     ClassDB::bind_method(D_METHOD("is_night"), &KantoGameState::is_night);
     ClassDB::bind_method(D_METHOD("advance_time", "dt_seconds"), &KantoGameState::advance_time);
+    ClassDB::bind_method(D_METHOD("apply_activity_time", "minutes"), &KantoGameState::apply_activity_time);
+    ClassDB::bind_method(D_METHOD("minutes_for_hits", "hits"), &KantoGameState::minutes_for_hits);
+    ClassDB::bind_method(D_METHOD("set_minute_of_day", "minute"), &KantoGameState::set_minute_of_day);
     ClassDB::bind_method(D_METHOD("sleep_to_dawn"), &KantoGameState::sleep_to_dawn);
     ClassDB::bind_method(D_METHOD("get_hud_summary"), &KantoGameState::get_hud_summary);
 }
@@ -55,6 +58,18 @@ bool KantoGameState::is_night() const {
 
 void KantoGameState::advance_time(float p_dt_seconds) {
     state_.advance_time(p_dt_seconds);
+}
+
+void KantoGameState::apply_activity_time(int p_minutes) {
+    state_.apply_activity_time(p_minutes);
+}
+
+int KantoGameState::minutes_for_hits(int p_hits) const {
+    return kanto::minutes_for_hits(p_hits);
+}
+
+void KantoGameState::set_minute_of_day(int p_minute) {
+    state_.set_minute_of_day(p_minute);
 }
 
 void KantoGameState::sleep_to_dawn() {

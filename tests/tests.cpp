@@ -207,6 +207,22 @@ static void test_game_state_integration() {
     CHECK(gs.time_of_day() == kanto::GameState::kStartOfDay && gs.minute_of_day() == 540,
           "GameState starts at 9:00 AM (540 minutes)");
 
+    CHECK(kanto::minutes_for_hits(0) == 10, "minutes_for_hits(0) == 10");
+    CHECK(kanto::minutes_for_hits(9) == 10, "minutes_for_hits(9) == 10");
+    CHECK(kanto::minutes_for_hits(10) == 20, "minutes_for_hits(10) == 20");
+    CHECK(kanto::minutes_for_hits(19) == 20, "minutes_for_hits(19) == 20");
+    CHECK(kanto::minutes_for_hits(20) == 30, "minutes_for_hits(20) == 30");
+    CHECK(kanto::minutes_for_hits(29) == 30, "minutes_for_hits(29) == 30");
+    CHECK(kanto::minutes_for_hits(30) == 30, "minutes_for_hits(30) == 30");
+    CHECK(kanto::minutes_for_hits(50) == 30, "minutes_for_hits(50) == 30");
+
+    gs.apply_activity_time(20);
+    CHECK(gs.minute_of_day() == 560, "apply_activity_time(20) advances 9:00 AM to 9:20 AM");
+    gs.apply_activity_time(0);
+    CHECK(gs.minute_of_day() == 560, "apply_activity_time(0) makes no change");
+    gs.apply_activity_time(10000);
+    CHECK(gs.minute_of_day() == kanto::GameState::kDayEndMinutes, "apply_activity_time clamps at 10:00 PM");
+
     gs.opponent_bag(kanto::OpponentId::Buboy).clear();
     gs.sleep_to_dawn();
     CHECK(gs.day() == 2 && gs.opponent_bag(kanto::OpponentId::Buboy).size() == 3,

@@ -28,6 +28,9 @@ public:
     int get_minute_of_day() const;
     bool is_night() const;
     void advance_time(float p_dt_seconds);
+    void apply_activity_time(int p_minutes);
+    int minutes_for_hits(int p_hits) const;
+    void set_minute_of_day(int p_minute);
     void sleep_to_dawn();
     Dictionary get_hud_summary() const;
 

@@ -282,6 +282,32 @@ func show_toast(text: String, icon_name: String = "", tone: StringName = &"norma
 		_toast.push(text, icon_name, 2.4, tone)
 
 
+func show_clock_toast(text: String) -> void:
+	if _base_ls == null:
+		return
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var ls: LabelSettings = _base_ls.duplicate() as LabelSettings
+	ls.font_size = 30
+	ls.font_color = DAY_COL
+	lbl.label_settings = ls
+	lbl.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	lbl.offset_left = -360.0
+	lbl.offset_right = -213.0
+	lbl.offset_top = 148.0
+	lbl.offset_bottom = 188.0
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.modulate.a = 0.0
+	add_child(lbl)
+	var tw: Tween = create_tween()
+	tw.tween_property(lbl, "modulate:a", 1.0, 0.16)
+	tw.parallel().tween_property(lbl, "offset_top", 136.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.6)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(lbl.queue_free)
+
+
 func update_summary(s: Dictionary) -> void:
 	var night: bool = bool(s.get("is_night", false))
 	var t: float = clampf(float(s.get("time_of_day", 0.0)), 0.0, 1.0)
