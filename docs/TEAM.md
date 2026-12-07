@@ -16,7 +16,7 @@ New to working with an AI tool on this repo? Read [guides/WORKING-WITH-AI.md](gu
 | **Kevin** | Gemini (web), ChatGPT (free), maybe Codex later | Two data structures (Deque and the circular linked list), the Sari-Sari Store rules, and the written documents (ADT.md). | [tasks/kevin.md](tasks/kevin.md) |
 
 Computers: Ralph is on Windows and Alyanna is on Windows. Yesha and Kevin: write your OS next to your name here when you set up
-(`Yesha: ___`, `Kevin: ___`). Every pull request must build on **Windows and macOS**. If nobody on the team has a Mac, say so in the pull request.
+(`Yesha: macOS`, `Kevin: ___`). Every pull request must build on **Windows and macOS**. If nobody on the team has a Mac, say so in the pull request.
 
 ## The game in one minute
 
