@@ -5,6 +5,7 @@
 #include "../src/adt/stack.h"
 #include "../src/adt/vector.h"
 #include "../src/rules/game_state.h"
+#include "../src/rules/pogs_loot.h"
 #include "../src/rules/pogs_album.h"
 #include "../src/rules/pogs_catalogue.h"
 #include "../src/rules/pogs_opponents.h"
@@ -612,6 +613,47 @@ static void test_rain_schedule() {
     CHECK(all_single_shower, "Every rainy day has exactly one deterministic shower");
 }
 
+static void test_pogs_loot() {
+    std::mt19937 rng(2026);
+    const kanto::PogRarity rarities[] = {
+        kanto::PogRarity::Common,
+        kanto::PogRarity::Uncommon,
+        kanto::PogRarity::Rare,
+        kanto::PogRarity::Legendary,
+    };
+    bool rarity_ok = true;
+    for (kanto::PogRarity r : rarities) {
+        for (int i = 0; i < 40; ++i) {
+            const int id = kanto::roll_design(r, rng);
+            if (!kanto::is_valid_pog_id(id) || kanto::get_pog_design(id).rarity != r) {
+                rarity_ok = false;
+            }
+        }
+    }
+    CHECK(rarity_ok, "roll_design always returns a valid pog id of the requested rarity");
+
+    bool pack_ok = true;
+    for (int i = 0; i < 50; ++i) {
+        int pack[3]{};
+        kanto::roll_blind_pack(rng, pack);
+        for (int j = 0; j < 3; ++j) {
+            if (!kanto::is_valid_pog_id(pack[j])) {
+                pack_ok = false;
+            }
+        }
+    }
+    CHECK(pack_ok, "roll_blind_pack always produces 3 valid pog ids");
+
+    std::mt19937 rng_a(42);
+    std::mt19937 rng_b(42);
+    int pack_a[3]{};
+    int pack_b[3]{};
+    kanto::roll_blind_pack(rng_a, pack_a);
+    kanto::roll_blind_pack(rng_b, pack_b);
+    CHECK(pack_a[0] == pack_b[0] && pack_a[1] == pack_b[1] && pack_a[2] == pack_b[2],
+          "roll_blind_pack is deterministic for a fixed seed");
+}
+
 int main() {
     test_hash_table();
     test_heap();
@@ -628,6 +670,7 @@ int main() {
     test_clock_and_night();
     test_december_calendar();
     test_rain_schedule();
+    test_pogs_loot();
 
     std::printf("\nSummary: %d passed, %d failed\n",
                 g_tests_passed, g_tests_failed);
