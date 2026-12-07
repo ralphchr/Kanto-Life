@@ -121,3 +121,10 @@ Bells and glockenspiel, soft pad, sleigh-bell shakers, music-box feel at night. 
 - **Sound effects** (`SfxWorld`, quiet): `xmas_far_carol`, `xmas_radio` (a made-up jingle on a tiny radio), `xmas_firecracker`, `xmas_chime` (plays once when the lights come on, about 17:30), plus the street ones from part 2. `XmasCarolers` plays one far-away sound every 22 to 42 s between 17:30 and 22:30.
 - **UI:** `ui_open` and `ui_confirm` now have a soft bell timbre; `ui_error` is unchanged.
 - Peak of the new effects (headless render): -12 to -4 dBFS.
+
+## Street render pass
+
+- **Look:** `DayLighting._grade()` sets the film tone curve, a little more contrast and color, and stronger ambient occlusion in the corners. The sun is a bit lower at noon and wider (`light_angular_distance`), so shadows are longer and softer.
+- **Wear:** `game/scripts/hub/street_grime.gd` paints dirt over the plain tiles with flat quads: grime at the foot of the walls, dark gutters, tire tracks, oil stains, tar patches, two manholes. No collision, no depth writes.
+- **Motion:** `game/scripts/hub/street_motion.gd` has steam rising from the karinderya pots and a few leaves drifting past the player (CPU particles, about 30 quads). The player also breathes a little when standing still (`HubPlayer._breathe`).
+- No new lights. Measured on the hub with real input: 7.9 to 8.4 ms per frame, p99 about 12 ms.

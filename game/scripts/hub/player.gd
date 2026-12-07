@@ -18,6 +18,7 @@ const STOP_SPEED: float = 0.12
 var _anim_sprite: AnimatedSprite3D = null
 var _steps: Footsteps = null
 var _facing: String = "down"
+var _sprite_base_y: float = 0.0
 
 
 ## AnimatedSprite3D speed_scale that matches a walk cycle to a ground speed.
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_anim_sprite.sprite_frames = PixelSprites.character_frames(PixelSprites.preset_look(&"player"))
 	BlockKit.stand_up(_anim_sprite, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
 	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
+	_sprite_base_y = _anim_sprite.position.y
 	_anim_sprite.add_to_group(&"char_sprites")
 	add_child(_anim_sprite)
 	_steps = Footsteps.new()
@@ -90,3 +92,11 @@ func _update_anim(move: Vector2) -> void:
 	if _anim_sprite.animation != anim_name:
 		_anim_sprite.play(anim_name)
 	_anim_sprite.speed_scale = walk_scale(ground_speed) if moving else 1.0
+	_breathe(moving)
+
+
+## Standing still, the kid breathes: a tiny stretch about the feet. Walking resets it.
+func _breathe(moving: bool) -> void:
+	var stretch: float = 1.0 if moving else 1.0 + 0.016 * sin(Time.get_ticks_msec() * 0.0026)
+	_anim_sprite.scale.y = stretch
+	_anim_sprite.position.y = _sprite_base_y * stretch
