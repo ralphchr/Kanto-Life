@@ -17,6 +17,7 @@ if "tests" in COMMAND_LINE_TARGETS:
         "tests/tests.cpp",
         "src/rules/pogs_rules.cpp",
         "src/rules/game_state.cpp",
+        "src/rules/event_scheduler.cpp",
     ]
     test_bin = test_env.Program(target=exe_name, source=test_sources)
     Alias("tests", test_bin)

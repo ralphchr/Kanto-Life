@@ -1,4 +1,6 @@
 #include "../src/adt/avl.h"
+#include "../src/adt/hash_table.h"
+#include "../src/adt/heap.h"
 #include "../src/adt/bst.h"
 #include "../src/adt/stack.h"
 #include "../src/adt/vector.h"
@@ -30,6 +32,247 @@ static int g_tests_failed = 0;
 #include "kevin_tests.h"
 static bool approx_eq(double a, double b, double eps = 1e-6) {
     return std::fabs(a - b) <= eps;
+}
+
+static void test_hash_table() {
+    kanto::HashTable<int, std::string> table;
+    CHECK(table.empty() && table.size() == 0, "HashTable starts empty");
+    table.put(7, "first");
+    table.put(7, "second");
+    std::string value;
+    CHECK(table.get(7, value) && value == "second" && table.size() == 1,
+          "HashTable overwrites without adding another key");
+    CHECK(table.contains(7) && !table.contains(8), "HashTable contains finds existing keys");
+    value = "unchanged";
+    CHECK(!table.get(8, value) && value == "unchanged", "HashTable missing get leaves output alone");
+    CHECK(table.remove(7) && !table.remove(7) && table.empty(), "HashTable removes once");
+
+    kanto::HashTable<std::string, int> names;
+    names.put("candy", 8);
+    names.put("", 2);
+    int qty = 0;
+    CHECK(names.get("candy", qty) && qty == 8 && names.get("", qty) && qty == 2,
+          "HashTable supports string keys including empty strings");
+    for (int i = -500; i < 500; ++i) table.put(i, std::to_string(i));
+    bool all_found = table.size() == 1000;
+    for (int i = -500; i < 500; ++i) {
+        if (!table.get(i, value) || value != std::to_string(i)) all_found = false;
+    }
+    CHECK(all_found, "HashTable keeps 1000 signed integer keys through resizes");
+    for (int i = 0; i < 1000; ++i) names.put(std::to_string(i), i);
+    bool strings_found = true;
+    for (int i = 0; i < 1000; ++i) {
+        if (!names.get(std::to_string(i), qty) || qty != i) strings_found = false;
+    }
+    CHECK(strings_found, "HashTable keeps 1000 string keys through resizes");
+    bool visited[1000]{};
+    int visits = 0;
+    bool pairs_match = true;
+    table.for_each([&](const int& key, const std::string& text) {
+        if (key < -500 || key >= 500 || visited[key + 500] || text != std::to_string(key)) {
+            pairs_match = false;
+        } else {
+            visited[key + 500] = true;
+        }
+        ++visits;
+    });
+    CHECK(pairs_match && visits == 1000, "HashTable for_each visits each pair exactly once");
+    kanto::HashTable<int, std::string> copied(table);
+    kanto::HashTable<int, std::string> assigned;
+    assigned.put(9999, "old");
+    assigned = table;
+    auto* self = &assigned;
+    assigned = *self;
+    table.clear();
+    copied.put(0, "changed");
+    CHECK(table.empty() && copied.get(0, value) && value == "changed" &&
+          assigned.get(0, value) && value == "0" && !assigned.contains(9999),
+          "HashTable copies and assignment own independent chains");
+    table.put(42, "reused");
+    CHECK(table.get(42, value) && value == "reused", "HashTable can be reused after clear");
+
+    kanto::HashTable<int, int> collisions;
+    int keys[4]{};
+    int count = 0;
+    const unsigned bucket = kanto::hash_of(0) % 16;
+    for (int key = 0; count < 4; ++key) {
+        if (kanto::hash_of(key) % 16 == bucket) keys[count++] = key;
+    }
+    for (int i = 0; i < 4; ++i) collisions.put(keys[i], i);
+    CHECK(collisions.remove(keys[2]) && collisions.remove(keys[3]) &&
+          collisions.get(keys[1], qty) && qty == 1 && collisions.get(keys[0], qty) && qty == 0,
+          "HashTable handles colliding keys and removes middle and head nodes");
+    CHECK(collisions.remove(keys[0]) && collisions.remove(keys[1]) && collisions.empty(),
+          "HashTable removes tail and final collision nodes");
+}
+
+static void test_heap() {
+    kanto::Heap<int> heap;
+    CHECK(heap.empty() && heap.size() == 0, "Heap starts empty");
+    const int input[] = {9, 2, -3, 2, 7, 0};
+    const int expected[] = {-3, 0, 2, 2, 7, 9};
+    for (int value : input) heap.push(value);
+    CHECK(heap.peek_min() == -3 && heap.peek_min() == -3 && heap.size() == 6,
+          "Heap peek does not remove the minimum");
+    bool sorted = true;
+    for (int value : expected) if (heap.pop_min() != value) sorted = false;
+    CHECK(sorted && heap.empty(), "Heap returns sorted values including duplicates");
+    std::mt19937 rng(123u);
+    std::uniform_int_distribution<int> random(-10000, 10000);
+    for (int i = 0; i < 1000; ++i) heap.push(random(rng));
+    kanto::Heap<int> copied(heap);
+    kanto::Heap<int> assigned;
+    assigned.push(-99999);
+    assigned = heap;
+    auto* self = &assigned;
+    assigned = *self;
+    int previous = -10001;
+    sorted = true;
+    while (!heap.empty()) {
+        int current = heap.pop_min();
+        if (current < previous) sorted = false;
+        previous = current;
+    }
+    CHECK(sorted, "Heap returns 1000 random items in sorted order");
+    copied.pop_min();
+    CHECK(copied.size() == 999 && assigned.size() == 1000,
+          "Heap copies and assignment have independent storage");
+    assigned.clear();
+    assigned.push(42);
+    CHECK(assigned.size() == 1 && assigned.pop_min() == 42 && assigned.empty(),
+          "Heap can be reused after clear");
+}
+
+static void test_inventory() {
+    kanto::GameState state;
+    CHECK(state.item_count("missing") == 0 && !state.use_item("missing"),
+          "Inventory missing item cannot be used");
+    state.add_item("candy", 3);
+    state.add_item("candy", 2);
+    state.add_item("softdrinks", 1);
+    state.add_item("candy", 0);
+    state.add_item("candy", -1);
+    CHECK(state.item_count("candy") == 5 && state.item_count("softdrinks") == 1,
+          "Inventory accumulates by key and ignores nonpositive quantities");
+    for (int i = 0; i < 5; ++i) state.use_item("candy");
+    CHECK(state.item_count("candy") == 0 && !state.use_item("candy") &&
+          state.item_count("softdrinks") == 1, "Inventory consumes exactly the available items");
+    state.add_item("candy", 1);
+    kanto::GameState copy(state);
+    state.use_item("candy");
+    CHECK(copy.item_count("candy") == 1 && state.item_count("candy") == 0,
+          "Copied game states keep independent inventories");
+}
+
+static void test_event_scheduler() {
+    kanto::EventScheduler scheduler;
+    scheduler.schedule(kanto::EventKind::CustomerArrives, 4.0, 1);
+    scheduler.schedule(kanto::EventKind::NightFalls, 2.0, 2);
+    scheduler.schedule(kanto::EventKind::CustomerArrives, 4.0, 3);
+    kanto::Event event;
+    CHECK(!scheduler.pop_due(1.99, event), "Scheduler never fires early");
+    CHECK(scheduler.pop_due(2.0, event) && event.number == 2,
+          "Scheduler fires the earliest event first");
+    CHECK(scheduler.pop_due(4.0, event) && event.number == 1 &&
+          scheduler.pop_due(4.0, event) && event.number == 3 && !scheduler.pop_due(4.0, event),
+          "Scheduler breaks time ties by insertion order and removes each event once");
+    kanto::GameState state;
+    state.schedule(kanto::EventKind::CustomerArrives, 2.0, 7);
+    state.advance_time(1.0f);
+    CHECK(state.drain_events().empty(), "GameState does not publish future events");
+    state.advance_time(1.0f);
+    auto fired = state.drain_events();
+    CHECK(fired.size() == 1 && fired[0].number == 7 && state.drain_events().empty(),
+          "GameState drains due events exactly once");
+    state.opponent_bag(kanto::OpponentId::Buboy).clear();
+    for (int i = 0; i < 3; ++i) state.record_patintero_win();
+    state.schedule(kanto::EventKind::Dawn, 1.0);
+    state.advance_time(2.0f);
+    CHECK(state.day() == 2 && state.opponent_bag(kanto::OpponentId::Buboy).size() == 3 &&
+          state.can_pay_patintero() && state.minute_of_day() == 541,
+          "Scheduled dawn resets daily state at its trigger time, then advances remaining time");
+    fired = state.drain_events();
+    CHECK(fired.size() == 1 && fired[0].kind == kanto::EventKind::Dawn,
+          "Dawn is available to activities for restocking");
+    state.schedule(kanto::EventKind::CustomerArrives, 1.0, 8);
+    state.advance_time(-1.0f);
+    CHECK(state.drain_events().empty(), "Negative time does not run events");
+    state.advance_time(1.0f);
+    CHECK(state.drain_events().size() == 1, "Events remain scheduled after invalid time input");
+}
+
+static bool same_ints(const kanto::Vector<int>& a, const kanto::Vector<int>& b) {
+    if (a.size() != b.size()) return false;
+    for (int i = 0; i < a.size(); ++i) if (a[i] != b[i]) return false;
+    return true;
+}
+
+static void test_save_state() {
+    kanto::GameState original;
+    original.sleep_to_dawn();
+    original.spend(17);
+    original.add_item("candy", 7);
+    original.add_item("ice_candy", 2);
+    original.add_pog(30);
+    original.remove_pog(30);
+    original.add_pog(28);
+    original.record_patintero_win();
+    original.record_bet(3);
+    original.set_buff(kanto::Buff::IceCandy, true);
+    original.set_buff(kanto::Buff::Softdrinks, true);
+    original.opponent_bag(kanto::OpponentId::Tisoy).clear();
+    original.opponent_bag(kanto::OpponentId::Ineng).push_back(29);
+    original.advance_time(17.25f);
+    original.schedule(kanto::EventKind::CustomerArrives, 3.0, 12);
+    original.schedule(kanto::EventKind::NightFalls, 3.0, 13);
+    auto saved = original.export_state();
+    kanto::GameState restored;
+    CHECK(restored.import_state(saved), "Save restores a busy state into a fresh game");
+    auto loaded = restored.export_state();
+    bool all_match = saved.pesos == loaded.pesos && saved.day == loaded.day &&
+        saved.time_of_day == loaded.time_of_day && saved.patintero_wins_today == loaded.patintero_wins_today &&
+        same_ints(saved.bag, loaded.bag) && same_ints(saved.album, loaded.album) &&
+        same_ints(saved.betting_history, loaded.betting_history) &&
+        saved.buffs[0] == loaded.buffs[0] && saved.buffs[1] == loaded.buffs[1] &&
+        saved.elapsed_seconds == loaded.elapsed_seconds;
+    for (int i = 0; i < kanto::kOpponentCount; ++i) {
+        all_match = all_match && same_ints(saved.opponent_bags[i], loaded.opponent_bags[i]);
+    }
+    CHECK(all_match && restored.item_count("candy") == 7 && restored.item_count("ice_candy") == 2 &&
+          restored.album_has(30), "Save preserves wallet, day, clock, wins, bags, album, items, history and buffs");
+    restored.drain_events();
+    restored.advance_time(3.0f);
+    auto fired = restored.drain_events();
+    CHECK(fired.size() == 2 && fired[0].number == 12 && fired[1].number == 13,
+          "Save preserves future events and their stable tie order");
+    kanto::SaveData bad = saved;
+    bad.version = 2;
+    CHECK(!original.import_state(bad), "Save rejects unknown versions");
+    bad = saved; bad.pesos = -1;
+    CHECK(!original.import_state(bad), "Save rejects negative pesos");
+    bad = saved; bad.bag.push_back(31);
+    CHECK(!original.import_state(bad), "Save rejects invalid pog design ids");
+    bad = saved; bad.album.clear();
+    CHECK(!original.import_state(bad), "Save rejects bags whose designs are missing from the album");
+    bad = saved; bad.items.push_back({"candy", 1});
+    CHECK(!original.import_state(bad), "Save rejects duplicate item entries");
+    bad = saved; bad.items[0].qty = -2;
+    CHECK(!original.import_state(bad), "Save rejects negative item counts");
+    bad = saved; bad.day = 0;
+    CHECK(!original.import_state(bad), "Save rejects invalid days");
+    bad = saved; bad.time_of_day = std::nanf("");
+    CHECK(!original.import_state(bad), "Save rejects nonfinite clock values");
+    bad = saved; bad.opponent_bags[0].push_back(0);
+    CHECK(!original.import_state(bad), "Save rejects invalid NPC collections");
+    bad = saved; bad.scheduled_events[0].time = -1.0;
+    CHECK(!original.import_state(bad), "Save rejects invalid event times");
+    CHECK(original.pesos() == saved.pesos && original.day() == saved.day &&
+          original.item_count("candy") == 7 && same_ints(original.bag(), saved.bag),
+          "Rejected saves leave the live state unchanged");
+    original.set_minute_of_day(1320);
+    saved = original.export_state();
+    CHECK(restored.import_state(saved) && restored.consume_curfew_reached() &&
+          !restored.consume_curfew_reached(), "Save restores pending curfew exactly once");
 }
 
 static void test_vector() {
@@ -370,6 +613,11 @@ static void test_rain_schedule() {
 }
 
 int main() {
+    test_hash_table();
+    test_heap();
+    test_inventory();
+    test_event_scheduler();
+    test_save_state();
     test_vector();
     test_stack();
     test_deque();
