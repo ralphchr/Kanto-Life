@@ -23,9 +23,9 @@ choice still needs the hub connection described in `docs/tasks/ralph.md`.
   Closing and reopening a screen shares the same board. Loading a saved game
   restores the earned rewards and begins a fresh board; board data is not part
   of the existing version-1 save format.
-- `src/rules/bunot_loot.h`: calls Ralph's `pogs_loot.h` functions when available.
-  Until that header is merged, a local fallback follows the 70/20/9/1 blind-pack
-  weights from his task file. It does not change Pogs or Store code.
+- Rewards use Ralph's shared `src/rules/pogs_loot.h` directly:
+  `roll_blind_pack` for three-pog packs and `roll_design` for rare prizes.
+  No temporary prize helpers are needed.
 - `src/bind/bunot_session.*`: converts the C++ results into display values.
 - `game/scripts/bunot/bunot_screen.gd`: input, animation order and screen refresh.
   The existing view and art are unchanged.

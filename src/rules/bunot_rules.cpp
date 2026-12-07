@@ -1,5 +1,5 @@
 #include "bunot_rules.h"
-#include "bunot_loot.h"
+#include "pogs_loot.h"
 
 namespace kanto {
 
@@ -75,11 +75,11 @@ void BunotGame::award(DrawResult& result) {
         case PrizeKind::Peso5: state_.earn(5); break;
         case PrizeKind::BlindPack:
             result.pog_count = 3;
-            bunot_roll_blind_pack(board_.rng, result.design_ids);
+            roll_blind_pack(board_.rng, result.design_ids);
             break;
         case PrizeKind::RarePog:
             result.pog_count = 1;
-            result.design_ids[0] = bunot_roll_design(PogRarity::Rare, board_.rng);
+            result.design_ids[0] = roll_design(PogRarity::Rare, board_.rng);
             break;
         case PrizeKind::LegendaryPog:
             result.pog_count = 1;
