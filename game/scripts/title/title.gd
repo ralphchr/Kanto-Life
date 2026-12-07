@@ -96,7 +96,6 @@ func _ready() -> void:
 	resized.connect(_fit_stage)
 	_fit_stage()
 	set_can_continue(_can_continue)
-	_start.grab_focus.call_deferred()
 
 
 func set_can_continue(can: bool) -> void:
@@ -128,8 +127,6 @@ func hide_panels() -> void:
 	_how_panel.hide()
 	_credits_panel.hide()
 	_menu.show()
-	# focus goes back to the button that opened the panel, so keyboard play never loses its place
-	(_opener if _opener != null and not _opener.disabled else _start).grab_focus()
 
 
 func _open(panel: Control) -> void:
@@ -386,6 +383,9 @@ func _build_menu() -> void:
 	_how_btn.mouse_entered.connect(func() -> void:
 		if _how_btn.is_visible_in_tree():
 			_how_btn.grab_focus())
+	_how_btn.mouse_exited.connect(func() -> void:
+		if _how_btn.has_focus():
+			_how_btn.release_focus())
 	_menu.add_child(_how_btn)
 
 
@@ -418,6 +418,9 @@ func _menu_button(text: String, tone: StringName, on_press: Callable) -> KitMenu
 	b.mouse_entered.connect(func() -> void:
 		if not b.disabled and b.is_visible_in_tree():
 			b.grab_focus())  # one highlighted button at a time, mouse and keyboard agree
+	b.mouse_exited.connect(func() -> void:
+		if b.has_focus():
+			b.release_focus())
 	return b
 
 
