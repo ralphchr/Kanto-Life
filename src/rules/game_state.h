@@ -2,7 +2,10 @@
 #define KANTO_RULES_GAME_STATE_H
 
 #include "../adt/vector.h"
+#include "../adt/hash_table.h"
 #include "pogs_album.h"
+#include "event_scheduler.h"
+#include "save_state.h"
 #include "pogs_opponents.h"
 
 #include <string>
@@ -12,11 +15,6 @@ namespace kanto {
 enum class Buff {
     IceCandy = 0,
     Softdrinks = 1,
-};
-
-struct ItemEntry {
-    std::string id;
-    int qty = 0;
 };
 
 struct DayWeather {
@@ -95,9 +93,14 @@ public:
     bool curfew_reached() const;
     bool consume_curfew_reached();
     void sleep_to_dawn();
+    void schedule(EventKind kind, double seconds_from_now, int number = 0);
+    Vector<Event> drain_events();
 
     bool can_pay_patintero() const;    // fewer than 3 paid wins today
     void record_patintero_win();
+
+    SaveData export_state() const;
+    bool import_state(const SaveData& data);
 
     // Active buffs
     bool buff_active(Buff b) const;
@@ -105,7 +108,7 @@ public:
 
 private:
     int pesos_ = 50;
-    Vector<ItemEntry> items_;
+    HashTable<std::string, int> items_;
     Vector<int> bag_;
     PogAlbum album_;
 
@@ -118,6 +121,11 @@ private:
     bool curfew_pending_ = false;
     int patintero_wins_today_ = 0;
 
+    EventScheduler scheduler_;
+    Vector<Event> pending_events_;
+    double elapsed_seconds_ = 0.0;
+    void begin_day();
+    void advance_clock(double seconds);
     void check_curfew();
     bool buffs_[2]{false, false};
 };

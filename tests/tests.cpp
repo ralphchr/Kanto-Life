@@ -143,6 +143,138 @@ static void test_heap() {
           "Heap can be reused after clear");
 }
 
+static void test_inventory() {
+    kanto::GameState state;
+    CHECK(state.item_count("missing") == 0 && !state.use_item("missing"),
+          "Inventory missing item cannot be used");
+    state.add_item("candy", 3);
+    state.add_item("candy", 2);
+    state.add_item("softdrinks", 1);
+    state.add_item("candy", 0);
+    state.add_item("candy", -1);
+    CHECK(state.item_count("candy") == 5 && state.item_count("softdrinks") == 1,
+          "Inventory accumulates by key and ignores nonpositive quantities");
+    for (int i = 0; i < 5; ++i) state.use_item("candy");
+    CHECK(state.item_count("candy") == 0 && !state.use_item("candy") &&
+          state.item_count("softdrinks") == 1, "Inventory consumes exactly the available items");
+    state.add_item("candy", 1);
+    kanto::GameState copy(state);
+    state.use_item("candy");
+    CHECK(copy.item_count("candy") == 1 && state.item_count("candy") == 0,
+          "Copied game states keep independent inventories");
+}
+
+static void test_event_scheduler() {
+    kanto::EventScheduler scheduler;
+    scheduler.schedule(kanto::EventKind::CustomerArrives, 4.0, 1);
+    scheduler.schedule(kanto::EventKind::NightFalls, 2.0, 2);
+    scheduler.schedule(kanto::EventKind::CustomerArrives, 4.0, 3);
+    kanto::Event event;
+    CHECK(!scheduler.pop_due(1.99, event), "Scheduler never fires early");
+    CHECK(scheduler.pop_due(2.0, event) && event.number == 2,
+          "Scheduler fires the earliest event first");
+    CHECK(scheduler.pop_due(4.0, event) && event.number == 1 &&
+          scheduler.pop_due(4.0, event) && event.number == 3 && !scheduler.pop_due(4.0, event),
+          "Scheduler breaks time ties by insertion order and removes each event once");
+    kanto::GameState state;
+    state.schedule(kanto::EventKind::CustomerArrives, 2.0, 7);
+    state.advance_time(1.0f);
+    CHECK(state.drain_events().empty(), "GameState does not publish future events");
+    state.advance_time(1.0f);
+    auto fired = state.drain_events();
+    CHECK(fired.size() == 1 && fired[0].number == 7 && state.drain_events().empty(),
+          "GameState drains due events exactly once");
+    state.opponent_bag(kanto::OpponentId::Buboy).clear();
+    for (int i = 0; i < 3; ++i) state.record_patintero_win();
+    state.schedule(kanto::EventKind::Dawn, 1.0);
+    state.advance_time(2.0f);
+    CHECK(state.day() == 2 && state.opponent_bag(kanto::OpponentId::Buboy).size() == 3 &&
+          state.can_pay_patintero() && state.minute_of_day() == 541,
+          "Scheduled dawn resets daily state at its trigger time, then advances remaining time");
+    fired = state.drain_events();
+    CHECK(fired.size() == 1 && fired[0].kind == kanto::EventKind::Dawn,
+          "Dawn is available to activities for restocking");
+    state.schedule(kanto::EventKind::CustomerArrives, 1.0, 8);
+    state.advance_time(-1.0f);
+    CHECK(state.drain_events().empty(), "Negative time does not run events");
+    state.advance_time(1.0f);
+    CHECK(state.drain_events().size() == 1, "Events remain scheduled after invalid time input");
+}
+
+static bool same_ints(const kanto::Vector<int>& a, const kanto::Vector<int>& b) {
+    if (a.size() != b.size()) return false;
+    for (int i = 0; i < a.size(); ++i) if (a[i] != b[i]) return false;
+    return true;
+}
+
+static void test_save_state() {
+    kanto::GameState original;
+    original.sleep_to_dawn();
+    original.spend(17);
+    original.add_item("candy", 7);
+    original.add_item("ice_candy", 2);
+    original.add_pog(30);
+    original.remove_pog(30);
+    original.add_pog(28);
+    original.record_patintero_win();
+    original.record_bet(3);
+    original.set_buff(kanto::Buff::IceCandy, true);
+    original.set_buff(kanto::Buff::Softdrinks, true);
+    original.opponent_bag(kanto::OpponentId::Tisoy).clear();
+    original.opponent_bag(kanto::OpponentId::Ineng).push_back(29);
+    original.advance_time(17.25f);
+    original.schedule(kanto::EventKind::CustomerArrives, 3.0, 12);
+    original.schedule(kanto::EventKind::NightFalls, 3.0, 13);
+    auto saved = original.export_state();
+    kanto::GameState restored;
+    CHECK(restored.import_state(saved), "Save restores a busy state into a fresh game");
+    auto loaded = restored.export_state();
+    bool all_match = saved.pesos == loaded.pesos && saved.day == loaded.day &&
+        saved.time_of_day == loaded.time_of_day && saved.patintero_wins_today == loaded.patintero_wins_today &&
+        same_ints(saved.bag, loaded.bag) && same_ints(saved.album, loaded.album) &&
+        same_ints(saved.betting_history, loaded.betting_history) &&
+        saved.buffs[0] == loaded.buffs[0] && saved.buffs[1] == loaded.buffs[1] &&
+        saved.elapsed_seconds == loaded.elapsed_seconds;
+    for (int i = 0; i < kanto::kOpponentCount; ++i) {
+        all_match = all_match && same_ints(saved.opponent_bags[i], loaded.opponent_bags[i]);
+    }
+    CHECK(all_match && restored.item_count("candy") == 7 && restored.item_count("ice_candy") == 2 &&
+          restored.album_has(30), "Save preserves wallet, day, clock, wins, bags, album, items, history and buffs");
+    restored.drain_events();
+    restored.advance_time(3.0f);
+    auto fired = restored.drain_events();
+    CHECK(fired.size() == 2 && fired[0].number == 12 && fired[1].number == 13,
+          "Save preserves future events and their stable tie order");
+    kanto::SaveData bad = saved;
+    bad.version = 2;
+    CHECK(!original.import_state(bad), "Save rejects unknown versions");
+    bad = saved; bad.pesos = -1;
+    CHECK(!original.import_state(bad), "Save rejects negative pesos");
+    bad = saved; bad.bag.push_back(31);
+    CHECK(!original.import_state(bad), "Save rejects invalid pog design ids");
+    bad = saved; bad.album.clear();
+    CHECK(!original.import_state(bad), "Save rejects bags whose designs are missing from the album");
+    bad = saved; bad.items.push_back({"candy", 1});
+    CHECK(!original.import_state(bad), "Save rejects duplicate item entries");
+    bad = saved; bad.items[0].qty = -2;
+    CHECK(!original.import_state(bad), "Save rejects negative item counts");
+    bad = saved; bad.day = 0;
+    CHECK(!original.import_state(bad), "Save rejects invalid days");
+    bad = saved; bad.time_of_day = std::nanf("");
+    CHECK(!original.import_state(bad), "Save rejects nonfinite clock values");
+    bad = saved; bad.opponent_bags[0].push_back(0);
+    CHECK(!original.import_state(bad), "Save rejects invalid NPC collections");
+    bad = saved; bad.scheduled_events[0].time = -1.0;
+    CHECK(!original.import_state(bad), "Save rejects invalid event times");
+    CHECK(original.pesos() == saved.pesos && original.day() == saved.day &&
+          original.item_count("candy") == 7 && same_ints(original.bag(), saved.bag),
+          "Rejected saves leave the live state unchanged");
+    original.set_minute_of_day(1320);
+    saved = original.export_state();
+    CHECK(restored.import_state(saved) && restored.consume_curfew_reached() &&
+          !restored.consume_curfew_reached(), "Save restores pending curfew exactly once");
+}
+
 static void test_vector() {
     kanto::Vector<int> v;
     CHECK(v.empty() && v.size() == 0, "Vector starts empty");
@@ -483,6 +615,9 @@ static void test_rain_schedule() {
 int main() {
     test_hash_table();
     test_heap();
+    test_inventory();
+    test_event_scheduler();
+    test_save_state();
     test_vector();
     test_stack();
     test_deque();

@@ -1,6 +1,7 @@
 #include "game_state.h"
 
 #include <random>
+#include <cmath>
 
 namespace kanto {
 
@@ -220,35 +221,22 @@ void GameState::earn(int amount) {
 }
 
 int GameState::item_count(const std::string& item_id) const {
-    for (int i = 0; i < items_.size(); ++i) {
-        if (items_[i].id == item_id) {
-            return items_[i].qty;
-        }
-    }
-    return 0;
+    int quantity = 0;
+    items_.get(item_id, quantity);
+    return quantity;
 }
 
 void GameState::add_item(const std::string& item_id, int qty) {
-    if (qty <= 0) {
-        return;
-    }
-    for (int i = 0; i < items_.size(); ++i) {
-        if (items_[i].id == item_id) {
-            items_[i].qty += qty;
-            return;
-        }
-    }
-    items_.push_back(ItemEntry{item_id, qty});
+    if (qty <= 0) return;
+    items_.put(item_id, item_count(item_id) + qty);
 }
 
 bool GameState::use_item(const std::string& item_id) {
-    for (int i = 0; i < items_.size(); ++i) {
-        if (items_[i].id == item_id && items_[i].qty > 0) {
-            --items_[i].qty;
-            return true;
-        }
-    }
-    return false;
+    const int quantity = item_count(item_id);
+    if (quantity <= 0) return false;
+    if (quantity == 1) items_.remove(item_id);
+    else items_.put(item_id, quantity - 1);
+    return true;
 }
 
 Vector<int>& GameState::bag() {
@@ -346,15 +334,37 @@ void GameState::check_curfew() {
     }
 }
 
-void GameState::advance_time(float dt_seconds) {
-    if (dt_seconds <= 0.0f) {
-        return;
-    }
-    minute_of_day_ += dt_seconds * (kPlayableSpanMinutes / kDayLengthSeconds);
+void GameState::advance_clock(double seconds) {
+    minute_of_day_ += static_cast<float>(seconds * (kPlayableSpanMinutes / kDayLengthSeconds));
     if (minute_of_day_ > static_cast<float>(kDayEndMinutes)) {
         minute_of_day_ = static_cast<float>(kDayEndMinutes);
     }
     check_curfew();
+}
+
+void GameState::advance_time(float dt_seconds) {
+    if (!std::isfinite(dt_seconds) || dt_seconds < 0.0f) return;
+    const double target = elapsed_seconds_ + dt_seconds;
+    Event event;
+    while (scheduler_.pop_due(target, event)) {
+        advance_clock(event.time - elapsed_seconds_);
+        elapsed_seconds_ = event.time;
+        if (event.kind == EventKind::Dawn) begin_day();
+        pending_events_.push_back(event);
+    }
+    advance_clock(target - elapsed_seconds_);
+    elapsed_seconds_ = target;
+}
+
+void GameState::schedule(EventKind kind, double seconds_from_now, int number) {
+    if (!std::isfinite(seconds_from_now) || seconds_from_now < 0.0) return;
+    scheduler_.schedule(kind, elapsed_seconds_ + seconds_from_now, number);
+}
+
+Vector<Event> GameState::drain_events() {
+    Vector<Event> result(pending_events_);
+    pending_events_.clear();
+    return result;
 }
 
 void GameState::apply_activity_time(int minutes) {
@@ -404,6 +414,11 @@ bool GameState::consume_curfew_reached() {
 }
 
 void GameState::sleep_to_dawn() {
+    schedule(EventKind::Dawn, 0.0);
+    advance_time(0.0f);
+}
+
+void GameState::begin_day() {
     ++day_;
     minute_of_day_ = static_cast<float>(kDayStartMinutes);
     curfew_triggered_today_ = false;
@@ -436,6 +451,96 @@ bool GameState::buff_active(Buff b) const {
 
 void GameState::set_buff(Buff b, bool on) {
     buffs_[static_cast<int>(b)] = on;
+}
+
+SaveData GameState::export_state() const {
+    SaveData data;
+    data.pesos = pesos_;
+    data.day = day_;
+    data.time_of_day = time_of_day();
+    data.patintero_wins_today = patintero_wins_today_;
+    data.bag = bag_;
+    album_.in_order([&](int id) { data.album.push_back(id); });
+    items_.for_each([&](const std::string& id, int qty) { data.items.push_back({id, qty}); });
+    for (int i = 0; i < kOpponentCount; ++i) data.opponent_bags[i] = opponent_bags_[i];
+    data.betting_history = betting_history_;
+    for (int i = 0; i < 2; ++i) data.buffs[i] = buffs_[i];
+    data.curfew_triggered_today = curfew_triggered_today_;
+    data.curfew_pending = curfew_pending_;
+    data.elapsed_seconds = elapsed_seconds_;
+    data.scheduled_events = scheduler_.snapshot();
+    data.pending_events = pending_events_;
+    return data;
+}
+
+namespace {
+bool valid_event(const Event& event) {
+    return std::isfinite(event.time) && event.time >= 0.0 &&
+        (event.kind == EventKind::Dawn || event.kind == EventKind::CustomerArrives ||
+         event.kind == EventKind::NightFalls);
+}
+}
+
+bool GameState::import_state(const SaveData& data) {
+    if (data.version != 1 || data.pesos < 0 || data.day < 1 || data.patintero_wins_today < 0 ||
+        !std::isfinite(data.time_of_day) || data.time_of_day < 0.0f || data.time_of_day >= 1.0f ||
+        !std::isfinite(data.elapsed_seconds) || data.elapsed_seconds < 0.0 ||
+        (data.curfew_pending && !data.curfew_triggered_today)) return false;
+
+    // Build a candidate first: malformed data must never partly overwrite the live game.
+    GameState candidate;
+    candidate.bag_.clear();
+    candidate.album_.clear();
+    for (int i = 0; i < data.album.size(); ++i) {
+        const int id = data.album[i];
+        if (!is_valid_pog_id(id) || candidate.album_.has(id)) return false;
+        candidate.album_.stamp(id);
+    }
+    for (int i = 0; i < data.bag.size(); ++i) {
+        if (!is_valid_pog_id(data.bag[i]) || !candidate.album_.has(data.bag[i])) return false;
+        candidate.bag_.push_back(data.bag[i]);
+    }
+    for (int i = 0; i < data.items.size(); ++i) {
+        const SavedItem& item = data.items[i];
+        if (item.id.empty() || item.qty <= 0 || candidate.items_.contains(item.id)) return false;
+        candidate.items_.put(item.id, item.qty);
+    }
+    for (int i = 0; i < kOpponentCount; ++i) {
+        candidate.opponent_bags_[i].clear();
+        for (int j = 0; j < data.opponent_bags[i].size(); ++j) {
+            const int id = data.opponent_bags[i][j];
+            if (!is_valid_pog_id(id)) return false;
+            candidate.opponent_bags_[i].push_back(id);
+        }
+    }
+    for (int i = 0; i < data.betting_history.size(); ++i) {
+        if (data.betting_history[i] < 1 || data.betting_history[i] > 5) return false;
+    }
+    Event previous;
+    for (int i = 0; i < data.scheduled_events.size(); ++i) {
+        const Event& event = data.scheduled_events[i];
+        if (!valid_event(event) || event.time < data.elapsed_seconds || (i > 0 && event.time < previous.time)) {
+            return false;
+        }
+        candidate.scheduler_.schedule(event.kind, event.time, event.number);
+        previous = event;
+    }
+    for (int i = 0; i < data.pending_events.size(); ++i) {
+        const Event& event = data.pending_events[i];
+        if (!valid_event(event) || event.time > data.elapsed_seconds) return false;
+    }
+    candidate.pending_events_ = data.pending_events;
+    candidate.elapsed_seconds_ = data.elapsed_seconds;
+    candidate.pesos_ = data.pesos;
+    candidate.day_ = data.day;
+    candidate.minute_of_day_ = data.time_of_day * kMinutesPerDay;
+    candidate.patintero_wins_today_ = data.patintero_wins_today;
+    candidate.betting_history_ = data.betting_history;
+    candidate.curfew_triggered_today_ = data.curfew_triggered_today;
+    candidate.curfew_pending_ = data.curfew_pending;
+    for (int i = 0; i < 2; ++i) candidate.buffs_[i] = data.buffs[i];
+    *this = candidate;
+    return true;
 }
 
 }  // namespace kanto
