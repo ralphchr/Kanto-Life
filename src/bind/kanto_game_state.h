@@ -45,6 +45,8 @@ public:
     void set_minute_of_day(int p_minute);
     void sleep_to_dawn();
     Dictionary get_hud_summary() const;
+    Dictionary export_save() const;
+    bool import_save(const Dictionary& data);
 
 private:
     kanto::GameState state_;
