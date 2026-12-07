@@ -5,10 +5,11 @@ extends Control
 signal closed
 
 const DIR_NONE: int = 0
-const DIR_UP: int = 1
-const DIR_DOWN: int = 2
-const DIR_LEFT: int = 3
-const DIR_RIGHT: int = 4
+# The court is drawn clockwise: screen right is up a row in the rules grid.
+const DIR_RIGHT: int = 1
+const DIR_LEFT: int = 2
+const DIR_UP: int = 3
+const DIR_DOWN: int = 4
 
 @onready var _view: Control = $PatinteroView
 @onready var _tick_timer: Timer = $TickTimer
@@ -248,6 +249,8 @@ func _on_leave_pressed() -> void:
 	_tick_timer.stop()
 	_playing = false
 	closed.emit()
+	if get_tree().current_scene == self:
+		get_tree().quit()
 
 
 # ================================================================== overlays
@@ -277,16 +280,10 @@ func _build_defender_overlay() -> void:
 	panel.add_child(col)
 
 	var title: Label = Label.new()
-	title.text = "Pick Your Defender Line!"
+	title.text = "Choose your line"
 	title.theme_type_variation = &"Title"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
-
-	var sub: Label = Label.new()
-	sub.text = "Choose which chalk line you want to guard:"
-	sub.theme_type_variation = &"Hint"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(sub)
 
 	_defender_list = VBoxContainer.new()
 	_defender_list.add_theme_constant_override("separation", 8)
@@ -307,35 +304,13 @@ func _populate_defender_choices() -> void:
 	var choices: Array = _session.call("get_defender_choices")
 	for item: Variant in choices:
 		var c: Dictionary = item as Dictionary
-		var row_box: PanelContainer = PanelContainer.new()
-		row_box.theme_type_variation = &"Inset"
-		_defender_list.add_child(row_box)
-
-		var hbox: HBoxContainer = HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 12)
-		row_box.add_child(hbox)
-
-		var text_col: VBoxContainer = VBoxContainer.new()
-		text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		text_col.add_theme_constant_override("separation", 2)
-		hbox.add_child(text_col)
-
-		var name_lbl: Label = Label.new()
-		name_lbl.text = String(c.get("title", "Defender"))
-		name_lbl.theme_type_variation = &"Heading"
-		text_col.add_child(name_lbl)
-
-		var desc_lbl: Label = Label.new()
-		desc_lbl.text = String(c.get("description", ""))
-		desc_lbl.theme_type_variation = &"Hint"
-		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		text_col.add_child(desc_lbl)
-
 		var pick_btn: Button = Button.new()
-		pick_btn.text = "Pick"
-		pick_btn.custom_minimum_size = Vector2(96, 42)
+		pick_btn.text = "%s\n%s" % [c["title"], c["description"]]
+		pick_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pick_btn.custom_minimum_size = Vector2(540, 80)
+		pick_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		pick_btn.pressed.connect(_on_defender_picked.bind(int(c.get("index", 3))))
-		hbox.add_child(pick_btn)
+		_defender_list.add_child(pick_btn)
 
 		if _first_defender_btn == null:
 			_first_defender_btn = pick_btn

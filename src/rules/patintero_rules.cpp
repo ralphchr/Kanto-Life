@@ -71,11 +71,13 @@ void PatinteroRules::build_court_grid() {
 }
 
 void PatinteroRules::reset(PatinteroRole player_role, bool ice_candy_buff,
-                           int controlled_defender_index) {
+                           int controlled_defender_index, unsigned seed) {
     player_role_ = player_role;
     ice_candy_active_ = ice_candy_buff;
     outcome_ = PatinteroOutcome::Ongoing;
     elapsed_ms_ = 0;
+    rng_.seed(seed);
+    pending_input_ = PatinteroDir::None;
 
     controlled_attacker_index_ = 1;  // Middle attacker (ID 2)
     if (controlled_defender_index < 0 || controlled_defender_index >= kPatinteroDefenderCount) {
@@ -95,6 +97,7 @@ void PatinteroRules::reset(PatinteroRole player_role, bool ice_candy_buff,
         att.reached_top = false;
         att.finished = false;
         att.pause_ticks = 0;
+        att.rest_ticks = (player_role == PatinteroRole::Attacker && i == controlled_attacker_index_) ? 0 : i;
         att.lines_crossed = 0;
         attackers_[i] = att;
     }
@@ -126,6 +129,9 @@ void PatinteroRules::reset(PatinteroRole player_role, bool ice_candy_buff,
     center_def.min_coord = kPatinteroCenterMinRow;
     center_def.max_coord = kPatinteroCenterMaxRow;
     defenders_[3] = center_def;
+    for (int i = 0; i < kPatinteroDefenderCount; ++i) {
+        defenders_[i].rest_ticks = (player_role == PatinteroRole::Defender && i == controlled_defender_index_) ? 0 : i;
+    }
 }
 
 bool PatinteroRules::is_horizontal_line_row(int row) {
@@ -153,9 +159,12 @@ PatinteroTickEvents PatinteroRules::step_tick(PatinteroDir player_input) {
     }
 
     elapsed_ms_ += kPatinteroTickMs;
+    if (player_input != PatinteroDir::None) {
+        pending_input_ = player_input;
+    }
 
     // 1. Move attackers
-    move_attackers(player_input, events);
+    move_attackers(events);
 
     // 2. Check tags (prevents tile-swap phasing)
     check_tags(events);
@@ -177,7 +186,7 @@ PatinteroTickEvents PatinteroRules::step_tick(PatinteroDir player_input) {
     }
 
     // 3. Move defenders
-    move_defenders(player_input, events);
+    move_defenders(events);
 
     // 4. Check tags again after defender movement
     check_tags(events);
@@ -201,7 +210,7 @@ PatinteroTickEvents PatinteroRules::step_tick(PatinteroDir player_input, GameSta
     return events;
 }
 
-void PatinteroRules::move_attackers(PatinteroDir player_input, PatinteroTickEvents& events) {
+void PatinteroRules::move_attackers(PatinteroTickEvents& events) {
     for (int i = 0; i < kPatinteroAttackerCount; ++i) {
         PatinteroAttacker& att = attackers_[i];
         if (!att.alive) {
@@ -215,10 +224,16 @@ void PatinteroRules::move_attackers(PatinteroDir player_input, PatinteroTickEven
             continue;
         }
 
+        if (att.rest_ticks > 0) {
+            --att.rest_ticks;
+            att.anim = PatinteroAnimState::Idle;
+            continue;
+        }
         PatinteroDir dir = PatinteroDir::None;
         bool is_player = (player_role_ == PatinteroRole::Attacker && i == controlled_attacker_index_);
         if (is_player) {
-            dir = player_input;
+            dir = pending_input_;
+            pending_input_ = PatinteroDir::None;
         } else {
             dir = choose_attacker_ai_move(i);
         }
@@ -243,6 +258,7 @@ void PatinteroRules::move_attackers(PatinteroDir player_input, PatinteroTickEven
         att.row = next_row;
         att.col = next_col;
         att.facing = dir;
+        att.rest_ticks = is_player ? 1 : std::uniform_int_distribution<int>(1, 2)(rng_);
         events.any_moved = true;
 
         bool stepped_onto_line = (att.row != prev_row) && is_horizontal_line_row(att.row);
@@ -276,16 +292,25 @@ void PatinteroRules::move_attackers(PatinteroDir player_input, PatinteroTickEven
     }
 }
 
-void PatinteroRules::move_defenders(PatinteroDir player_input, PatinteroTickEvents& events) {
+void PatinteroRules::move_defenders(PatinteroTickEvents& events) {
     for (int j = 0; j < kPatinteroDefenderCount; ++j) {
+        PatinteroDefender& def = defenders_[j];
+        if (def.rest_ticks > 0) {
+            --def.rest_ticks;
+            def.anim = PatinteroAnimState::Idle;
+            continue;
+        }
         PatinteroDir dir = PatinteroDir::None;
-        if (player_role_ == PatinteroRole::Defender && j == controlled_defender_index_) {
-            dir = player_input;
+        bool is_player = player_role_ == PatinteroRole::Defender && j == controlled_defender_index_;
+        if (is_player) {
+            dir = pending_input_;
+            pending_input_ = PatinteroDir::None;
         } else {
             dir = choose_defender_ai_move(j);
         }
 
         if (try_move_defender(j, dir)) {
+            def.rest_ticks = is_player ? 1 : std::uniform_int_distribution<int>(1, 4)(rng_);
             events.any_moved = true;
             defenders_[j].anim = PatinteroAnimState::Walk;
         } else {
@@ -372,6 +397,7 @@ void PatinteroRules::switch_to_next_alive_attacker() {
         int candidate = (controlled_attacker_index_ + offset) % kPatinteroAttackerCount;
         if (attackers_[candidate].alive) {
             controlled_attacker_index_ = candidate;
+            pending_input_ = PatinteroDir::None;
             return;
         }
     }
@@ -433,35 +459,31 @@ PatinteroDir PatinteroRules::choose_attacker_ai_move(int attacker_index) const {
         return forward;
     }
 
-    // Sidestep away from the blocking defender, staying in bounds.
-    PatinteroDir primary = PatinteroDir::Left;
-    PatinteroDir secondary = PatinteroDir::Right;
-    if (blocker >= 0) {
-        const PatinteroDefender& def = defenders_[blocker];
-        if (att.col >= def.col) {
-            primary = PatinteroDir::Right;
-            secondary = PatinteroDir::Left;
-        } else {
-            primary = PatinteroDir::Left;
-            secondary = PatinteroDir::Right;
+    // Scan the current row for the nearest reachable opening on the next row.
+    // If neither side has an opening, wait for a guard or teammate to move.
+    int preferred = (att.id % 2 == 0) ? -1 : 1;
+    if (blocker >= 0 && att.col != defenders_[blocker].col) {
+        preferred = att.col < defenders_[blocker].col ? -1 : 1;
+    }
+    int directions[2] = {preferred, -preferred};
+    int best_distance = kPatinteroCols;
+    PatinteroDir best_move = PatinteroDir::None;
+    for (int side : directions) {
+        for (int distance = 1; distance < best_distance; ++distance) {
+            int col = att.col + side * distance;
+            if (!court_.in_bounds(att.row, col) || blocking_defender_for_tile(att.row, col) >= 0 ||
+                is_occupied_by_other_attacker(attacker_index, att.row, col)) {
+                break;
+            }
+            if (blocking_defender_for_tile(next_row, col) < 0 &&
+                !is_occupied_by_other_attacker(attacker_index, next_row, col)) {
+                best_distance = distance;
+                best_move = side < 0 ? PatinteroDir::Left : PatinteroDir::Right;
+                break;
+            }
         }
     }
-
-    PatinteroDir candidates[2] = {primary, secondary};
-    for (int k = 0; k < 2; ++k) {
-        int sdr = 0;
-        int sdc = 0;
-        dir_delta(candidates[k], sdr, sdc);
-        int sr = att.row + sdr;
-        int sc = att.col + sdc;
-        if (court_.in_bounds(sr, sc) &&
-            blocking_defender_for_tile(sr, sc) < 0 &&
-            !is_occupied_by_other_attacker(attacker_index, sr, sc)) {
-            return candidates[k];
-        }
-    }
-
-    return PatinteroDir::None;
+    return best_move;
 }
 
 int PatinteroRules::blocking_defender_for_tile(int row, int col) const {
@@ -562,6 +584,7 @@ void PatinteroRules::set_attacker_state(int index, int row, int col, bool reache
     attackers_[index].reached_top = reached_top;
     attackers_[index].alive = alive;
     attackers_[index].pause_ticks = 0;
+    attackers_[index].rest_ticks = 0;
     attackers_[index].finished = false;
     attackers_[index].anim = alive ? PatinteroAnimState::Idle : PatinteroAnimState::Tagged;
     if (reached_top) {

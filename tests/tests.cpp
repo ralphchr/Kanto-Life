@@ -512,6 +512,35 @@ static void test_patintero_movement_per_tick() {
 }
 
 static void test_patintero_rules() {
+    {
+        using Dir = kanto::PatinteroDir;
+        kanto::PatinteroRules match;
+        match.step_tick(Dir::Up);
+        CHECK(match.attacker(1).row == 11 && match.attacker(0).row == 11 && match.attacker(2).row == 12,
+              "Patintero responds on the first tick while AI runners start separately");
+        match.step_tick(Dir::Left);
+        CHECK(match.attacker(1).row == 11 && match.attacker(1).col == 3,
+              "Patintero player rests between steps");
+        match.step_tick(Dir::None);
+        CHECK(match.attacker(1).row == 11 && match.attacker(1).col == 2,
+              "Patintero keeps a tap received during the player's rest");
+
+        match.reset(kanto::PatinteroRole::Defender, false, 0);
+        match.step_tick(Dir::Right);
+        match.step_tick(Dir::Right);
+        CHECK(match.defender(0).col == 2, "Patintero controlled defender also rests between steps");
+        match.step_tick(Dir::Left);
+        CHECK(match.defender(0).col == 1, "Patintero latest direction replaces a waiting input");
+    }
+    {
+        kanto::PatinteroRules match;
+        match.reset(kanto::PatinteroRole::Defender, false, 0);
+        match.set_attacker_state(0, 10, 0);
+        match.set_defender_pos(2, 9, 0);
+        match.step_tick(kanto::PatinteroDir::None);
+        CHECK(match.attacker(0).row == 10 && match.attacker(0).col == 1,
+              "Patintero runner leaves the edge toward an open crossing");
+    }
     // 1. Defender line locking (row defender and center-column defender)
     {
         kanto::PatinteroRules r;
@@ -589,7 +618,7 @@ static void test_patintero_rules() {
         r.set_attacker_state(2, 12, 5, false, false);
         r.set_attacker_state(1, 12, 0, false, true);
 
-        for (int step = 0; step < 12; ++step) {
+        for (int tick = 0; tick < 24 && !r.attacker(1).reached_top; ++tick) {
             // Keep defenders pinned at col 6 so the path on col 0 stays clear.
             r.set_defender_pos(0, 3, 6);
             r.set_defender_pos(1, 6, 6);
@@ -599,7 +628,7 @@ static void test_patintero_rules() {
         CHECK(r.attacker(1).row == 0 && r.attacker(1).reached_top && r.lines_crossed_pips() == 3,
               "Patintero attacker reaches row 0 with Linya 3/3");
 
-        for (int step = 0; step < 12 && !r.is_over(); ++step) {
+        for (int tick = 0; tick < 24 && !r.is_over(); ++tick) {
             r.set_defender_pos(0, 3, 6);
             r.set_defender_pos(1, 6, 6);
             r.set_defender_pos(2, 9, 6);
@@ -654,9 +683,11 @@ static void test_patintero_rules() {
         no_buff.step_tick(kanto::PatinteroDir::Up);  // paused on row 9
         int row_during_pause = no_buff.attacker(1).row;
         no_buff.set_defender_pos(2, 9, 6);
+        no_buff.step_tick(kanto::PatinteroDir::Up);  // ordinary rest between steps
+        int row_after_rest = no_buff.attacker(1).row;
         no_buff.step_tick(kanto::PatinteroDir::Up);  // resumes: 9 -> 8
         int row_after_pause = no_buff.attacker(1).row;
-        CHECK(row_after_step_onto == 9 && row_during_pause == 9 && row_after_pause == 8,
+        CHECK(row_after_step_onto == 9 && row_during_pause == 9 && row_after_rest == 9 && row_after_pause == 8,
               "Patintero crossing pause holds attacker 1 tick on line row without Ice Candy");
 
         kanto::PatinteroRules with_buff;
@@ -668,7 +699,9 @@ static void test_patintero_rules() {
 
         with_buff.step_tick(kanto::PatinteroDir::Up);  // 10 -> 9 (no pause)
         with_buff.set_defender_pos(2, 9, 6);
-        with_buff.step_tick(kanto::PatinteroDir::Up);  // 9 -> 8 immediately
+        with_buff.step_tick(kanto::PatinteroDir::Up);  // ordinary rest only
+        CHECK(with_buff.attacker(1).row == 9, "Patintero Ice Candy keeps the normal walking pace");
+        with_buff.step_tick(kanto::PatinteroDir::Up);  // leaves one tick earlier
         CHECK(with_buff.attacker(1).row == 8 && with_buff.lines_crossed_pips() == 1,
               "Patintero Ice Candy buff skips crossing pause");
     }

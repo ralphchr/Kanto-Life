@@ -2,6 +2,7 @@
 #define KANTO_RULES_PATINTERO_RULES_H
 
 #include "../adt/fixed_array.h"
+#include <random>
 
 namespace kanto {
 
@@ -72,6 +73,7 @@ struct PatinteroAttacker {
     bool reached_top = false;
     bool finished = false;
     int pause_ticks = 0;
+    int rest_ticks = 0;
     int lines_crossed = 0;
 };
 
@@ -85,6 +87,7 @@ struct PatinteroDefender {
     int locked_coord = 3;
     int min_coord = 0;
     int max_coord = kPatinteroCols - 1;
+    int rest_ticks = 0;
 };
 
 struct PatinteroTickEvents {
@@ -108,7 +111,8 @@ public:
 
     // Resets the court, teams, timer and role for a new match.
     // controlled_defender_index: 0=Back(row 3), 1=Mid(row 6), 2=Front(row 9), 3=Center(col 3).
-    void reset(PatinteroRole player_role, bool ice_candy_buff, int controlled_defender_index = 3);
+    void reset(PatinteroRole player_role, bool ice_candy_buff, int controlled_defender_index = 3,
+               unsigned seed = 1);
 
     // Advances the match by one 150 ms tick:
     // move attackers -> check tags -> move defenders -> check tags -> win/timeout.
@@ -159,12 +163,14 @@ private:
     bool ice_candy_active_ = false;
     PatinteroOutcome outcome_ = PatinteroOutcome::Ongoing;
     int elapsed_ms_ = 0;
+    std::mt19937 rng_;
+    PatinteroDir pending_input_ = PatinteroDir::None;
     int controlled_attacker_index_ = 1;  // ID 2 (middle attacker)
     int controlled_defender_index_ = 3;  // ID 14 (center-column defender)
 
     void build_court_grid();
-    void move_attackers(PatinteroDir player_input, PatinteroTickEvents& events);
-    void move_defenders(PatinteroDir player_input, PatinteroTickEvents& events);
+    void move_attackers(PatinteroTickEvents& events);
+    void move_defenders(PatinteroTickEvents& events);
     void check_tags(PatinteroTickEvents& events);
     void switch_to_next_alive_attacker();
 

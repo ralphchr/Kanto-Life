@@ -80,9 +80,9 @@ Array PatinteroSession::get_defender_choices() const {
     };
     static const ChoiceSpec kChoices[kanto::kPatinteroDefenderCount] = {
         {3, 14, "Center Line (Patotot, Col 3)",
-         "Patrols up and down col 3 (rows 1-11) to tag runners crossing the center."},
+         "Move left and right along the middle of the court."},
         {2, 13, "Front Line (Row 9)",
-         "Guards the first chalk line right above the attackers' start zone."},
+         "Move up and down the first guard line near the start."},
         {1, 12, "Mid Line (Row 6)",
          "Holds the middle line and intercepts runners who slip past the front."},
         {0, 11, "Back Line (Row 3)",
@@ -115,7 +115,7 @@ Dictionary PatinteroSession::start_match(bool p_is_attacker, int p_defender_inde
     bool ice_candy = consume_ice_candy_buff();
     kanto::PatinteroRole role = p_is_attacker ? kanto::PatinteroRole::Attacker
                                               : kanto::PatinteroRole::Defender;
-    rules_.reset(role, ice_candy, p_defender_index);
+    rules_.reset(role, ice_candy, p_defender_index, std::random_device{}());
     last_paid_pesos_ = 0;
     last_result_text_ = "";
     return build_snapshot(nullptr);

@@ -9,7 +9,7 @@ signal again_pressed
 
 const Art := preload("res://scripts/art/patintero_art.gd")
 const TILE: int = 32
-const MOVE_TIME: float = 0.14  # one backend tick is 150 ms
+const MOVE_TIME: float = 0.25
 const FRAME_PAD: int = 6
 
 var _cols: int = 7
@@ -43,7 +43,7 @@ var _team_label: Label
 var _line_pips: TextureRect
 var _line_label: Label
 var _role_overlay: Control
-var _first_card: TextureButton
+var _first_card: Button
 var _result_overlay: Control
 var _banner: TextureRect
 var _result_text: Label
@@ -61,6 +61,7 @@ func _ready() -> void:
 	set_reward(20, 3)
 	_set_role(true)
 	build_court(7, 13, [3, 6, 9], 3)
+	resized.connect(_fit_court)
 	set_pips(3, 0, 0, 3)
 	if get_tree().current_scene == self:
 		show_role_select()
@@ -74,10 +75,18 @@ func build_court(cols: int, rows: int, line_rows: Array, center_col: int) -> voi
 	_rows = rows
 	for id: Variant in _sprites.keys():
 		remove_player(int(id))
-	_scale = minf(1.5, floorf((get_viewport_rect().size.y - 48.0) / (rows * TILE + FRAME_PAD * 2) * 4.0) / 4.0)
-	_scale = maxf(_scale, 1.0)
-	var px: Vector2 = Vector2(cols * TILE, rows * TILE)
 	_court_tex.texture = Art.court_texture(cols, rows, line_rows, center_col)
+	# Rotate the painted floor clockwise. Players and HUD remain upright.
+	_court_tex.rotation = PI / 2.0
+	_court_tex.position = Vector2(rows * TILE, 0)
+	_fit_court()
+
+
+func _fit_court() -> void:
+	var px := Vector2(_rows * TILE, _cols * TILE)
+	_hud.custom_minimum_size.x = maxf(290.0, size.x * 0.18)
+	var room := size - Vector2(_hud.get_combined_minimum_size().x + 64, 44)
+	_scale = maxf(0.1, minf(room.x / px.x, room.y / px.y))
 	_court_root.custom_minimum_size = px
 	_court_root.size = px
 	_court_root.scale = Vector2(_scale, _scale)
@@ -97,18 +106,25 @@ func place_player(id: int, team: StringName, col: int, row: int, facing: StringN
 		spr.sprite_frames = Art.character_frames(team, variation)
 		spr.set_meta(&"team", team)
 		spr.position = target
+		spr.scale = Vector2(1.12, 1.12)
 		_players.add_child(spr)
 		_sprites[id] = spr
-	elif spr.position != target:
+	elif spr.get_meta(&"tile_target", target) != target:
 		if _tweens.has(id) and (_tweens[id] as Tween).is_valid():
 			(_tweens[id] as Tween).kill()
 		var tween: Tween = create_tween()
 		tween.tween_property(spr, "position", target, MOVE_TIME)
 		tween.finished.connect(_settle.bind(id))
 		_tweens[id] = tween
-	spr.z_index = row * 2 + (0 if state == &"tagged" else 1)
+	spr.set_meta(&"tile_target", target)
+	spr.z_index = col * 2 + (0 if state == &"tagged" else 1)
 	_states[id] = state
-	_play(id, facing, state)
+	const SCREEN_FACING := {&"up": &"right", &"down": &"left", &"left": &"up", &"right": &"down"}
+	var pose := state
+	var movement: Tween = _tweens.get(id)
+	if pose == &"idle" and movement != null and movement.is_running():
+		pose = &"walk"
+	_play(id, SCREEN_FACING.get(facing, &"down"), pose)
 
 
 func remove_player(id: int) -> void:
@@ -119,7 +135,7 @@ func remove_player(id: int) -> void:
 	var spr: AnimatedSprite2D = _sprites.get(id)
 	if spr != null:
 		if _arrow.get_parent() == spr:
-			spr.remove_child(_arrow)
+			_arrow.reparent(_court_root, false)
 			_arrow.visible = false
 		spr.queue_free()
 	_sprites.erase(id)
@@ -185,10 +201,14 @@ func set_my_player(id: int) -> void:
 	var spr: AnimatedSprite2D = _sprites.get(id)
 	if spr == null:
 		return
+	var tile_target: Vector2 = spr.get_meta(&"tile_target")
+	_arrow.position = Vector2(0, 18 if tile_target.y < TILE else -19)
+	_arrow.flip_v = tile_target.y < TILE
+	if _arrow.get_parent() == spr:
+		return
 	if _arrow.get_parent() != null:
 		_arrow.get_parent().remove_child(_arrow)
 	spr.add_child(_arrow)
-	_arrow.position = Vector2(0, -19)
 	_arrow.visible = true
 
 
@@ -197,13 +217,14 @@ func show_dust(col: int, row: int) -> void:
 
 
 func show_finish_flash(row: int) -> void:
-	_play_once(Art.finish_flash_frames(_cols * TILE), Vector2(_cols * TILE / 2.0, row * TILE + 16), 150)
+	var center := Vector2(_cell_pos(0, row).x, _cols * TILE / 2.0)
+	_play_once(Art.finish_flash_frames(_cols * TILE), center, 150, PI / 2.0)
 
 
 ## Tile cursor for valid / blocked moves. Call hide_cursor() to remove.
 func show_cursor(col: int, row: int, valid: bool) -> void:
 	_cursor.texture = Art.cursor_texture(valid)
-	_cursor.position = Vector2(col * TILE + 16, row * TILE + 16)
+	_cursor.position = _cell_pos(col, row) + Vector2(0, 2)
 	_cursor.visible = true
 
 
@@ -245,7 +266,7 @@ func demo() -> void:
 # ================================================================== internals
 
 func _cell_pos(col: int, row: int) -> Vector2:
-	return Vector2(col * TILE + 16, row * TILE + 11)
+	return Vector2((_rows - 1 - row) * TILE + 16, col * TILE + 14)
 
 
 func _play(id: int, facing: StringName, state: StringName) -> void:
@@ -268,15 +289,16 @@ func _settle(id: int) -> void:
 	var spr: AnimatedSprite2D = _sprites.get(id)
 	if spr == null:
 		return
-	if _states.get(id) == &"walk":
+	if _states.get(id) in [&"walk", &"idle"]:
 		_states[id] = &"idle"
 		_play(id, spr.get_meta(&"facing", &"down"), &"idle")
 
 
-func _play_once(frames: SpriteFrames, pos: Vector2, z: int) -> void:
+func _play_once(frames: SpriteFrames, pos: Vector2, z: int, angle: float = 0.0) -> void:
 	var fx: AnimatedSprite2D = AnimatedSprite2D.new()
 	fx.sprite_frames = frames
 	fx.position = pos
+	fx.rotation = angle
 	fx.z_index = z
 	_fx.add_child(fx)
 	fx.animation_finished.connect(fx.queue_free)
@@ -314,7 +336,7 @@ func _set_role(attacker: bool) -> void:
 	_is_attacker = attacker
 	_badge.texture = Art.role_badge(attacker)
 	_role_label.text = "ATTACKER" if attacker else "DEFENDER"
-	_role_hint.text = "Cross all 3 lines and get back!" if attacker else "Guard the lines and tag them!"
+	_role_hint.text = "Reach the right end, then return left." if attacker else "Stay on your line and tag the runners."
 
 
 func _build_background() -> void:
@@ -340,6 +362,7 @@ func _build_layout() -> void:
 	center.add_child(row)
 
 	_holder = Control.new()
+	_holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_holder)
 	var shadow: ColorRect = ColorRect.new()
 	shadow.color = Color(KantoTheme.INK, 0.45)
@@ -373,6 +396,7 @@ func _build_layout() -> void:
 	_arrow.texture = Art.player_arrow()
 	_arrow.visible = false
 	_arrow.z_index = 120
+	_court_root.add_child(_arrow)
 	var bob: Tween = create_tween().set_loops()
 	bob.tween_property(_arrow, "offset", Vector2(0, -3), 0.35)
 	bob.tween_property(_arrow, "offset", Vector2(0, 0), 0.35)
@@ -458,7 +482,7 @@ func _build_layout() -> void:
 	col.add_child(spacer)
 	var leave: Button = Button.new()
 	leave.theme_type_variation = &"TealButton"
-	leave.text = "Umalis"
+	leave.text = "Leave court"
 	leave.icon = Art.whistle_icon(2)
 	leave.pressed.connect(func() -> void: leave_pressed.emit())
 	col.add_child(leave)
@@ -487,49 +511,31 @@ func _build_role_overlay() -> void:
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
 	panel.add_child(col)
-	var head: Label = _label("Pick a Role!", &"Title")
+	var head: Label = _label("Choose your role", &"Title")
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(head)
-	var sub: Label = _label("Patintero: cross the lines or guard them", &"Hint")
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(sub)
 	var cards: HBoxContainer = HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 28)
 	col.add_child(cards)
 	for attacker: bool in [true, false]:
-		var card_col: VBoxContainer = VBoxContainer.new()
-		card_col.add_theme_constant_override("separation", 8)
-		cards.add_child(card_col)
-		var card: TextureButton = TextureButton.new()
-		card.texture_normal = Art.role_card(attacker)
+		var card := Button.new()
+		card.custom_minimum_size = Vector2(280, 340)
+		card.icon = Art.role_card(attacker)
+		card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card.text = "Run across and back" if attacker else "Guard a chalk line"
+		card.accessibility_name = "Play as attacker" if attacker else "Play as defender"
 		card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		card.focus_mode = Control.FOCUS_ALL
-		card.mouse_entered.connect(card.grab_focus)
-		card.focus_entered.connect(_pop.bind(card, true))
-		card.focus_exited.connect(_pop.bind(card, false))
 		card.pressed.connect(_choose.bind(attacker))
-		card.pivot_offset = card.texture_normal.get_size() / 2.0
-		card_col.add_child(card)
+		cards.add_child(card)
 		if attacker:
 			_first_card = card
-		var desc: Label = _label("Cross all 3 lines,\nthen get back!" if attacker else "Guard the lines,\ntag the runners!", &"Hint")
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.custom_minimum_size = Vector2(208, 0)
-		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card_col.add_child(desc)
-		var button: Button = Button.new()
-		button.text = "Play as Attacker" if attacker else "Play as Defender"
-		button.pressed.connect(_choose.bind(attacker))
-		card_col.add_child(button)
 	var back: Button = Button.new()
 	back.theme_type_variation = &"TealButton"
-	back.text = "Umalis"
+	back.text = "Leave court"
 	back.pressed.connect(func() -> void: leave_pressed.emit())
 	col.add_child(back)
-
-
-func _pop(card: TextureButton, up: bool) -> void:
-	card.modulate = Color(1.12, 1.12, 1.12) if up else Color.WHITE
 
 
 func _choose(attacker: bool) -> void:
@@ -569,7 +575,7 @@ func _build_result_overlay() -> void:
 	buttons.add_child(_again_button)
 	var leave: Button = Button.new()
 	leave.theme_type_variation = &"TealButton"
-	leave.text = "Umalis"
+	leave.text = "Leave court"
 	leave.custom_minimum_size = Vector2(150, 0)
 	leave.pressed.connect(func() -> void: leave_pressed.emit())
 	buttons.add_child(leave)
