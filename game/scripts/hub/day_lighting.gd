@@ -65,8 +65,8 @@ func _grade(env: Environment) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 4.0
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.12
-	env.adjustment_saturation = 1.22
+	env.adjustment_contrast = 1.0
+	env.adjustment_saturation = 0.95
 	env.ssao_radius = 1.1
 	env.ssao_intensity = 2.0
 	env.ssao_power = 1.6

@@ -124,7 +124,7 @@ Bells and glockenspiel, soft pad, sleigh-bell shakers, music-box feel at night. 
 
 ## Street render pass
 
-- **Look:** `DayLighting._grade()` sets the film tone curve, a little more contrast and color, and stronger ambient occlusion in the corners. The sun is a bit lower at noon and wider (`light_angular_distance`), so shadows are longer and softer.
+- **Look:** `DayLighting._grade()` sets the film tone curve, neutral contrast and slightly muted color, and stronger ambient occlusion in the corners. The sun is a bit lower at noon and wider (`light_angular_distance`), so shadows are longer and softer.
 - **Wear:** `game/scripts/hub/street_grime.gd` paints dirt over the plain tiles with flat quads: grime at the foot of the walls, dark gutters, tire tracks, oil stains, tar patches, two manholes. No collision, no depth writes.
 - **Motion:** `game/scripts/hub/street_motion.gd` has steam rising from the karinderya pots and a few leaves drifting past the player (CPU particles, about 30 quads). The player also breathes a little when standing still (`HubPlayer._breathe`).
 - No new lights. Measured on the hub with real input: 7.9 to 8.4 ms per frame, p99 about 12 ms.
