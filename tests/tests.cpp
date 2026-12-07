@@ -6,6 +6,7 @@
 #include "../src/adt/stack.h"
 #include "../src/adt/vector.h"
 #include "../src/rules/game_state.h"
+#include "../src/rules/bunot_rules.h"
 #include "../src/rules/pogs_album.h"
 #include "../src/rules/pogs_catalogue.h"
 #include "../src/rules/pogs_opponents.h"
@@ -613,6 +614,110 @@ static void test_rain_schedule() {
     CHECK(all_single_shower, "Every rainy day has exactly one deterministic shower");
 }
 
+static void test_bunot_rules() {
+    using namespace kanto;
+    GameState state;
+    state.earn(1000);
+    BunotGame game(state, 123u);
+    const int expected[6] = {10, 8, 5, 4, 2, 1};
+    bool full_board = game.board_number() == 1;
+    for (int i = 0; i < 6; ++i) {
+        full_board = full_board && game.prizes_left(static_cast<PrizeKind>(i)) == expected[i];
+    }
+    CHECK(full_board, "Bunot starts with the exact 30-paper prize distribution");
+    const int start_money = state.pesos();
+    CHECK(game.draw(-1).error == DrawError::InvalidSlot && game.draw(30).error == DrawError::InvalidSlot &&
+          state.pesos() == start_money, "Bunot invalid slots do not charge the player");
+    bool seen[31]{};
+    int counts[6]{};
+    int legendary = 0;
+    bool unique = true;
+    bool rewards_match = true;
+    bool counts_match = true;
+    bool reset_at_end = true;
+    for (int slot = 0; slot < 30; ++slot) {
+        const int money = state.pesos();
+        const int candy = state.item_count("candy");
+        const int bag_size = state.bag().size();
+        const DrawResult result = game.draw(slot);
+        if (!result.ok || result.number < 1 || result.number > 30 || seen[result.number]) {
+            unique = false;
+            continue;
+        }
+        seen[result.number] = true;
+        const int kind = static_cast<int>(result.prize.kind);
+        ++counts[kind];
+        const int cash_prize = result.prize.kind == PrizeKind::Peso5 ? 5 : 0;
+        rewards_match = rewards_match && state.pesos() == money - 5 + cash_prize &&
+            state.item_count("candy") == candy + (result.prize.kind == PrizeKind::Candy ? 1 : 0) &&
+            state.bag().size() == bag_size + result.pog_count;
+        const int expected_pogs = result.prize.kind == PrizeKind::BlindPack ? 3 :
+            (result.prize.kind == PrizeKind::RarePog || result.prize.kind == PrizeKind::LegendaryPog ? 1 : 0);
+        rewards_match = rewards_match && result.pog_count == expected_pogs;
+        for (int i = 0; i < result.pog_count; ++i) {
+            rewards_match = rewards_match && is_valid_pog_id(result.design_ids[i]) &&
+                state.bag()[bag_size + i] == result.design_ids[i] && state.album_has(result.design_ids[i]);
+            if (result.prize.kind == PrizeKind::RarePog) {
+                rewards_match = rewards_match && get_pog_design(result.design_ids[i]).rarity == PogRarity::Rare;
+            }
+        }
+        if (result.prize.kind == PrizeKind::LegendaryPog) legendary = result.design_ids[0];
+        reset_at_end = reset_at_end && result.new_board == (slot == 29);
+        if (slot < 29) {
+            for (int i = 0; i < 6; ++i) {
+                counts_match = counts_match && game.prizes_left(static_cast<PrizeKind>(i)) == expected[i] - counts[i];
+            }
+            const int after_money = state.pesos();
+            CHECK(game.slot_removed(slot) && game.draw(slot).error == DrawError::SlotAlreadyOpen &&
+                  state.pesos() == after_money, "Bunot already-open paper cannot be bought twice");
+        }
+    }
+    CHECK(unique, "Bunot 30 draws reveal all 30 distinct numbers");
+    bool exact_prizes = true;
+    for (int i = 0; i < 6; ++i) exact_prizes = exact_prizes && counts[i] == expected[i];
+    CHECK(exact_prizes && counts_match, "Bunot prize counts and remaining counts match every draw");
+    CHECK(rewards_match, "Bunot charges P5 and awards candy, cash, pogs and album stamps correctly");
+    CHECK(reset_at_end && game.board_number() == 2 && !game.slot_removed(0),
+          "Bunot starts a fresh board exactly after the thirtieth draw");
+    int next_legendary = 0;
+    for (int slot = 0; slot < 30; ++slot) {
+        const DrawResult result = game.draw(slot);
+        if (result.prize.kind == PrizeKind::LegendaryPog) next_legendary = result.design_ids[0];
+    }
+    CHECK(legendary == 29 && next_legendary == 30 && game.board_number() == 3,
+          "Bunot legendary designs alternate between boards");
+
+    GameState poor;
+    poor.spend(50);
+    BunotGame poor_game(poor, 123u);
+    CHECK(poor_game.draw(0).error == DrawError::NotEnoughPesos && !poor_game.slot_removed(0) &&
+          poor_game.prizes_left(PrizeKind::Nothing) == 10 && poor.bag().size() == 10,
+          "Bunot unaffordable draw leaves the board and rewards unchanged");
+    poor.earn(5);
+    GameState control;
+    control.spend(45);
+    BunotGame control_game(control, 123u);
+    const DrawResult after_failure = poor_game.draw(0);
+    const DrawResult clean = control_game.draw(0);
+    CHECK(after_failure.ok && after_failure.number == clean.number && poor.pesos() == control.pesos(),
+          "Bunot exact P5 balance works and failed draws do not consume randomness");
+
+    GameState first, second;
+    first.earn(1000); second.earn(1000);
+    BunotGame a(first, 987u), b(second, 987u);
+    bool same = true;
+    for (int i = 0; i < 60; ++i) {
+        const DrawResult left = a.draw(i % 30), right = b.draw(i % 30);
+        same = same && left.number == right.number && left.prize.kind == right.prize.kind &&
+            left.pog_count == right.pog_count;
+        for (int j = 0; j < left.pog_count; ++j) same = same && left.design_ids[j] == right.design_ids[j];
+    }
+    CHECK(same, "Bunot same seed repeats boards and prizes across two boards");
+    BunotGame reopened(poor, 999u);
+    CHECK(reopened.slot_removed(0) && reopened.draw(0).error == DrawError::SlotAlreadyOpen,
+          "Bunot reopening with the same GameState preserves removed papers");
+}
+
 static void test_fixed_array() {
     kanto::FixedArray<int> arr(30, -1);
     CHECK(arr.size() == 30 && arr[0] == -1 && arr[29] == -1,
@@ -704,6 +809,7 @@ int main() {
     test_clock_and_night();
     test_december_calendar();
     test_rain_schedule();
+    test_bunot_rules();
     test_fixed_array();
     test_grid();
 
