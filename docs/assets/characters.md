@@ -27,6 +27,7 @@ All character sprites use `PixelShade` hue-shifted 5-step color ramps, top-left 
 - `bottom_style`: `0` shorts, `1` pants, `2` skirt, `3` rolled_shorts
 - `shoe_style`: `0` sneakers, `1` tsinelas, `2` untied, `3` bare
 - `accessory`: `&""`, `&"backpack"`, `&"backward_cap"`, `&"slammer_necklace"`, `&"hair_tie"`, `&"towel"`, `&"fan"`, `&"mug"`, `&"salakot"`, `&"headphones"`, `&"market_bag"`, `&"ice_candy"`, `&"kite"`
+- `festive`: Christmas-break dressing drawn on top of the accessory: `&""`, `&"santa"` (hat), `&"reindeer"` (antler headband), `&"scarf"`, `&"sampaguita"` (flower garland), `&"tinsel"`, `&"apron"` (mom's festive apron). Every preset has one; the silhouettes stay distinct.
 - `idle_quirk`: `0` breathe, `1` bounce, `2` arms_crossed, `3` lean_back, `4` kick
 
 ## How to Add a New Character in 3 Steps
@@ -34,3 +35,15 @@ All character sprites use `PixelShade` hue-shifted 5-step color ramps, top-left 
 1. Add a `match` branch in `PixelSprites.preset_look(id)` returning a `CharacterLook` with distinct `hair_style`, `outfit_style`, and `accessory`.
 2. Add `id` to `IDS` in `game/scripts/assets/character_gallery.gd` and verify it in `character_gallery.tscn` (1x, 4x, night, and Silhouette Test).
 3. Spawn it in your scene via `PixelSprites.character_frames(PixelSprites.preset_look(&"your_id"))`.
+
+## Christmas street people (`XmasCarolers`, `game/scripts/hub/xmas_carolers.gd`)
+
+Decoration only (no collision, nothing to talk to). Shown by the clock through the group `xmas_street`:
+
+| Who | When | Where |
+|---|---|---|
+| 3 carolers (santa hats, reindeer band), one shakes a tin-can tambourine, music notes float up | 17:45 to 20:30 | right of the store |
+| Neighbor on a ladder hanging lights | 14:30 to 18:00 | left of the store |
+| Kid with a sparkler | 19:30 to 22:30 | in front of the waiting shed |
+
+Sounds (all synthesized in `SfxWorld`, quiet, louder when the player is near the carolers): `xmas_caroling` (humming "la" and "oh", an original tune, no words), `xmas_tambourine`, `xmas_sparkler`.

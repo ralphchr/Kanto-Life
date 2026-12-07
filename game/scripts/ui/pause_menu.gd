@@ -60,9 +60,9 @@ func _sfx(id: StringName) -> void:
 func _make_pause_btn(stem: String, y_pos: int, on_press: Callable) -> TextureButton:
 	var b := TextureButton.new()
 	b.texture_normal = load(PAUSE_DIR + "btn_%s_normal.png" % stem) as Texture2D
-	b.texture_hover = load(PAUSE_DIR + "btn_%s_hover.png" % stem) as Texture2D
-	b.texture_focused = load(PAUSE_DIR + "btn_%s_hover.png" % stem) as Texture2D
-	b.texture_pressed = load(PAUSE_DIR + "btn_%s_pressed.png" % stem) as Texture2D
+	b.texture_hover = XmasUiArt.glow_texture(load(PAUSE_DIR + "btn_%s_hover.png" % stem) as Texture2D)
+	b.texture_focused = XmasUiArt.glow_texture(load(PAUSE_DIR + "btn_%s_hover.png" % stem) as Texture2D)
+	b.texture_pressed = XmasUiArt.glow_texture(load(PAUSE_DIR + "btn_%s_pressed.png" % stem) as Texture2D, XmasArt.DEEP_GOLD)
 	b.stretch_mode = TextureButton.STRETCH_KEEP
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -99,6 +99,7 @@ func _build_main() -> Control:
 	page.position = Vector2(619, 159)
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(page)
+	XmasFrame.attach(root, Rect2(620.0, 160.0, 680.0, 746.0))
 
 	var title := TextureRect.new()
 	title.texture = load(PAUSE_DIR + "pause_title.png") as Texture2D

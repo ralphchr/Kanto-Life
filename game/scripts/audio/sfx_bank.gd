@@ -77,7 +77,7 @@ const VARIANTS: Dictionary = {
 }
 const _PITCHES: Array[float] = [1.0, 1.05, 0.95, 1.09]
 ## Per-id level offsets in dB on top of the category target (the whistles are meant to be soft).
-const _OFFSET: Dictionary = {&"pat_whistle_start": -3.0, &"pat_whistle_end": -3.0}
+const _OFFSET: Dictionary = {&"pat_whistle_start": -3.0, &"pat_whistle_end": -3.0, &"xmas_caroling": -7.0, &"xmas_tambourine": -8.0, &"xmas_sparkler": -9.0, &"xmas_far_carol": -10.0, &"xmas_radio": -11.0, &"xmas_firecracker": -9.0, &"xmas_chime": -9.0}
 
 static var _all: Array[StringName] = []
 
@@ -138,9 +138,9 @@ static func _length(id: StringName) -> float:
 			return 0.06
 		&"store_pick", &"bunot_pick", &"pat_cross_line", &"pogs_rps_pick", &"pogs_aim_lock":
 			return 0.16
-		&"ui_cancel", &"ui_open", &"ui_close", &"ui_page", &"ui_toast", &"store_undo", &"pat_dash", &"pat_tag", &"pogs_power_lock":
+		&"ui_cancel", &"ui_close", &"ui_page", &"ui_toast", &"store_undo", &"pat_dash", &"pat_tag", &"pogs_power_lock":
 			return 0.26
-		&"ui_error", &"ui_coin", &"store_coin", &"store_out_of_stock", &"pila_singit", &"pogs_rps_reveal", &"album_stamp":
+		&"ui_open", &"ui_error", &"ui_coin", &"store_coin", &"store_out_of_stock", &"pila_singit", &"pogs_rps_reveal", &"album_stamp":
 			return 0.5
 		&"transition_flash", &"store_bag", &"pat_whistle_start", &"pat_whistle_end", &"bunot_unfold", &"bunot_win_small":
 			return 0.6
@@ -320,8 +320,9 @@ static func _sound(id: StringName, b: PackedFloat32Array) -> void:
 			_tone(b, 0.0, 0.07, 700.0, 650.0, 2, 0.6, 0.06)
 			_tone(b, 0.07, 0.15, 500.0, 420.0, 2, 0.6, 0.08)
 		&"ui_open":
-			_tone(b, 0.0, 0.14, 400.0, 1000.0, 2, 0.5, 0.2)
-			_noise(b, 0.0, 0.14, 0.15, 0.2, 0.3, 0.7, true)
+			# a soft two-note bell instead of the old whoosh
+			_bell(b, 0.0, 784.0, 0.5, 0.06)
+			_bell(b, 0.07, 1175.0, 0.4, 0.07)
 		&"ui_close":
 			_tone(b, 0.0, 0.14, 1000.0, 400.0, 2, 0.5, 0.2)
 			_noise(b, 0.0, 0.14, 0.15, 0.2, 0.7, 0.3, true)

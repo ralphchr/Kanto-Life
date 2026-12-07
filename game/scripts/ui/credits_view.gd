@@ -31,12 +31,13 @@ func _ready() -> void:
 	# Draw order: page first, then title, then everything else
 	_add_tex(CREDITS_DIR + "credits_page.png", 390, 39)
 	_add_tex(CREDITS_DIR + "credits_title.png", 790, 25)
+	XmasFrame.attach(self, Rect2(390.0, 40.0, 1140.0, 989.0))
 
 	_add_tex(CREDITS_DIR + "label_group.png", 910, 175)
 	_make_label("RCB Collectibles", 838, 254, 304, 39, f_bold, 39, COL_INK, HORIZONTAL_ALIGNMENT_CENTER)
 
 	_add_tex(CREDITS_DIR + "label_code_art_sound.png", 790, 311)
-	_make_wrapped("Made with all our creativity, our nostalgia, and the wish to be kids again, just one more summer on the kanto.", 585, 390, 810, 78, f_atk, 27, COL_BLUE)
+	_make_wrapped("Made with all our creativity, our nostalgia, and the wish to be kids again, just one more Christmas break on the kanto.", 585, 390, 810, 78, f_atk, 27, COL_BLUE)
 
 	_add_tex(CREDITS_DIR + "label_fonts.png", 911, 487)
 	_make_wrapped("Jersey 10, Bungee, Atkinson Hyperlegible, and Pixelify Kanto (modified from Pixelify Sans). All under the SIL Open Font License.", 585, 566, 810, 78, f_atk, 27, COL_BLUE)
@@ -54,9 +55,9 @@ func _ready() -> void:
 	_back_btn.position = Vector2(868 - 11, 906 - 12)
 	_back_btn.size = Vector2(337, 112)
 	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
-	_back_btn.texture_hover = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
-	_back_btn.texture_focused = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
-	_back_btn.texture_pressed = load(SHARED_DIR + "btn_back_pressed.png") as Texture2D
+	_back_btn.texture_hover = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_hover.png") as Texture2D)
+	_back_btn.texture_focused = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_hover.png") as Texture2D)
+	_back_btn.texture_pressed = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_pressed.png") as Texture2D, XmasArt.DEEP_GOLD)
 	_back_btn.stretch_mode = TextureButton.STRETCH_KEEP
 	_back_btn.focus_mode = Control.FOCUS_ALL
 	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

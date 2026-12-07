@@ -1,10 +1,15 @@
 #include "kanto_game_state.h"
 
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/array.hpp>
+#include <cmath>
+#include <limits>
 
 namespace godot {
 
 void KantoGameState::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("export_save"), &KantoGameState::export_save);
+    ClassDB::bind_method(D_METHOD("import_save", "data"), &KantoGameState::import_save);
     ClassDB::bind_method(D_METHOD("get_pesos"), &KantoGameState::get_pesos);
     ClassDB::bind_method(D_METHOD("get_bag_count"), &KantoGameState::get_bag_count);
     ClassDB::bind_method(D_METHOD("get_album_count"), &KantoGameState::get_album_count);
@@ -148,6 +153,7 @@ Dictionary KantoGameState::get_hud_summary() const {
     d["bag_count"] = state_.bag().size();
     d["album_count"] = state_.album_count();
     d["day"] = state_.day();
+    d["date"] = String(state_.date_label().c_str());
     d["time_of_day"] = state_.time_of_day();
     d["minute_of_day"] = state_.minute_of_day();
     d["is_night"] = state_.is_night();
@@ -156,6 +162,150 @@ Dictionary KantoGameState::get_hud_summary() const {
     d["overcast_amount"] = state_.overcast_amount();
     d["curfew_reached"] = state_.curfew_reached();
     return d;
+}
+
+namespace {
+Array save_ids(const kanto::Vector<int>& ids) {
+    Array result;
+    for (int i = 0; i < ids.size(); ++i) result.push_back(ids[i]);
+    return result;
+}
+
+Array save_events(const kanto::Vector<kanto::Event>& events) {
+    Array result;
+    for (int i = 0; i < events.size(); ++i) {
+        Dictionary entry;
+        entry["time"] = events[i].time;
+        entry["kind"] = static_cast<int>(events[i].kind);
+        entry["number"] = events[i].number;
+        result.push_back(entry);
+    }
+    return result;
+}
+
+// JSON represents numbers as floats, so accept only exact, in-range integers.
+bool read_int(const Variant& value, int& out) {
+    if (value.get_type() != Variant::INT && value.get_type() != Variant::FLOAT) return false;
+    const double number = static_cast<double>(value);
+    if (!std::isfinite(number) || std::floor(number) != number ||
+        number < std::numeric_limits<int>::min() || number > std::numeric_limits<int>::max()) return false;
+    out = static_cast<int>(number);
+    return true;
+}
+
+bool read_number(const Variant& value, double& out) {
+    if (value.get_type() != Variant::INT && value.get_type() != Variant::FLOAT) return false;
+    out = static_cast<double>(value);
+    return std::isfinite(out);
+}
+
+bool read_bool(const Variant& value, bool& out) {
+    if (value.get_type() != Variant::BOOL) return false;
+    out = static_cast<bool>(value);
+    return true;
+}
+
+bool read_ids(const Variant& value, kanto::Vector<int>& out) {
+    if (value.get_type() != Variant::ARRAY) return false;
+    const Array entries = value;
+    for (int i = 0; i < entries.size(); ++i) {
+        int id = 0;
+        if (!read_int(entries[i], id)) return false;
+        out.push_back(id);
+    }
+    return true;
+}
+
+bool read_events(const Variant& value, kanto::Vector<kanto::Event>& out) {
+    if (value.get_type() != Variant::ARRAY) return false;
+    const Array entries = value;
+    for (int i = 0; i < entries.size(); ++i) {
+        if (entries[i].get_type() != Variant::DICTIONARY) return false;
+        const Dictionary entry = entries[i];
+        kanto::Event event;
+        int kind = 0;
+        if (!read_number(entry.get("time", Variant()), event.time) ||
+            !read_int(entry.get("kind", Variant()), kind) || kind < 0 || kind > 2 ||
+            !read_int(entry.get("number", Variant()), event.number)) return false;
+        event.kind = static_cast<kanto::EventKind>(kind);
+        out.push_back(event);
+    }
+    return true;
+}
+}  // namespace
+
+Dictionary KantoGameState::export_save() const {
+    const kanto::SaveData data = state_.export_state();
+    Dictionary result;
+    result["version"] = data.version;
+    result["pesos"] = data.pesos;
+    result["day"] = data.day;
+    result["time_of_day"] = data.time_of_day;
+    result["patintero_wins_today"] = data.patintero_wins_today;
+    result["bag"] = save_ids(data.bag);
+    result["album"] = save_ids(data.album);
+    result["betting_history"] = save_ids(data.betting_history);
+    Array items;
+    for (int i = 0; i < data.items.size(); ++i) {
+        Dictionary item;
+        item["id"] = String(data.items[i].id.c_str());
+        item["qty"] = data.items[i].qty;
+        items.push_back(item);
+    }
+    result["items"] = items;
+    Array opponents;
+    for (int i = 0; i < kanto::kOpponentCount; ++i) opponents.push_back(save_ids(data.opponent_bags[i]));
+    result["opponent_bags"] = opponents;
+    Array buffs;
+    for (bool active : data.buffs) buffs.push_back(active);
+    result["buffs"] = buffs;
+    result["curfew_triggered_today"] = data.curfew_triggered_today;
+    result["curfew_pending"] = data.curfew_pending;
+    result["elapsed_seconds"] = data.elapsed_seconds;
+    result["scheduled_events"] = save_events(data.scheduled_events);
+    result["pending_events"] = save_events(data.pending_events);
+    return result;
+}
+
+bool KantoGameState::import_save(const Dictionary& input) {
+    kanto::SaveData data;
+    double time = 0.0;
+    if (!read_int(input.get("version", Variant()), data.version) ||
+        !read_int(input.get("pesos", Variant()), data.pesos) ||
+        !read_int(input.get("day", Variant()), data.day) ||
+        !read_number(input.get("time_of_day", Variant()), time) ||
+        !read_int(input.get("patintero_wins_today", Variant()), data.patintero_wins_today) ||
+        !read_ids(input.get("bag", Variant()), data.bag) ||
+        !read_ids(input.get("album", Variant()), data.album) ||
+        !read_ids(input.get("betting_history", Variant()), data.betting_history) ||
+        !read_bool(input.get("curfew_triggered_today", Variant()), data.curfew_triggered_today) ||
+        !read_bool(input.get("curfew_pending", Variant()), data.curfew_pending) ||
+        !read_number(input.get("elapsed_seconds", Variant()), data.elapsed_seconds) ||
+        !read_events(input.get("scheduled_events", Variant()), data.scheduled_events) ||
+        !read_events(input.get("pending_events", Variant()), data.pending_events)) return false;
+    data.time_of_day = static_cast<float>(time);
+    if (!input.has("items") || input["items"].get_type() != Variant::ARRAY ||
+        !input.has("opponent_bags") || input["opponent_bags"].get_type() != Variant::ARRAY ||
+        !input.has("buffs") || input["buffs"].get_type() != Variant::ARRAY) return false;
+    const Array items = input["items"];
+    for (int i = 0; i < items.size(); ++i) {
+        if (items[i].get_type() != Variant::DICTIONARY) return false;
+        const Dictionary entry = items[i];
+        kanto::SavedItem item;
+        if (!entry.has("id") || entry["id"].get_type() != Variant::STRING ||
+            !read_int(entry.get("qty", Variant()), item.qty)) return false;
+        const String id = entry["id"];
+        item.id = id.utf8().get_data();
+        data.items.push_back(item);
+    }
+    const Array opponents = input["opponent_bags"];
+    const Array buffs = input["buffs"];
+    if (opponents.size() != kanto::kOpponentCount || buffs.size() != 2) return false;
+    for (int i = 0; i < kanto::kOpponentCount; ++i) {
+        if (!read_ids(opponents[i], data.opponent_bags[i])) return false;
+    }
+    for (int i = 0; i < 2; ++i) if (!read_bool(buffs[i], data.buffs[i])) return false;
+    return state_.import_state(data);
 }
 
 }  // namespace godot

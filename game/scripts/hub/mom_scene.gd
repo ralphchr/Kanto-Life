@@ -25,7 +25,7 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 	SoundBank.duck_music(-10.0, 5.0)
 	_play_mom_sting()
 	_build_banner()
-	_set_line("Mom: There you are! Do you know what time it is?")
+	_set_line("Mom: There you are! It's late, and Noche Buena prep starts early.")
 
 	var start_x: float = -17.5 if player.global_position.x < 0.0 else 17.5
 	var start_pos := Vector3(start_x, 0.0, player.global_position.z)
@@ -37,9 +37,9 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 	await _walk_mom_to(meet_pos, 5.5)
 
 	# 2. Mom grabs the player and drags them toward Bahay.
-	_set_line("Mom: Bed. Now.")
+	_set_line("Mom: Bed. Now. The parols will still be here tomorrow.")
 	await _wait_skippable(0.75)
-	_set_line("Kid: Five more minutes...")
+	_set_line("Kid: Five more minutes of the lights...")
 
 	var door_pos := Vector3(bahay_pos.x, 0.0, bahay_pos.z + 0.4)
 	await _walk_pair_to(player, door_pos, 3.6)
@@ -49,7 +49,7 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 		_ui_layer.visible = false
 	SoundBank.play_sfx(&"sleep_chime", hub)
 	var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
-	await fx.play_in(&"fade", "A new day!")
+	await fx.play_in(&"fade", "Pasko is almost here!")
 
 	if is_instance_valid(_mom_sprite):
 		_mom_sprite.queue_free()
@@ -71,7 +71,7 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 	_skip = false
 	if is_instance_valid(_ui_layer):
 		_ui_layer.visible = true
-	_set_line("Mom: Good morning. No more staying out late, okay?")
+	_set_line("Mom: Good morning! Pasko is almost here, so no more staying out late, okay?")
 	await _wait_skippable(1.8)
 
 	if is_instance_valid(_ui_layer):

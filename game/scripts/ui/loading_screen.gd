@@ -5,11 +5,13 @@ extends CanvasLayer
 
 const TIPS: Array[String] = [
 	"Tip: Flip a pog to keep your turn — chain slams to sweep the stack!",
-	"Tip: Visit the Sari-Sari Store for heavier Bigat and wider Gilid slammers.",
+	"Tip: The Sari-Sari Store has heavier Bigat and wider Gilid slammers.",
 	"Tip: Bunot-Bunot is the only place to pull the 2 legendary pogs.",
 	"Tip: Win Patintero rounds at the chalk court for P20 each.",
-	"Tip: Watch the clock — head home to Bahay when night falls!",
+	"Tip: The parols light up at dusk. Head home to Bahay when night falls!",
 ]
+
+const WARM_LINE: String = "Christmas break has begun. The whole street is lit up. What will you do today?"
 
 const BANDERITAS_COLORS: Array[Color] = [
 	Color("d9453a"), Color("f2c14e"), Color("3aa6a0"), Color("f08a4b"), Color("f6e7c8"),
@@ -39,10 +41,10 @@ class _BackdropDraw extends Control:
 	func _draw() -> void:
 		var w: float = size.x
 		var h: float = size.y
-		# Warm kanto dusk sky bands
-		draw_rect(Rect2(0.0, 0.0, w, h), Color("1b1310"))
-		draw_rect(Rect2(0.0, 0.0, w, h * 0.55), Color("241914"))
-		draw_rect(Rect2(0.0, h * 0.55, w, h * 0.22), Color("342219"))
+		# Christmas-break night sky bands
+		draw_rect(Rect2(0.0, 0.0, w, h), XmasArt.MIDNIGHT)
+		draw_rect(Rect2(0.0, 0.0, w, h * 0.55), Color("0f1a45"))
+		draw_rect(Rect2(0.0, h * 0.55, w, h * 0.22), XmasArt.NIGHT_BLUE)
 
 		# Subtle scrolling diagonal pixel stripes in background
 		var stripe_w: float = 48.0
@@ -57,23 +59,31 @@ class _BackdropDraw extends Control:
 			])
 			draw_colored_polygon(pts, Color(1.0, 0.9, 0.72, 0.025))
 
-		# Swaying fiesta banderitas along the top
+		# A string of twinkling bulbs along the top, with a few parols swaying under it
 		var count: int = 24
 		var seg_w: float = w / float(count)
-		for i: int in range(count):
-			var x0: float = float(i) * seg_w
-			var x1: float = x0 + seg_w
-			var xm: float = (x0 + x1) * 0.5
-			var sag: float = sin(float(i) / float(count) * PI) * 14.0
-			var sway: float = sin(anim_time * 3.0 + float(i) * 0.45) * 3.0
-			var col: Color = BANDERITAS_COLORS[i % BANDERITAS_COLORS.size()]
-			var tri: PackedVector2Array = PackedVector2Array([
-				Vector2(x0 + 3.0, 12.0 + sag),
-				Vector2(x1 - 3.0, 12.0 + sag),
-				Vector2(xm + sway, 46.0 + sag),
-			])
-			draw_colored_polygon(tri, col)
-			draw_line(Vector2(x0, 12.0 + sag), Vector2(x1, 12.0 + sag), KantoTheme.INK, 3.0)
+		var flip: int = int(floor(anim_time / 0.7))
+		var colors: Array[Color] = [XmasArt.RED, XmasArt.GOLD, XmasArt.BULB_GREEN, XmasArt.BULB_WHITE]
+		var wire: PackedVector2Array = PackedVector2Array()
+		for i: int in range(count * 4 + 1):
+			var u: float = float(i) / float(count * 4)
+			wire.append(Vector2(u * w, 14.0 + sin(u * PI) * 14.0))
+		draw_polyline(wire, Color(0.02, 0.03, 0.05), 3.0)
+		for i: int in range(count + 1):
+			var u: float = float(i) / float(count)
+			var at: Vector2 = Vector2(u * w, 14.0 + sin(u * PI) * 14.0 + 8.0)
+			var on: float = 1.0 if (i + flip) % 2 == 0 else 0.4
+			var col: Color = colors[i % 4]
+			draw_circle(at, 14.0, Color(col, 0.16 * on))
+			draw_circle(at, 7.0, col.darkened(0.5).lerp(col, on))
+		var parol: Texture2D = XmasUiArt.parol_icon(XmasArt.RED)
+		for u: float in [0.07, 0.19, 0.81, 0.93]:
+			var swing: float = sin(anim_time * 1.4 + u * 9.0) * 0.12
+			var top: Vector2 = Vector2(u * w, 14.0 + sin(u * PI) * 14.0)
+			draw_set_transform(top, swing, Vector2.ONE)
+			draw_line(Vector2.ZERO, Vector2(0.0, 40.0), Color(0.02, 0.03, 0.05), 2.0)
+			draw_texture_rect(parol, Rect2(Vector2(-39.0, 40.0), parol.get_size() * 3.0), false)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 		# Asphalt street + curb + scrolling dashes at bottom
 		var road_y: float = h * 0.77
@@ -111,7 +121,7 @@ func _ready() -> void:
 	_root.add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", KantoTheme.box(Color(0.14, 0.10, 0.08, 0.88), 3, 24))
+	card.add_theme_stylebox_override("panel", KantoTheme.box(Color(0.05, 0.08, 0.2, 0.9), 3, 24))
 	card.custom_minimum_size = Vector2(560, 0)
 	center.add_child(card)
 
@@ -140,6 +150,15 @@ func _ready() -> void:
 	_title_lbl.add_theme_font_size_override("font_size", 34)
 	_title_lbl.add_theme_color_override("font_color", KantoTheme.GOLD)
 	head_row.add_child(_title_lbl)
+
+	var warm: Label = Label.new()
+	warm.text = WARM_LINE
+	warm.add_theme_font_override("font", KantoTheme.font_read())
+	warm.add_theme_font_size_override("font_size", 20)
+	warm.add_theme_color_override("font_color", XmasArt.BULB_WHITE)
+	warm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(warm)
 
 	# Progress bar + percentage row
 	var bar_row: HBoxContainer = HBoxContainer.new()

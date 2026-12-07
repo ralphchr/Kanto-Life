@@ -256,8 +256,9 @@ static func _label_variation(t: Theme, vname: String, f: Font, size: int, color:
 
 static func _button_set(t: Theme, type: String, fill: Color, pad: int) -> void:
 	t.set_stylebox("normal", type, _tex_box(fill, 3, 0, pad))
-	t.set_stylebox("hover", type, _tex_box(fill.lightened(0.22), 3, 0, pad))
-	t.set_stylebox("pressed", type, _tex_box(fill.darkened(0.12), 1, 2, pad))
+	# hover and pressed get a warm gold rim instead of the dark outline: a soft Christmas-light glow
+	t.set_stylebox("hover", type, _tex_box(fill.lightened(0.22), 3, 0, pad, false, Color(0, 0, 0, 0), XmasArt.GOLD))
+	t.set_stylebox("pressed", type, _tex_box(fill.darkened(0.12), 1, 2, pad, false, Color(0, 0, 0, 0), XmasArt.DEEP_GOLD))
 	t.set_stylebox("disabled", type, _tex_box(PAPER_DARK.darkened(0.08), 1, 0, pad))
 	t.set_stylebox("focus", type, _tex_box(Color(0, 0, 0, 0), 3, 0, pad, false, GOLD))
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -281,7 +282,7 @@ static func flat(fill: Color, border: Color, border_px: int, pad: int) -> StyleB
 ## body down/right (pressed buttons). `ring` (alpha > 0) draws only a 1px ring instead of the fill (focus).
 ## `pad` is extra content padding. Content margins already skip the outline, bevel and shadow.
 static func _tex_box(fill: Color, shadow: int, offset: int, pad: int, inset: bool = false,
-		ring: Color = Color(0, 0, 0, 0)) -> StyleBoxTexture:
+		ring: Color = Color(0, 0, 0, 0), outline: Color = INK) -> StyleBoxTexture:
 	var n: int = 16
 	var img: Image = Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
 	var x0: int = offset
@@ -302,7 +303,7 @@ static func _tex_box(fill: Color, shadow: int, offset: int, pad: int, inset: boo
 				if on_ring and not corner:
 					img.set_pixel(x, y, ring)
 	else:
-		_draw_rect(img, x0, x0, x1, x1, fill, INK, light, dark, false)
+		_draw_rect(img, x0, x0, x1, x1, fill, outline, light, dark, false)
 	var s := StyleBoxTexture.new()
 	s.texture = ImageTexture.create_from_image(img)
 	var tl: int = x0 + 5

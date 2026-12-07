@@ -2,7 +2,10 @@
 #define KANTO_RULES_GAME_STATE_H
 
 #include "../adt/vector.h"
+#include "../adt/hash_table.h"
 #include "pogs_album.h"
+#include "event_scheduler.h"
+#include "save_state.h"
 #include "pogs_opponents.h"
 
 #include <string>
@@ -14,16 +17,17 @@ enum class Buff {
     Softdrinks = 1,
 };
 
-struct ItemEntry {
-    std::string id;
-    int qty = 0;
-};
-
 struct DayWeather {
     bool has_rain = false;
     int start_minute = 0;
     int end_minute = 0;
 };
+
+// Calendar: day 1 is December 18 and each day adds one. It stops at December 31 (no new year).
+constexpr int kFirstDecemberDate = 18;
+constexpr int kLastDecemberDate = 31;
+int december_date_for_day(int day);           // 18..31
+std::string date_label_for_day(int day);      // "Dec 18" .. "Dec 31"
 
 DayWeather weather_for_day(int day);
 bool is_raining_at(int day, int minute_of_day);
@@ -76,6 +80,7 @@ public:
         static_cast<float>(kDayStartMinutes) / static_cast<float>(kMinutesPerDay);  // 0.375 (9:00 AM)
 
     int day() const;
+    std::string date_label() const;    // "Dec 18" for day 1, capped at "Dec 31"
     float time_of_day() const;         // 0..1 across 24h (0.0 = 00:00, 0.375 = 9:00, 0.5 = 12:00)
     int minute_of_day() const;         // 0..1439 (minutes since midnight)
     void advance_time(float dt_seconds);
@@ -88,9 +93,14 @@ public:
     bool curfew_reached() const;
     bool consume_curfew_reached();
     void sleep_to_dawn();
+    void schedule(EventKind kind, double seconds_from_now, int number = 0);
+    Vector<Event> drain_events();
 
     bool can_pay_patintero() const;    // fewer than 3 paid wins today
     void record_patintero_win();
+
+    SaveData export_state() const;
+    bool import_state(const SaveData& data);
 
     // Active buffs
     bool buff_active(Buff b) const;
@@ -98,7 +108,7 @@ public:
 
 private:
     int pesos_ = 50;
-    Vector<ItemEntry> items_;
+    HashTable<std::string, int> items_;
     Vector<int> bag_;
     PogAlbum album_;
 
@@ -111,6 +121,11 @@ private:
     bool curfew_pending_ = false;
     int patintero_wins_today_ = 0;
 
+    EventScheduler scheduler_;
+    Vector<Event> pending_events_;
+    double elapsed_seconds_ = 0.0;
+    void begin_day();
+    void advance_clock(double seconds);
     void check_curfew();
     bool buffs_[2]{false, false};
 };

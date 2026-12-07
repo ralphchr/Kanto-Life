@@ -65,6 +65,7 @@ func _ready() -> void:
 	# Draw order: page first, then title, then everything else
 	_add_tex(ALBUM_DIR + "album_page.png", 75, 48)
 	_add_tex(ALBUM_DIR + "album_title.png", 763, 34)
+	XmasFrame.attach(self, Rect2(75.0, 49.0, 1770.0, 959.0))
 	_add_tex(ALBUM_DIR + "album_count_icon.png", 1252, 150)
 
 	# Collected count (39px #2b1d14 + 27px #7a5634 "/30")
@@ -141,9 +142,9 @@ func _ready() -> void:
 	_back_btn.position = Vector2(1395 - 11, 879 - 12)
 	_back_btn.size = Vector2(337, 112)
 	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
-	_back_btn.texture_hover = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
-	_back_btn.texture_focused = load(SHARED_DIR + "btn_back_hover.png") as Texture2D
-	_back_btn.texture_pressed = load(SHARED_DIR + "btn_back_pressed.png") as Texture2D
+	_back_btn.texture_hover = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_hover.png") as Texture2D)
+	_back_btn.texture_focused = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_hover.png") as Texture2D)
+	_back_btn.texture_pressed = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_pressed.png") as Texture2D, XmasArt.DEEP_GOLD)
 	_back_btn.stretch_mode = TextureButton.STRETCH_KEEP
 	_back_btn.focus_mode = Control.FOCUS_ALL
 	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -250,6 +251,12 @@ func _build_slot(entry: Dictionary) -> Control:
 	frame.stretch_mode = TextureRect.STRETCH_KEEP
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(frame)
+	var sash := TextureRect.new()
+	sash.texture = XmasUiArt.card_ribbon()
+	sash.stretch_mode = TextureRect.STRETCH_KEEP
+	sash.position = Vector2(-2.0, -2.0)
+	sash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(sash)
 
 	if is_unlocked:
 		var backing := TextureRect.new()
@@ -330,9 +337,9 @@ func _make_nav_btn(stem: String, x: int, y: int, w: int, h: int, on_press: Calla
 	b.position = Vector2(x, y)
 	b.size = Vector2(w, h)
 	b.texture_normal = load(ALBUM_DIR + "btn_%s_normal.png" % stem) as Texture2D
-	b.texture_hover = load(ALBUM_DIR + "btn_%s_hover.png" % stem) as Texture2D
-	b.texture_focused = load(ALBUM_DIR + "btn_%s_hover.png" % stem) as Texture2D
-	b.texture_pressed = load(ALBUM_DIR + "btn_%s_pressed.png" % stem) as Texture2D
+	b.texture_hover = XmasUiArt.glow_texture(load(ALBUM_DIR + "btn_%s_hover.png" % stem) as Texture2D)
+	b.texture_focused = XmasUiArt.glow_texture(load(ALBUM_DIR + "btn_%s_hover.png" % stem) as Texture2D)
+	b.texture_pressed = XmasUiArt.glow_texture(load(ALBUM_DIR + "btn_%s_pressed.png" % stem) as Texture2D, XmasArt.DEEP_GOLD)
 	b.texture_disabled = load(ALBUM_DIR + "btn_%s_disabled.png" % stem) as Texture2D
 	b.stretch_mode = TextureButton.STRETCH_KEEP
 	b.focus_mode = Control.FOCUS_ALL

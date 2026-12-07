@@ -74,9 +74,9 @@ await fx.play_out(&"flash")
 - `show_caption(text, speaker := "")`, `finish_caption()`, `advance_hint(visible)`, `demo(kind := &"")`.
 - Signals: `caption_finished`, `advance_pressed` (Space/Enter/click after the line is done; the first press
   only finishes the typing), `skip_pressed` (Skip button or Esc), `sfx`.
-- Sample lines: intro "Summer vacation is finally here!" and
+- Sample lines: intro "Christmas break is finally here!" and
   "I've got 50 pesos and 10 pogs in my bag."; ending "All 30 pogs are stamped in the album!" and
-  "The greatest summer vacation of my life!"
+  "The best Christmas break of my life!"
 
 ## Art classes (`scripts/art/`)
 

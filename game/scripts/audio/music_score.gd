@@ -59,6 +59,7 @@ static func events(id: StringName, rng: RandomNumberGenerator) -> Array:
 			_intro()
 		&"bgm_story_ending":
 			_ending(rng)
+	_festive(id)
 	return _ev
 
 
@@ -347,6 +348,65 @@ static func _ending(rng: RandomNumberGenerator) -> void:
 	for k: int in range(14):
 		_add(MusicVoices.SHAKER, 21.5 + rng.randf() * 4.0, 0.1, 0.0, 0.25 + rng.randf() * 0.2)
 	_dyn([[0, 4, 0.65, 1.0], [4, 6, 1.1, 1.3]])
+
+
+# ================================================================ Christmas layers
+# Added on top of the finished scores, after their dynamics. All original (no tune is quoted): bells and a
+# glockenspiel, sleigh-bell jingles, a music-box arpeggio at night. Each piece gets its own pattern so they stay
+# different from each other: the hub is sparkly and calm, the store dings, Patintero pings on the offbeat,
+# Pogs ticks in the minor key and rises in the bridge.
+static func _festive(id: StringName) -> void:
+	match id:
+		&"bgm_hub_day":
+			var ch: Array = _chart(CH_DAY)
+			_jingle(0, 32, [1.0, 3.0], 0.9, 1)
+			_sparkle(ch, 1, 16, 2, 79, 0.6, [[2.5, 0, 0], [3.0, 2, 0], [3.5, 3, 0]])
+			_sparkle(ch, 17, 24, 4, 79, 0.5, [[3.0, 1, 12], [3.5, 3, 0]])
+			_sparkle(ch, 25, 32, 2, 79, 0.6, [[2.5, 0, 0], [3.0, 2, 0], [3.5, 3, 12]])
+		&"bgm_hub_night":
+			_music_box(_chart(CH_NIGHT), 0, 32, 0.45)
+			_jingle(0, 32, [0.0], 0.5, 8)
+		&"bgm_title":
+			var ch: Array = _chart("C Am F G7 C Em Dm7,G7 C | C Am7 Fmaj7 G7 C Em7 Dm7,G7 C")
+			_jingle(0, 16, [1.0, 3.0], 0.9, 1)
+			_sparkle(ch, 1, 16, 2, 79, 0.6, [[2.5, 0, 0], [3.0, 2, 0], [3.5, 3, 0]])
+		&"bgm_store":
+			var ch: Array = _chart(CH_STORE)
+			_sparkle(ch, 0, 32, 1, 72, 0.55, [[1.0, 2, 12], [3.0, 1, 12]])
+			_jingle(16, 24, [0.5, 1.5, 2.5, 3.5], 0.7, 1)
+		&"bgm_minigame":
+			var ch: Array = _chart(CH_MINI)
+			_sparkle(ch, 0, 32, 2, 79, 0.55, [[1.5, 1, 0], [3.5, 3, 12]])
+		&"bgm_pogs":
+			var ch: Array = _chart(CH_POGS)
+			_sparkle(ch, 0, 28, 2, 76, 0.5, [[0.0, 0, 12], [2.0, 2, 12]])
+			_sparkle(ch, 28, 32, 1, 72, 0.65, [[1.0, 0, 12], [2.0, 1, 12], [3.0, 2, 12], [3.5, 3, 12]])
+
+
+## Sleigh-bell jingles on the given beats of every `every`-th bar.
+static func _jingle(from: int, to: int, beats: Array, vel: float, every: int) -> void:
+	for b: int in range(from, to, every):
+		for beat: float in beats:
+			_add(MusicVoices.SLEIGH, b * 4.0 + beat, 0.2, 0.0, vel)
+
+
+## Glockenspiel sparkles on chord tones: pattern = [beat in the bar, chord tone 0..3, octaves up in semitones].
+static func _sparkle(chart: Array, from: int, to: int, every: int, lo: int, vel: float, pattern: Array) -> void:
+	for b: int in range(from, mini(to, chart.size()), every):
+		var tones: Array = _voice(chart[b][0], lo)
+		for p: Array in pattern:
+			_add(MusicVoices.BELL, b * 4.0 + float(p[0]), 0.5, float(int(tones[int(p[1])]) + int(p[2])), vel)
+
+
+## A music box: quiet high plinks through the chord, one per beat, a bar of rest after every three.
+static func _music_box(chart: Array, from: int, to: int, vel: float) -> void:
+	for b: int in range(from, mini(to, chart.size())):
+		if b % 4 == 3:
+			continue
+		var tones: Array = _voice(chart[b][0], 76)
+		var order: Array = [1, 2, 3, 2]
+		for k: int in range(4):
+			_add(MusicVoices.BELL, b * 4.0 + k, 0.5, float(tones[int(order[k])]), vel * (1.0 if k == 0 else 0.75))
 
 
 # ================================================================ builders

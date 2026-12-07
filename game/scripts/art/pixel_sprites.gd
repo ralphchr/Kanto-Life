@@ -27,77 +27,77 @@ static func preset_look(id: StringName) -> CharacterLook:
 		&"buboy":
 			var b: CharacterLook = CharacterLook.make(Color("d89a6a"), Color("2c1c14"), Color("f0b838"), Color("2f5a9a"), 2, false)
 			b.build = 0; b.height_offset = -3; b.face_style = 2; b.outfit_style = 1
-			b.shoe_style = 2; b.accessory = &"backward_cap"; b.idle_quirk = 1
+			b.shoe_style = 2; b.festive = &"santa"; b.idle_quirk = 1
 			return b
 		&"tisoy":
-			var t: CharacterLook = CharacterLook.make(Color("f2c6a0"), Color("6e482e"), Color("3f8a62"), Color("4a4450"), 6, false)
+			var t: CharacterLook = CharacterLook.make(Color("f2c6a0"), Color("6e482e"), Color("d62839"), Color("4a4450"), 6, false)
 			t.build = 2; t.height_offset = 0; t.face_style = 4; t.outfit_style = 2
-			t.bottom_style = 1; t.shoe_style = 1; t.accessory = &"slammer_necklace"
+			t.bottom_style = 1; t.shoe_style = 1; t.accessory = &"slammer_necklace"; t.festive = &"tinsel"
 			return t
 		&"ineng":
-			var i: CharacterLook = CharacterLook.make(Color("c68658"), Color("1c1624"), Color("c83a38"), Color("343848"), 7, false)
+			var i: CharacterLook = CharacterLook.make(Color("c68658"), Color("1c1624"), Color("1f8a52"), Color("343848"), 7, false)
 			i.build = 1; i.height_offset = 2; i.face_style = 7; i.outfit_style = 3
-			i.accessory = &"hair_tie"; i.idle_quirk = 2
+			i.accessory = &"hair_tie"; i.festive = &"reindeer"; i.idle_quirk = 2
 			return i
 		&"tambay":
 			var tb: CharacterLook = CharacterLook.make(Color("b6784a"), Color("241814"), Color("f0e8d4"), Color("3a684a"), 3, true)
 			tb.build = 2; tb.posture = 1; tb.face_style = 5; tb.outfit_style = 4
-			tb.shoe_style = 1; tb.accessory = &"towel"; tb.idle_quirk = 3
+			tb.shoe_style = 1; tb.accessory = &"towel"; tb.festive = &"tinsel"; tb.idle_quirk = 3
 			return tb
 		&"lola":
 			var l: CharacterLook = CharacterLook.make(Color("b8784a"), Color("c8c4bc"), Color("8a5aa8"), Color("5a4468"), 12, true)
 			l.height_offset = -3; l.posture = 2; l.face_style = 4; l.outfit_style = 5
-			l.bottom_style = 2; l.shoe_style = 1; l.accessory = &"fan"
+			l.bottom_style = 2; l.shoe_style = 1; l.accessory = &"fan"; l.festive = &"scarf"
 			return l
 		&"tito":
 			var tt: CharacterLook = CharacterLook.make(Color("a86c44"), Color("1a1620"), Color("f0ead6"), Color("4a4a58"), 14, true)
 			tt.build = 3; tt.face_style = 6; tt.outfit_style = 6
-			tt.bottom_style = 1; tt.accessory = &"mug"
+			tt.bottom_style = 1; tt.accessory = &"mug"; tt.festive = &"reindeer"
 			return tt
 		&"vendor":
 			var v: CharacterLook = CharacterLook.make(Color("c68658"), Color("2a1c18"), Color("4a90b8"), Color("3a4858"), 13, true)
-			v.outfit_style = 9; v.bottom_style = 1; v.shoe_style = 1; v.accessory = &"ice_candy"
+			v.outfit_style = 9; v.bottom_style = 1; v.shoe_style = 1; v.accessory = &"ice_candy"; v.festive = &"santa"
 			return v
 		&"customer_0":
 			var c0: CharacterLook = CharacterLook.make(Color("d69868"), Color("1e1612"), Color("f4ecd8"), Color("2f5a9a"), 4, false)
-			c0.height_offset = -1; c0.outfit_style = 8; c0.bottom_style = 2; c0.accessory = &"backpack"
+			c0.height_offset = -1; c0.outfit_style = 8; c0.bottom_style = 2; c0.accessory = &"backpack"; c0.festive = &"reindeer"
 			return c0
 		&"customer_1":
 			var c1: CharacterLook = CharacterLook.make(Color("e2b086"), Color("3a2418"), Color("d86888"), Color("6a4a58"), 9, true)
-			c1.outfit_style = 5; c1.bottom_style = 2; c1.shoe_style = 1; c1.accessory = &"market_bag"
+			c1.outfit_style = 5; c1.bottom_style = 2; c1.shoe_style = 1; c1.accessory = &"market_bag"; c1.festive = &"sampaguita"
 			return c1
 		&"customer_2":
 			var c2: CharacterLook = CharacterLook.make(Color("a8683e"), Color("1a1622"), Color("4a689a"), Color("2a2e3a"), 11, false)
-			c2.height_offset = 1; c2.outfit_style = 7; c2.bottom_style = 1; c2.accessory = &"headphones"
+			c2.height_offset = 1; c2.outfit_style = 7; c2.bottom_style = 1; c2.accessory = &"headphones"; c2.festive = &"tinsel"
 			return c2
 		&"customer_3":
 			var c3: CharacterLook = CharacterLook.make(Color("c6885a"), Color("b8b4aa"), Color("e0d4b8"), Color("5a4a38"), 10, true)
 			c3.height_offset = -2; c3.posture = 2; c3.face_style = 6; c3.outfit_style = 6
-			c3.bottom_style = 1; c3.shoe_style = 1; c3.accessory = &"salakot"
+			c3.bottom_style = 1; c3.shoe_style = 1; c3.accessory = &"salakot"; c3.festive = &"sampaguita"
 			return c3
 		&"jogger":
 			var j: CharacterLook = CharacterLook.make(Color("d89c6e"), Color("1e1824"), Color("3fa0c8"), Color("242834"), 5, true)
-			j.build = 1; j.outfit_style = 3; j.accessory = &"headphones"; j.idle_quirk = 1
+			j.build = 1; j.outfit_style = 3; j.accessory = &"headphones"; j.festive = &"tinsel"; j.idle_quirk = 1
 			return j
 		&"kite_kid":
 			var kk: CharacterLook = CharacterLook.make(Color("e6b288"), Color("4a2e1e"), Color("e86858"), Color("4a6852"), 8, false)
-			kk.height_offset = -2; kk.outfit_style = 0; kk.accessory = &"kite"
+			kk.height_offset = -2; kk.outfit_style = 0; kk.accessory = &"kite"; kk.festive = &"santa"
 			return kk
 		&"aling_nena":
 			var an: CharacterLook = CharacterLook.make(Color("cfa074"), Color("2e201a"), Color("3aa6a0"), Color("5a4438"), 9, true)
-			an.outfit_style = 5; an.bottom_style = 2; an.shoe_style = 1; an.accessory = &"market_bag"; an.idle_quirk = 2
+			an.outfit_style = 5; an.bottom_style = 2; an.shoe_style = 1; an.accessory = &"market_bag"; an.festive = &"sampaguita"; an.idle_quirk = 2
 			return an
 		&"mang_tonyo":
 			var mt: CharacterLook = CharacterLook.make(Color("b6784c"), Color("1e1a18"), Color("3d6cb8"), Color("323846"), 14, true)
-			mt.build = 2; mt.face_style = 6; mt.outfit_style = 2; mt.bottom_style = 1; mt.shoe_style = 1; mt.accessory = &"towel"
+			mt.build = 2; mt.face_style = 6; mt.outfit_style = 2; mt.bottom_style = 1; mt.shoe_style = 1; mt.accessory = &"towel"; mt.festive = &"scarf"
 			return mt
 		&"mom":
 			var mom: CharacterLook = CharacterLook.make(Color("d69a6e"), Color("221814"), Color("d86452"), Color("364660"), 11, true)
-			mom.build = 1; mom.face_style = 2; mom.outfit_style = 5; mom.bottom_style = 2; mom.shoe_style = 1
+			mom.build = 1; mom.face_style = 2; mom.outfit_style = 5; mom.bottom_style = 2; mom.shoe_style = 1; mom.festive = &"apron"
 			return mom
 		_:
-			var p: CharacterLook = CharacterLook.make(Color("e8ae80"), Color("4e2e1a"), Color("e87828"), Color("466052"), 0, false)
-			p.outfit_style = 0; p.bottom_style = 3; p.accessory = &"backpack"
+			var p: CharacterLook = CharacterLook.make(Color("e8ae80"), Color("4e2e1a"), Color("d62839"), Color("466052"), 0, false)
+			p.outfit_style = 0; p.bottom_style = 3; p.accessory = &"backpack"; p.festive = &"santa"
 			return p
 
 
@@ -487,6 +487,68 @@ static func _draw_accessories(image: Image, look: CharacterLook, _direction: Str
 			_fill(image, Rect2i(4, torso_top + 5, 2, 4), Color("70d8f0"))
 		&"kite":
 			_fill(image, Rect2i(18, torso_top - 4, 4, 5), Color("e84a40"))
+	_draw_festive(image, look.festive, _direction, head_y, torso_top, torso_h)
+
+
+## Christmas dressing: hats, antlers, scarf, flower garland, tinsel and a festive apron. Drawn last.
+static func _draw_festive(image: Image, festive: StringName, direction: String, head_y: int, torso_top: int, torso_h: int) -> void:
+	var red: Color = Color("d62839")
+	var dark_red: Color = Color("8e1b2b")
+	var green: Color = Color("1f6b45")
+	var gold: Color = Color("ffc857")
+	var white: Color = Color("fff8ec")
+	match festive:
+		&"santa":
+			_fill(image, Rect2i(7, head_y - 1, 10, 2), red)
+			_fill(image, Rect2i(8, head_y - 2, 7, 1), red)
+			_fill(image, Rect2i(9, head_y - 3, 5, 1), red)
+			_fill(image, Rect2i(15, head_y - 1, 2, 2), dark_red)
+			_fill(image, Rect2i(6, head_y + 1, 12, 2), white)
+			_fill(image, Rect2i(13, head_y - 5, 3, 3), white)
+		&"reindeer":
+			_fill(image, Rect2i(7, head_y + 1, 10, 1), Color("5b3a28"))
+			var antler: Color = Color("e8a850")
+			for x: int in [7, 16]:
+				_fill(image, Rect2i(x, head_y - 3, 1, 4), antler)
+			_dot(image, 6, head_y - 2, antler)
+			_dot(image, 17, head_y - 2, antler)
+			_dot(image, 8, head_y - 3, antler)
+			_dot(image, 15, head_y - 3, antler)
+		&"scarf":
+			_fill(image, Rect2i(7, torso_top - 1, 10, 2), red)
+			for x: int in range(8, 17, 2):
+				_dot(image, x, torso_top, green)
+			_fill(image, Rect2i(13, torso_top + 1, 2, 5), red)
+			_fill(image, Rect2i(13, torso_top + 3, 2, 1), green)
+			_fill(image, Rect2i(13, torso_top + 6, 2, 1), gold)
+		&"sampaguita":
+			var leaf: Color = Color("9fd6a0")
+			var row: Array[Vector2i] = [Vector2i(7, 0), Vector2i(8, 1), Vector2i(9, 2), Vector2i(10, 3), Vector2i(11, 3), Vector2i(12, 3), Vector2i(13, 3), Vector2i(14, 2), Vector2i(15, 1), Vector2i(16, 0)]
+			for i: int in range(row.size()):
+				_dot(image, row[i].x, torso_top + row[i].y, white if i % 2 == 0 else leaf)
+		&"tinsel":
+			for x: int in range(7, 17):
+				_dot(image, x, torso_top - 1, gold if x % 2 == 0 else red)
+				_dot(image, x, torso_top, red if x % 2 == 0 else gold)
+			_fill(image, Rect2i(7, torso_top + 1, 1, 5), gold)
+			_fill(image, Rect2i(16, torso_top + 1, 1, 5), red)
+			_dot(image, 7, torso_top + 6, red)
+			_dot(image, 16, torso_top + 6, gold)
+		&"apron":
+			if direction != "up":
+				_fill(image, Rect2i(8, torso_top + 3, 8, torso_h - 3), red)
+				_fill(image, Rect2i(8, torso_top + torso_h - 1, 8, 1), green)
+				_fill(image, Rect2i(8, torso_top + 3, 8, 1), dark_red)
+				_dot(image, 10, torso_top + 6, white)
+				_dot(image, 13, torso_top + 8, white)
+				_dot(image, 11, torso_top + 9, gold)
+				_fill(image, Rect2i(12, torso_top + 3, 2, 1), gold)
+
+
+## One pixel, skipped when it falls outside the picture (a short kid's hat can reach above row 0).
+static func _dot(image: Image, x: int, y: int, color: Color) -> void:
+	if x >= 0 and y >= 0 and x < image.get_width() and y < image.get_height():
+		image.set_pixel(x, y, color)
 
 
 static func _fill(image: Image, rect: Rect2i, color: Color) -> void:
