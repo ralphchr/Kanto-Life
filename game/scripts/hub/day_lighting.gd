@@ -53,6 +53,25 @@ func _ready() -> void:
 		sun_light.shadow_blur = 0.8
 		sun_light.directional_shadow_max_distance = 45.0
 		sun_light.directional_shadow_blend_splits = true
+		sun_light.light_angular_distance = 1.2  # a wider sun: shadow edges soften away from the object
+	_grade(world_env.environment if world_env != null else null)
+
+
+## One-time look of the whole street: film-like tone curve, a little contrast and color, and
+## ambient occlusion that darkens the corners where walls, props and ground meet.
+func _grade(env: Environment) -> void:
+	if env == null:
+		return
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 4.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.0
+	env.adjustment_saturation = 0.95
+	env.ssao_radius = 1.1
+	env.ssao_intensity = 2.0
+	env.ssao_power = 1.6
+	env.ssao_detail = 0.6
+	env.ssao_light_affect = 0.25
 
 
 func _sample_timeline(hour: float) -> Dictionary:
@@ -90,7 +109,7 @@ func apply_time_of_day(t: float) -> void:
 	var yaw: float
 	if hour >= 5.0 and hour <= 18.5:
 		var sun_u: float = (hour - 5.0) / 13.5
-		pitch = -10.0 - 56.0 * sin(PI * sun_u)
+		pitch = -10.0 - 46.0 * sin(PI * sun_u)  # lower at noon than before, so shadows stay readable
 		yaw = lerpf(60.0, -60.0, sun_u)
 	else:
 		var moon_u: float = fposmod(hour - 18.5, 24.0) / 10.5

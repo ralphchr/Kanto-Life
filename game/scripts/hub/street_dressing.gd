@@ -42,6 +42,9 @@ func _ready() -> void:
 	_xmas = XmasStreet.new()
 	_xmas.name = "Christmas"
 	add_child(_xmas)
+	# Wear and motion, also after the merge: the grime is plain quads, the steam and leaves are particles.
+	add_child(StreetGrime.new())
+	add_child(StreetMotion.new())
 	var carolers: XmasCarolers = XmasCarolers.new()
 	carolers.name = "XmasCarolers"
 	add_child(carolers)
