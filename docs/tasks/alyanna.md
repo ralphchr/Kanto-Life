@@ -123,3 +123,13 @@ Run the Godot checks from AGENTS.md, play a full game as attacker and as defende
 - [ ] every public method of your data structure has a one-line complexity comment
 - [ ] if you touched the game: `scons -j8` builds and the court opens in Godot
 - [ ] your commit messages are yours, with no AI attribution lines
+
+## Patintero playtest tuning
+
+Defenders react when runners approach their line. The Patotot patrols the center lane between encounters.
+After a tag, that defender needs eight ticks (1.2 seconds) to tag again. Other guards can still tag.
+AI runners start at different times and look for enough space to clear a crossing before a guard reaches it.
+
+In 100 seeded matches without Ice Candy, a scripted attacker that switched outside lanes when a guard blocked
+the next crossing won 60 matches, up from 27 before tuning. Losses in the first ten seconds fell from 59 to 14.
+These figures describe that runner strategy. Human playtest results are still pending.

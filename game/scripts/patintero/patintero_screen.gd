@@ -21,7 +21,7 @@ var _playing: bool = false
 var _last_timer_sec: int = -1
 
 var _defender_overlay: Control = null
-var _defender_list: VBoxContainer = null
+var _defender_list: HBoxContainer = null
 var _first_defender_btn: Button = null
 var _error_overlay: Control = null
 
@@ -94,6 +94,8 @@ func _configure_court() -> void:
 		int(cfg.get("rows", 13)),
 		cfg.get("line_rows", [3, 6, 9]),
 		int(cfg.get("center_col", 3)),
+		int(cfg["center_min_row"]),
+		int(cfg["center_max_row"]),
 	)
 	_tick_timer.wait_time = float(cfg.get("tick_ms", 150)) / 1000.0
 
@@ -117,10 +119,11 @@ func _on_role_chosen(is_attacker: bool) -> void:
 			_first_defender_btn.grab_focus()
 
 
-func _on_defender_picked(defender_index: int) -> void:
+func _on_defender_picked(defender_index: int, title: String) -> void:
 	_defender_overlay.visible = false
 	SoundBank.play_sfx(&"ui_confirm", self)
 	_start_match(false, defender_index)
+	_view.call("show_defender_name", title)
 
 
 func _on_defender_back() -> void:
@@ -248,9 +251,9 @@ func _on_again_pressed() -> void:
 func _on_leave_pressed() -> void:
 	_tick_timer.stop()
 	_playing = false
-	closed.emit()
 	if get_tree().current_scene == self:
 		get_tree().quit()
+	closed.emit()
 
 
 # ================================================================== overlays
@@ -285,8 +288,8 @@ func _build_defender_overlay() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 
-	_defender_list = VBoxContainer.new()
-	_defender_list.add_theme_constant_override("separation", 8)
+	_defender_list = HBoxContainer.new()
+	_defender_list.add_theme_constant_override("separation", 16)
 	col.add_child(_defender_list)
 
 	var back_btn: Button = Button.new()
@@ -306,10 +309,9 @@ func _populate_defender_choices() -> void:
 		var c: Dictionary = item as Dictionary
 		var pick_btn: Button = Button.new()
 		pick_btn.text = "%s\n%s" % [c["title"], c["description"]]
-		pick_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		pick_btn.custom_minimum_size = Vector2(540, 80)
-		pick_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		pick_btn.pressed.connect(_on_defender_picked.bind(int(c.get("index", 3))))
+		pick_btn.custom_minimum_size = Vector2(248, 126)
+		pick_btn.accessibility_name = "%s defender. %s" % [c["title"], c["description"]]
+		pick_btn.pressed.connect(_on_defender_picked.bind(int(c["index"]), String(c["title"])))
 		_defender_list.add_child(pick_btn)
 
 		if _first_defender_btn == null:

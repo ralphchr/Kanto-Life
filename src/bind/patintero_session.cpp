@@ -66,6 +66,8 @@ Dictionary PatinteroSession::get_court_config() const {
     d["rows"] = kanto::kPatinteroRows;
     d["line_rows"] = line_rows;
     d["center_col"] = kanto::kPatinteroCenterCol;
+    d["center_min_row"] = kanto::kPatinteroCenterMinRow;
+    d["center_max_row"] = kanto::kPatinteroCenterMaxRow;
     d["tick_ms"] = kanto::kPatinteroTickMs;
     d["reward_pesos"] = kanto::kPatinteroRewardPesos;
     return d;
@@ -79,14 +81,10 @@ Array PatinteroSession::get_defender_choices() const {
         const char* description;
     };
     static const ChoiceSpec kChoices[kanto::kPatinteroDefenderCount] = {
-        {3, 14, "Center Line (Patotot, Col 3)",
-         "Move left and right along the middle of the court."},
-        {2, 13, "Front Line (Row 9)",
-         "Move up and down the first guard line near the start."},
-        {1, 12, "Mid Line (Row 6)",
-         "Holds the middle line and intercepts runners who slip past the front."},
-        {0, 11, "Back Line (Row 3)",
-         "Guards the last chalk line right before the finish zone (row 0)."},
+        {2, 13, "Front", "First line at the start"},
+        {1, 12, "Middle", "Second crossing"},
+        {0, 11, "Back", "Last line at the finish"},
+        {3, 14, "Patotot", "Long center line"},
     };
 
     Array list;

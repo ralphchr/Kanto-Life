@@ -88,6 +88,7 @@ struct PatinteroDefender {
     int min_coord = 0;
     int max_coord = kPatinteroCols - 1;
     int rest_ticks = 0;
+    int tag_recovery_ticks = 0;
 };
 
 struct PatinteroTickEvents {

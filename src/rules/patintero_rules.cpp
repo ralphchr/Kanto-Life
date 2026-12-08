@@ -97,7 +97,7 @@ void PatinteroRules::reset(PatinteroRole player_role, bool ice_candy_buff,
         att.reached_top = false;
         att.finished = false;
         att.pause_ticks = 0;
-        att.rest_ticks = (player_role == PatinteroRole::Attacker && i == controlled_attacker_index_) ? 0 : i;
+        att.rest_ticks = (player_role == PatinteroRole::Attacker && i == controlled_attacker_index_) ? 0 : 3 * i;
         att.lines_crossed = 0;
         attackers_[i] = att;
     }
@@ -159,6 +159,11 @@ PatinteroTickEvents PatinteroRules::step_tick(PatinteroDir player_input) {
     }
 
     elapsed_ms_ += kPatinteroTickMs;
+    for (int i = 0; i < kPatinteroDefenderCount; ++i) {
+        if (defenders_[i].tag_recovery_ticks > 0) {
+            --defenders_[i].tag_recovery_ticks;
+        }
+    }
     if (player_input != PatinteroDir::None) {
         pending_input_ = player_input;
     }
@@ -310,11 +315,15 @@ void PatinteroRules::move_defenders(PatinteroTickEvents& events) {
         }
 
         if (try_move_defender(j, dir)) {
-            def.rest_ticks = is_player ? 1 : std::uniform_int_distribution<int>(1, 4)(rng_);
+            def.rest_ticks = is_player ? 1 : std::uniform_int_distribution<int>(3, 6)(rng_);
             events.any_moved = true;
             defenders_[j].anim = PatinteroAnimState::Walk;
         } else {
             defenders_[j].anim = PatinteroAnimState::Idle;
+            // A waiting guard takes a moment to react when a runner changes lanes.
+            if (!is_player) {
+                def.rest_ticks = 2;
+            }
         }
     }
 }
@@ -370,8 +379,13 @@ void PatinteroRules::check_tags(PatinteroTickEvents& events) {
 
         bool tagged = false;
         for (int j = 0; j < kPatinteroDefenderCount; ++j) {
-            if (defender_tags_tile(defenders_[j], att.row, att.col)) {
+            if (defenders_[j].tag_recovery_ticks == 0 && defender_tags_tile(defenders_[j], att.row, att.col)) {
                 tagged = true;
+                // One tag per reach. A teammate can get past while this guard recovers.
+                defenders_[j].tag_recovery_ticks = 8;
+                if (player_role_ != PatinteroRole::Defender || j != controlled_defender_index_) {
+                    defenders_[j].rest_ticks = 7;
+                }
                 break;
             }
         }
@@ -412,6 +426,14 @@ PatinteroDir PatinteroRules::choose_defender_ai_move(int defender_index) const {
         if (!attackers_[i].alive) {
             continue;
         }
+        // Watch the approach to this line. Distant runners should be able to change lanes
+        // before every guard on the court has lined up to intercept them.
+        int approach = def.line_type == DefenderLineType::HorizontalRow
+                           ? abs_int(attackers_[i].row - def.row)
+                           : abs_int(attackers_[i].col - def.col);
+        if (approach > 1 || attackers_[i].row == 0 || attackers_[i].row == kPatinteroRows - 1) {
+            continue;
+        }
         int dist = abs_int(attackers_[i].row - def.row) + abs_int(attackers_[i].col - def.col);
         if (dist < best_dist) {
             best_dist = dist;
@@ -420,6 +442,11 @@ PatinteroDir PatinteroRules::choose_defender_ai_move(int defender_index) const {
     }
 
     if (best_idx < 0) {
+        if (def.line_type == DefenderLineType::CenterColumn) {
+            if (def.row == def.min_coord) return PatinteroDir::Down;
+            if (def.row == def.max_coord) return PatinteroDir::Up;
+            return def.facing;
+        }
         return PatinteroDir::None;
     }
 
@@ -488,7 +515,25 @@ PatinteroDir PatinteroRules::choose_attacker_ai_move(int attacker_index) const {
 
 int PatinteroRules::blocking_defender_for_tile(int row, int col) const {
     for (int j = 0; j < kPatinteroDefenderCount; ++j) {
-        if (defender_tags_tile(defenders_[j], row, col)) {
+        const auto& def = defenders_[j];
+        // Allow time for the runner to cross and leave the line.
+        constexpr int crossing_ticks = 4;
+        if (def.tag_recovery_ticks > crossing_ticks) {
+            continue;
+        }
+        if (defender_tags_tile(def, row, col)) {
+            return j;
+        }
+        if (def.rest_ticks >= crossing_ticks ||
+            (player_role_ == PatinteroRole::Defender && controlled_defender_index_ == j)) {
+            continue;
+        }
+        // A guard two tiles away can close the gap with one step during the crossing.
+        if (def.line_type == DefenderLineType::HorizontalRow && row == def.row && abs_int(col - def.col) == 2) {
+            return j;
+        }
+        if (def.line_type == DefenderLineType::CenterColumn && col == def.col &&
+            row >= def.min_coord && row <= def.max_coord && abs_int(row - def.row) == 2) {
             return j;
         }
     }

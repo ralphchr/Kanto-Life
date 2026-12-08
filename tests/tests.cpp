@@ -772,6 +772,25 @@ static void test_patintero_rules() {
     {
         using Dir = kanto::PatinteroDir;
         kanto::PatinteroRules match;
+        match.set_attacker_state(0, 12, 0, false, false);
+        match.set_attacker_state(1, 10, 0);
+        match.set_attacker_state(2, 12, 5);
+        match.set_defender_pos(2, 9, 0);
+        CHECK(match.step_tick(Dir::Up).tagged_count == 1 && match.controlled_actor_id() == 3,
+              "Patintero first tag hands control to the surviving runner");
+        match.set_attacker_state(2, 10, 0);
+        match.step_tick(Dir::Up);
+        for (int tick = 0; tick < 6; ++tick) {
+            match.step_tick(Dir::None);
+        }
+        CHECK(match.attacker(2).alive && match.attacker(2).row == 9,
+              "Patintero guard gives the next runner time to escape after a tag");
+        CHECK(match.step_tick(Dir::None).tagged_count == 1 && match.is_over(),
+              "Patintero guard can tag again after eight ticks");
+    }
+    {
+        using Dir = kanto::PatinteroDir;
+        kanto::PatinteroRules match;
         match.step_tick(Dir::Up);
         CHECK(match.attacker(1).row == 11 && match.attacker(0).row == 11 && match.attacker(2).row == 12,
               "Patintero responds on the first tick while AI runners start separately");

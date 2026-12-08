@@ -21,6 +21,7 @@ var _holder: Control
 var _frame: ColorRect
 var _court_root: Control
 var _court_tex: TextureRect
+var _center_lane: ColorRect
 var _players: Node2D
 var _fx: Node2D
 var _cursor: Sprite2D
@@ -30,6 +31,7 @@ var _states: Dictionary = {}  # id -> StringName
 var _tweens: Dictionary = {}  # id -> Tween
 
 var _hud: PanelContainer
+var _hud_leave: Button
 var _badge: TextureRect
 var _role_label: Label
 var _role_hint: Label
@@ -70,7 +72,7 @@ func _ready() -> void:
 # ================================================================== public display API
 
 ## Draws the court tiles. Row 0 is the far end (finish), the last row is the start zone.
-func build_court(cols: int, rows: int, line_rows: Array, center_col: int) -> void:
+func build_court(cols: int, rows: int, line_rows: Array, center_col: int, center_min: int = 1, center_max: int = 11) -> void:
 	_cols = cols
 	_rows = rows
 	for id: Variant in _sprites.keys():
@@ -79,7 +81,15 @@ func build_court(cols: int, rows: int, line_rows: Array, center_col: int) -> voi
 	# Rotate the painted floor clockwise. Players and HUD remain upright.
 	_court_tex.rotation = PI / 2.0
 	_court_tex.position = Vector2(rows * TILE, 0)
+	# The center line covers the Patotot's legal tiles between the two safe zones.
+	_center_lane.position = Vector2((rows - 1 - center_max) * TILE, center_col * TILE + 14)
+	_center_lane.size = Vector2((center_max - center_min + 1) * TILE, 4)
 	_fit_court()
+
+
+func show_defender_name(title: String) -> void:
+	_role_label.text = title.to_upper()
+	_role_hint.text = "Guard the center line left and right." if title == "Patotot" else "Guard your line up and down."
 
 
 func _fit_court() -> void:
@@ -175,11 +185,13 @@ func show_tag_fx(col: int, row: int) -> void:
 
 func show_role_select() -> void:
 	_result_overlay.visible = false
+	_hud_leave.show()
 	_role_overlay.visible = true
 	_first_card.grab_focus()
 
 
 func show_result(won: bool, reward_text: String) -> void:
+	_hud_leave.hide()
 	_banner.texture = Art.result_banner(won)
 	_result_text.text = reward_text
 	_result_overlay.visible = true
@@ -336,7 +348,7 @@ func _set_role(attacker: bool) -> void:
 	_is_attacker = attacker
 	_badge.texture = Art.role_badge(attacker)
 	_role_label.text = "ATTACKER" if attacker else "DEFENDER"
-	_role_hint.text = "Reach the right end, then return left." if attacker else "Stay on your line and tag the runners."
+	_role_hint.text = "Reach the finish and return. The Patotot guards the center line." if attacker else "Stay on your line and tag the runners."
 
 
 func _build_background() -> void:
@@ -383,6 +395,10 @@ func _build_layout() -> void:
 	_court_tex.stretch_mode = TextureRect.STRETCH_KEEP
 	_court_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_court_root.add_child(_court_tex)
+	_center_lane = ColorRect.new()
+	_center_lane.color = Art.CHALK
+	_center_lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_court_root.add_child(_center_lane)
 	_players = Node2D.new()
 	_players.y_sort_enabled = false
 	_court_root.add_child(_players)
@@ -480,12 +496,12 @@ func _build_layout() -> void:
 	var spacer: Control = Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(spacer)
-	var leave: Button = Button.new()
-	leave.theme_type_variation = &"TealButton"
-	leave.text = "Leave court"
-	leave.icon = Art.whistle_icon(2)
-	leave.pressed.connect(func() -> void: leave_pressed.emit())
-	col.add_child(leave)
+	_hud_leave = Button.new()
+	_hud_leave.theme_type_variation = &"TealButton"
+	_hud_leave.text = "Leave court"
+	_hud_leave.icon = Art.whistle_icon(2)
+	_hud_leave.pressed.connect(func() -> void: leave_pressed.emit())
+	col.add_child(_hud_leave)
 
 
 func _build_overlay() -> Control:
@@ -546,36 +562,37 @@ func _choose(attacker: bool) -> void:
 
 func _build_result_overlay() -> void:
 	_result_overlay = _build_overlay()
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_result_overlay.add_child(center)
-	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 16)
-	center.add_child(col)
+	# A fixed-size card keeps both click targets in place as the banner and reward change.
+	var card := Panel.new()
+	_result_overlay.add_child(card)
+	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	card.offset_left = -280
+	card.offset_right = 280
+	card.offset_top = -165
+	card.offset_bottom = 165
 	_banner = _tex_rect(Art.result_banner(true), Vector2(480, 144))
-	col.add_child(_banner)
-	var panel: PanelContainer = _panel()
-	col.add_child(panel)
-	var inner: VBoxContainer = VBoxContainer.new()
-	inner.add_theme_constant_override("separation", 12)
-	panel.add_child(inner)
+	_banner.position = Vector2(40, 14)
+	card.add_child(_banner)
 	_result_text = _label("", &"Heading")
 	_result_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	inner.add_child(_result_text)
-	var buttons: HBoxContainer = HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 16)
-	inner.add_child(buttons)
+	_result_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_result_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_result_text.position = Vector2(16, 162)
+	_result_text.size = Vector2(528, 76)
+	_result_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(_result_text)
 	_again_button = Button.new()
 	_again_button.text = "Play Again!"
-	_again_button.custom_minimum_size = Vector2(150, 0)
+	_again_button.position = Vector2(16, 244)
+	_again_button.size = Vector2(256, 70)
 	_again_button.pressed.connect(func() -> void:
 		_result_overlay.visible = false
 		again_pressed.emit())
-	buttons.add_child(_again_button)
+	card.add_child(_again_button)
 	var leave: Button = Button.new()
 	leave.theme_type_variation = &"TealButton"
 	leave.text = "Leave court"
-	leave.custom_minimum_size = Vector2(150, 0)
+	leave.position = Vector2(288, 244)
+	leave.size = _again_button.size
 	leave.pressed.connect(func() -> void: leave_pressed.emit())
-	buttons.add_child(leave)
+	card.add_child(leave)
