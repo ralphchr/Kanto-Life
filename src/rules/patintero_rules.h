@@ -42,6 +42,7 @@ enum class PatinteroDir {
 enum class PatinteroRole {
     Attacker = 0,
     Defender = 1,
+    ComputerOnly,  // Rules simulation: neither team has a player-controlled character.
 };
 
 enum class PatinteroOutcome {
@@ -142,7 +143,7 @@ public:
     int alive_attacker_count() const;
     int tagged_attacker_count() const;
     int lines_crossed_pips() const;
-    int controlled_actor_id() const;
+    int controlled_actor_id() const;  // 0 when both teams use AI.
     int controlled_attacker_index() const { return controlled_attacker_index_; }
     int controlled_defender_index() const { return controlled_defender_index_; }
 

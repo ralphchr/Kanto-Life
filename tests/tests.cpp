@@ -1012,6 +1012,113 @@ static void test_patintero_rules() {
         r.step_tick(kanto::PatinteroDir::Up);  // steps onto (9, 3) and gets tagged
         CHECK(!r.attacker(1).alive && r.controlled_actor_id() == 3,
               "Patintero auto-switches control to next alive attacker when tagged");
+        const int tag_row = r.attacker(1).row;
+        const int tag_col = r.attacker(1).col;
+        const int tag_time = r.elapsed_ms();
+        bool stayed_tagged = true;
+        for (int tick = 0; tick < 8; ++tick) {
+            r.step_tick(kanto::PatinteroDir::Down);  // The surviving player waits at the safe end.
+            const auto& runner = r.attacker(1);
+            if (runner.alive || runner.anim != kanto::PatinteroAnimState::Tagged ||
+                runner.row != tag_row || runner.col != tag_col) {
+                stayed_tagged = false;
+            }
+        }
+        CHECK(stayed_tagged && r.elapsed_ms() == tag_time + 8 * kanto::kPatinteroTickMs,
+              "Patintero tagged runner stays on its tag tile for eight more live ticks");
+    }
+}
+
+static bool same_patintero_players(const kanto::PatinteroRules& first, const kanto::PatinteroRules& second) {
+    for (int i = 0; i < kanto::kPatinteroAttackerCount; ++i) {
+        const auto& a = first.attacker(i);
+        const auto& b = second.attacker(i);
+        if (a.row != b.row || a.col != b.col || a.facing != b.facing || a.anim != b.anim ||
+            a.alive != b.alive || a.reached_top != b.reached_top || a.finished != b.finished ||
+            a.lines_crossed != b.lines_crossed || a.pause_ticks != b.pause_ticks || a.rest_ticks != b.rest_ticks) {
+            return false;
+        }
+    }
+    for (int i = 0; i < kanto::kPatinteroDefenderCount; ++i) {
+        const auto& a = first.defender(i);
+        const auto& b = second.defender(i);
+        if (a.row != b.row || a.col != b.col || a.facing != b.facing || a.anim != b.anim ||
+            a.rest_ticks != b.rest_ticks || a.tag_recovery_ticks != b.tag_recovery_ticks) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool same_patintero_events(const kanto::PatinteroTickEvents& a, const kanto::PatinteroTickEvents& b) {
+    if (a.any_moved != b.any_moved || a.any_crossed_line != b.any_crossed_line ||
+        a.any_reached_top != b.any_reached_top || a.match_ended_this_tick != b.match_ended_this_tick ||
+        a.tagged_count != b.tagged_count || a.dust_count != b.dust_count || a.paid_pesos != b.paid_pesos) {
+        return false;
+    }
+    for (int i = 0; i < a.tagged_count; ++i) {
+        if (a.tagged_rows[i] != b.tagged_rows[i] || a.tagged_cols[i] != b.tagged_cols[i]) return false;
+    }
+    for (int i = 0; i < a.dust_count; ++i) {
+        if (a.dust_rows[i] != b.dust_rows[i] || a.dust_cols[i] != b.dust_cols[i]) return false;
+    }
+    return true;
+}
+
+static void test_patintero_seeded_replay() {
+    using Dir = kanto::PatinteroDir;
+    kanto::PatinteroRules first;
+    kanto::PatinteroRules replay;
+    first.reset(kanto::PatinteroRole::Attacker, false, 3, 42);
+    replay.reset(kanto::PatinteroRole::Attacker, false, 3, 42);
+    const Dir inputs[] = {Dir::Up, Dir::Up, Dir::Right, Dir::None, Dir::Left};
+    const int tick_limit = kanto::kPatinteroDurationMs / kanto::kPatinteroTickMs;
+    bool identical = true;
+    for (int tick = 0; tick < tick_limit && !first.is_over(); ++tick) {
+        const Dir input = inputs[tick % 5];
+        const auto a = first.step_tick(input);
+        const auto b = replay.step_tick(input);
+        if (!same_patintero_players(first, replay) || !same_patintero_events(a, b) ||
+            first.elapsed_ms() != replay.elapsed_ms() || first.outcome() != replay.outcome() ||
+            first.controlled_actor_id() != replay.controlled_actor_id()) {
+            identical = false;
+            break;
+        }
+    }
+    CHECK(identical && first.is_over() && replay.is_over(),
+          "Patintero same seed and inputs reproduce every tick through the final outcome");
+}
+
+static void test_patintero_all_ai_finishes() {
+    const unsigned seeds[] = {1, 42, 2026};
+    const int tick_limit = kanto::kPatinteroDurationMs / kanto::kPatinteroTickMs;
+    for (unsigned seed : seeds) {
+        kanto::PatinteroRules match;
+        match.reset(kanto::PatinteroRole::ComputerOnly, false, 3, seed);
+        int ticks = 0;
+        bool ended_this_tick = false;
+        const int starting_runner_row = match.attacker(1).row;
+        const int starting_guard_row = match.defender(3).row;
+        bool runner_moved = false;
+        bool guard_moved = false;
+        while (ticks < tick_limit && !match.is_over()) {
+            ended_this_tick = match.step_tick(kanto::PatinteroDir::None).match_ended_this_tick;
+            runner_moved = runner_moved || match.attacker(1).row != starting_runner_row;
+            guard_moved = guard_moved || match.defender(3).row != starting_guard_row;
+            ++ticks;
+        }
+        CHECK(runner_moved && guard_moved && match.controlled_actor_id() == 0,
+              "Patintero AI moves the usual player characters without player input");
+        bool runner_finished = false;
+        for (int i = 0; i < kanto::kPatinteroAttackerCount; ++i) {
+            if (match.attacker(i).finished) runner_finished = true;
+        }
+        const bool attackers_won = match.outcome() == kanto::PatinteroOutcome::AttackersWin && runner_finished;
+        const bool defenders_won = match.outcome() == kanto::PatinteroOutcome::DefendersWin &&
+                                   (match.alive_attacker_count() == 0 || ticks == tick_limit);
+        const std::string label = "Patintero all-AI match finishes legally within 90 seconds, seed " + std::to_string(seed);
+        CHECK(ended_this_tick && (attackers_won || defenders_won) &&
+                  match.elapsed_ms() == ticks * kanto::kPatinteroTickMs, label.c_str());
     }
 }
 
@@ -1073,6 +1180,8 @@ int main() {
     test_patintero_court_and_starting_positions();
     test_patintero_movement_per_tick();
     test_patintero_rules();
+    test_patintero_seeded_replay();
+    test_patintero_all_ai_finishes();
     test_patintero_payout();
     test_clock_and_night();
     test_december_calendar();

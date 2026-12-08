@@ -164,7 +164,7 @@ PatinteroTickEvents PatinteroRules::step_tick(PatinteroDir player_input) {
             --defenders_[i].tag_recovery_ticks;
         }
     }
-    if (player_input != PatinteroDir::None) {
+    if (player_role_ != PatinteroRole::ComputerOnly && player_input != PatinteroDir::None) {
         pending_input_ = player_input;
     }
 
@@ -568,7 +568,7 @@ bool PatinteroRules::player_won() const {
     if (player_role_ == PatinteroRole::Attacker) {
         return outcome_ == PatinteroOutcome::AttackersWin;
     }
-    return outcome_ == PatinteroOutcome::DefendersWin;
+    return player_role_ == PatinteroRole::Defender && outcome_ == PatinteroOutcome::DefendersWin;
 }
 
 int PatinteroRules::remaining_seconds() const {
@@ -607,7 +607,10 @@ int PatinteroRules::controlled_actor_id() const {
     if (player_role_ == PatinteroRole::Attacker) {
         return attackers_[controlled_attacker_index_].id;
     }
-    return defenders_[controlled_defender_index_].id;
+    if (player_role_ == PatinteroRole::Defender) {
+        return defenders_[controlled_defender_index_].id;
+    }
+    return 0;
 }
 
 const PatinteroAttacker& PatinteroRules::attacker(int index) const {
