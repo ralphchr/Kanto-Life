@@ -6,6 +6,7 @@
 #include "pogs_album.h"
 #include "event_scheduler.h"
 #include "save_state.h"
+#include "bunot_board.h"
 #include "pogs_opponents.h"
 
 #include <string>
@@ -99,6 +100,9 @@ public:
     bool can_pay_patintero() const;    // fewer than 3 paid wins today
     void record_patintero_win();
 
+    // O(1): shares the current Bunot board across screen visits.
+    BunotBoard& bunot_board() { return bunot_board_; }
+
     SaveData export_state() const;
     bool import_state(const SaveData& data);
 
@@ -107,6 +111,7 @@ public:
     void set_buff(Buff b, bool on);
 
 private:
+    BunotBoard bunot_board_;
     int pesos_ = 50;
     HashTable<std::string, int> items_;
     Vector<int> bag_;

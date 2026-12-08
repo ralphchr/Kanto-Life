@@ -2,9 +2,11 @@
 #include "../src/adt/hash_table.h"
 #include "../src/adt/heap.h"
 #include "../src/adt/bst.h"
+#include "../src/adt/fixed_array.h"
 #include "../src/adt/stack.h"
 #include "../src/adt/vector.h"
 #include "../src/rules/game_state.h"
+#include "../src/rules/bunot_rules.h"
 #include "../src/rules/pogs_loot.h"
 #include "../src/rules/pogs_album.h"
 #include "../src/rules/pogs_catalogue.h"
@@ -654,6 +656,185 @@ static void test_pogs_loot() {
           "roll_blind_pack is deterministic for a fixed seed");
 }
 
+static void test_bunot_rules() {
+    using namespace kanto;
+    GameState state;
+    state.earn(1000);
+    BunotGame game(state, 123u);
+    const int expected[6] = {10, 8, 5, 4, 2, 1};
+    bool full_board = game.board_number() == 1;
+    for (int i = 0; i < 6; ++i) {
+        full_board = full_board && game.prizes_left(static_cast<PrizeKind>(i)) == expected[i];
+    }
+    CHECK(full_board, "Bunot starts with the exact 30-paper prize distribution");
+    const int start_money = state.pesos();
+    CHECK(game.draw(-1).error == DrawError::InvalidSlot && game.draw(30).error == DrawError::InvalidSlot &&
+          state.pesos() == start_money, "Bunot invalid slots do not charge the player");
+    bool seen[31]{};
+    int counts[6]{};
+    int legendary = 0;
+    bool unique = true;
+    bool rewards_match = true;
+    bool counts_match = true;
+    bool reset_at_end = true;
+    for (int slot = 0; slot < 30; ++slot) {
+        const int money = state.pesos();
+        const int candy = state.item_count("candy");
+        const int bag_size = state.bag().size();
+        const DrawResult result = game.draw(slot);
+        if (!result.ok || result.number < 1 || result.number > 30 || seen[result.number]) {
+            unique = false;
+            continue;
+        }
+        seen[result.number] = true;
+        const int kind = static_cast<int>(result.prize.kind);
+        ++counts[kind];
+        const int cash_prize = result.prize.kind == PrizeKind::Peso5 ? 5 : 0;
+        rewards_match = rewards_match && state.pesos() == money - 5 + cash_prize &&
+            state.item_count("candy") == candy + (result.prize.kind == PrizeKind::Candy ? 1 : 0) &&
+            state.bag().size() == bag_size + result.pog_count;
+        const int expected_pogs = result.prize.kind == PrizeKind::BlindPack ? 3 :
+            (result.prize.kind == PrizeKind::RarePog || result.prize.kind == PrizeKind::LegendaryPog ? 1 : 0);
+        rewards_match = rewards_match && result.pog_count == expected_pogs;
+        for (int i = 0; i < result.pog_count; ++i) {
+            rewards_match = rewards_match && is_valid_pog_id(result.design_ids[i]) &&
+                state.bag()[bag_size + i] == result.design_ids[i] && state.album_has(result.design_ids[i]);
+            if (result.prize.kind == PrizeKind::RarePog) {
+                rewards_match = rewards_match && get_pog_design(result.design_ids[i]).rarity == PogRarity::Rare;
+            }
+        }
+        if (result.prize.kind == PrizeKind::LegendaryPog) legendary = result.design_ids[0];
+        reset_at_end = reset_at_end && result.new_board == (slot == 29);
+        if (slot < 29) {
+            for (int i = 0; i < 6; ++i) {
+                counts_match = counts_match && game.prizes_left(static_cast<PrizeKind>(i)) == expected[i] - counts[i];
+            }
+            const int after_money = state.pesos();
+            CHECK(game.slot_removed(slot) && game.draw(slot).error == DrawError::SlotAlreadyOpen &&
+                  state.pesos() == after_money, "Bunot already-open paper cannot be bought twice");
+        }
+    }
+    CHECK(unique, "Bunot 30 draws reveal all 30 distinct numbers");
+    bool exact_prizes = true;
+    for (int i = 0; i < 6; ++i) exact_prizes = exact_prizes && counts[i] == expected[i];
+    CHECK(exact_prizes && counts_match, "Bunot prize counts and remaining counts match every draw");
+    CHECK(rewards_match, "Bunot charges P5 and awards candy, cash, pogs and album stamps correctly");
+    CHECK(reset_at_end && game.board_number() == 2 && !game.slot_removed(0),
+          "Bunot starts a fresh board exactly after the thirtieth draw");
+    int next_legendary = 0;
+    for (int slot = 0; slot < 30; ++slot) {
+        const DrawResult result = game.draw(slot);
+        if (result.prize.kind == PrizeKind::LegendaryPog) next_legendary = result.design_ids[0];
+    }
+    CHECK(legendary == 29 && next_legendary == 30 && game.board_number() == 3,
+          "Bunot legendary designs alternate between boards");
+
+    GameState poor;
+    poor.spend(50);
+    BunotGame poor_game(poor, 123u);
+    CHECK(poor_game.draw(0).error == DrawError::NotEnoughPesos && !poor_game.slot_removed(0) &&
+          poor_game.prizes_left(PrizeKind::Nothing) == 10 && poor.bag().size() == 10,
+          "Bunot unaffordable draw leaves the board and rewards unchanged");
+    poor.earn(5);
+    GameState control;
+    control.spend(45);
+    BunotGame control_game(control, 123u);
+    const DrawResult after_failure = poor_game.draw(0);
+    const DrawResult clean = control_game.draw(0);
+    CHECK(after_failure.ok && after_failure.number == clean.number && poor.pesos() == control.pesos(),
+          "Bunot exact P5 balance works and failed draws do not consume randomness");
+
+    GameState first, second;
+    first.earn(1000); second.earn(1000);
+    BunotGame a(first, 987u), b(second, 987u);
+    bool same = true;
+    for (int i = 0; i < 60; ++i) {
+        const DrawResult left = a.draw(i % 30), right = b.draw(i % 30);
+        same = same && left.number == right.number && left.prize.kind == right.prize.kind &&
+            left.pog_count == right.pog_count;
+        for (int j = 0; j < left.pog_count; ++j) same = same && left.design_ids[j] == right.design_ids[j];
+    }
+    CHECK(same, "Bunot same seed repeats boards and prizes across two boards");
+    BunotGame reopened(poor, 999u);
+    CHECK(reopened.slot_removed(0) && reopened.draw(0).error == DrawError::SlotAlreadyOpen,
+          "Bunot reopening with the same GameState preserves removed papers");
+}
+
+static void test_fixed_array() {
+    kanto::FixedArray<int> arr(30, -1);
+    CHECK(arr.size() == 30 && arr[0] == -1 && arr[29] == -1,
+          "FixedArray allocates fixed size and fills initial value");
+
+    CHECK(arr.set(0, 10) && arr.set(29, 99), "FixedArray set succeeds in bounds");
+    int val = 0;
+    CHECK(arr.get(0, val) && val == 10 && arr.get(29, val) && val == 99,
+          "FixedArray get returns stored values");
+    CHECK(!arr.in_bounds(-1) && !arr.in_bounds(30),
+          "FixedArray in_bounds rejects negative and >= size indices");
+    CHECK(!arr.set(-1, 5) && !arr.set(30, 5) && !arr.get(-1, val) && !arr.get(30, val),
+          "FixedArray get/set return false out of bounds");
+
+    kanto::FixedArray<int> arr_copy(arr);
+    arr_copy[0] = 777;
+    CHECK(arr[0] == 10 && arr_copy[0] == 777,
+          "FixedArray copy constructor deep-copies");
+
+    kanto::FixedArray<int> arr_assigned(2, 0);
+    arr_assigned = arr;
+    arr_assigned.fill(42);
+    CHECK(arr[29] == 99 && arr_assigned.size() == 30 && arr_assigned[29] == 42,
+          "FixedArray copy assignment deep-copies and fill overwrites all slots");
+
+    const kanto::FixedArray<int>& const_arr = arr;
+    arr.at(0) = 17;
+    CHECK(arr.in_range(0) && arr.in_range(29) && !arr.in_range(-1) && !arr.in_range(30),
+          "FixedArray checks both ends of its index range");
+    CHECK(const_arr.at(0) == 17 && const_arr[29] == 99,
+          "FixedArray supports mutable and const indexed access");
+}
+
+static void test_grid() {
+    int val = 0;
+    kanto::Grid<int> grid(13, 7, 0);
+    for (int row = 0; row < grid.rows(); ++row) {
+        for (int col = 0; col < grid.cols(); ++col) {
+            grid.at(row, col) = row * grid.cols() + col;
+        }
+    }
+    const kanto::Grid<int>& const_grid = grid;
+    bool distinct = true;
+    for (int row = 0; row < grid.rows(); ++row) {
+        for (int col = 0; col < grid.cols(); ++col) {
+            distinct = distinct && const_grid.at(row, col) == row * grid.cols() + col;
+        }
+    }
+    CHECK(distinct, "Grid stores a distinct value at all 91 court coordinates");
+    CHECK(grid.rows() == 13 && grid.cols() == 7 && grid.size() == 91,
+          "Grid stores fixed 13x7 dimensions");
+    CHECK(grid.set(0, 0, 1) && grid.set(12, 6, 91),
+          "Grid set succeeds at corners");
+    CHECK(grid.get(0, 0, val) && val == 1 && grid.at(12, 6) == 91,
+          "Grid get/at return stored corner values");
+    CHECK(!grid.in_bounds(-1, 0) && !grid.in_bounds(13, 0) &&
+              !grid.in_bounds(0, -1) && !grid.in_bounds(0, 7),
+          "Grid in_bounds rejects out-of-bounds rows and cols");
+    CHECK(!grid.set(13, 0, 5) && !grid.set(0, 7, 5) &&
+              !grid.get(-1, 3, val) && !grid.get(6, 7, val),
+          "Grid get/set return false out of bounds");
+
+    kanto::Grid<int> grid_copy(grid);
+    grid_copy.at(0, 0) = 55;
+    CHECK(grid.at(0, 0) == 1 && grid_copy.at(0, 0) == 55,
+          "Grid copy constructor deep-copies");
+
+    kanto::Grid<int> grid_assigned(1, 1, 0);
+    grid_assigned = grid;
+    grid_assigned.fill(7);
+    CHECK(grid.at(12, 6) == 91 && grid_assigned.rows() == 13 &&
+              grid_assigned.cols() == 7 && grid_assigned.at(12, 6) == 7,
+          "Grid copy assignment deep-copies and fill overwrites all cells");
+}
+
 int main() {
     test_hash_table();
     test_heap();
@@ -671,9 +852,13 @@ int main() {
     test_december_calendar();
     test_rain_schedule();
     test_pogs_loot();
+    test_bunot_rules();
+    test_fixed_array();
+    test_grid();
 
     std::printf("\nSummary: %d passed, %d failed\n",
                 g_tests_passed, g_tests_failed);
+
 
     return g_tests_failed == 0 ? 0 : 1;
 }
