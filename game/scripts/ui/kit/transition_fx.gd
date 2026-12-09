@@ -109,7 +109,7 @@ func _ready() -> void:
 	_banner.add_theme_constant_override("separation", 6)
 	_banner.add_child(_rule())
 	var band: PanelContainer = PanelContainer.new()
-	band.add_theme_stylebox_override("panel", KantoTheme.flat(KantoTheme.ORANGE, INK, 4, 18))
+	band.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.ORANGE, 0, 26))
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_splash = Label.new()
 	_splash.theme_type_variation = &"Splash"
@@ -121,10 +121,10 @@ func _ready() -> void:
 	_banner.hide()
 
 
-func _rule() -> ColorRect:
-	var r: ColorRect = ColorRect.new()
-	r.color = KantoTheme.GOLD
-	r.custom_minimum_size = Vector2(0, 8)
+func _rule() -> PanelContainer:
+	var r: PanelContainer = PanelContainer.new()
+	r.add_theme_stylebox_override("panel", KantoTheme.flat(KantoTheme.GOLD, INK, 3, 0))
+	r.custom_minimum_size = Vector2(0, 16)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 

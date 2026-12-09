@@ -7,15 +7,15 @@ extends RefCounted
 ## Title / Heading / Hint / OnDark / OnBar (Label), KeyCap / KeyCapLabel.
 
 const INK := Color("2b1d14")
-const PAPER := Color("f6e7c8")
-const PAPER_DARK := Color("e2c994")
-const ORANGE := Color("f08a4b")
-const TEAL := Color("3aa6a0")
-const GOLD := Color("f2c14e")
+const PAPER := Color("fbefd5")
+const PAPER_DARK := Color("e2c48e")
+const ORANGE := Color("f0884a")
+const TEAL := Color("38a8a2")
+const GOLD := Color("f6c445")
 const GOOD := Color("4caf6a")
 const BAD := Color("d9534f")
 const CREAM := Color("fff6e0")
-const BROWN := Color("6b4a2f")
+const BROWN := Color("6b4a35")
 const NIGHT := Color("3b2a3f")
 
 ## Rarity colors, indexed 0..3 = common, uncommon, rare, legendary.
@@ -26,8 +26,22 @@ const RARITY_COLORS: Array[Color] = [
 const FONT_PATH := "res://assets/fonts/Jersey10.ttf"
 const READ_FONT_PATH := "res://assets/fonts/AtkinsonHyperlegible-Regular.ttf"
 const READ_BOLD_FONT_PATH := "res://assets/fonts/AtkinsonHyperlegible-Bold.ttf"
-## Reading font runs at 20 px; Display headings stay 32-40 px.
-const FS_BODY: int = 20
+## Pixelify Kanto: the paper-sticker UI font for buttons, labels and titles (Jersey 10 stays for big numbers).
+const UI_FONT_PATH := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
+## The ink-brown of hint text and the muted tone of disabled buttons.
+const MUTE := Color("7a5634")
+## The three flat bands of a colored block: light top, base, dark bottom (from the style guide).
+const BANDS: Dictionary = {
+	"f0884a": [Color("ffb27a"), Color("c25e2a")],
+	"38a8a2": [Color("7fd6cf"), Color("21746f")],
+	"f6c445": [Color("ffe592"), Color("c48d1c")],
+	"6b4a35": [Color("8c6a52"), Color("4a3122")],
+	"fbefd5": [Color("ffffff"), Color("c9a46a")],
+}
+## Reading text is 24 px or more; Display headings stay 32-40 px.
+const FS_BODY: int = 24
+## Short hints may go down to 21 px, never lower.
+const FS_HINT: int = 21
 const FS_BIG: int = 32
 const FS_TITLE: int = 40
 
@@ -37,6 +51,7 @@ static var _font_read: Font = null
 static var _font_read_bold: Font = null
 static var _font_body: Font = null
 static var _font_bold: Font = null
+static var _font_ui: Font = null
 
 
 static func apply(root: Control) -> void:
@@ -105,6 +120,36 @@ static func font_bold() -> Font:
 	return _font_bold
 
 
+## Pixelify Kanto Bold, crisp: buttons, labels and titles. The peso sign comes from a system font if missing.
+static func font_ui() -> Font:
+	if _font_ui == null:
+		var f: FontFile = load(UI_FONT_PATH)
+		f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+		f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		f.hinting = TextServer.HINTING_NORMAL
+		f.generate_mipmaps = false
+		var sys: SystemFont = SystemFont.new()
+		sys.font_names = PackedStringArray(["Arial", "Helvetica", "Segoe UI", "sans-serif"])
+		sys.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+		sys.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+		f.fallbacks = [sys]
+		_font_ui = f
+	return _font_ui
+
+
+## Cream, tan and gold blocks take ink text; orange, teal and brown blocks take white text.
+static func is_light(fill: Color) -> bool:
+	return fill.get_luminance() > 0.7
+
+
+## The three flat bands of a color: [light, dark]. Unknown colors get a lighter and a darker copy.
+static func bands(fill: Color) -> Array[Color]:
+	var pair: Array = BANDS.get(fill.to_html(false), [])
+	if pair.size() == 2:
+		return [pair[0] as Color, pair[1] as Color]
+	return [fill.lightened(0.3), fill.darkened(0.3)]
+
+
 static func build() -> Theme:
 	if _cached != null:
 		return _cached
@@ -145,11 +190,11 @@ static func build() -> Theme:
 	# ---- labels
 	t.set_color("font_color", "Label", INK)
 	t.set_font_size("font_size", "Label", FS_BODY)
-	_label_variation(t, "Title", font(), FS_TITLE, INK)
-	_label_variation(t, "Heading", font(), FS_BIG, INK)
-	_label_variation(t, "Hint", font_body(), FS_BODY, BROWN)
+	_label_variation(t, "Title", font_ui(), FS_TITLE, INK)
+	_label_variation(t, "Heading", font_ui(), FS_BIG, INK)
+	_label_variation(t, "Hint", font_body(), FS_HINT, MUTE)
 	_label_variation(t, "OnDark", font_body(), FS_BODY, CREAM)
-	_label_variation(t, "OnBar", font(), FS_TITLE, CREAM)
+	_label_variation(t, "OnBar", font_ui(), FS_TITLE, CREAM)
 	t.set_color("font_shadow_color", "OnBar", INK)
 	t.set_constant("shadow_offset_x", "OnBar", 2)
 	t.set_constant("shadow_offset_y", "OnBar", 2)
@@ -256,14 +301,23 @@ static func _label_variation(t: Theme, vname: String, f: Font, size: int, color:
 
 static func _button_set(t: Theme, type: String, fill: Color, pad: int) -> void:
 	t.set_stylebox("normal", type, _tex_box(fill, 3, 0, pad))
-	# hover and pressed get a warm gold rim instead of the dark outline: a soft Christmas-light glow
-	t.set_stylebox("hover", type, _tex_box(fill.lightened(0.22), 3, 0, pad, false, Color(0, 0, 0, 0), XmasArt.GOLD))
-	t.set_stylebox("pressed", type, _tex_box(fill.darkened(0.12), 1, 2, pad, false, Color(0, 0, 0, 0), XmasArt.DEEP_GOLD))
-	t.set_stylebox("disabled", type, _tex_box(PAPER_DARK.darkened(0.08), 1, 0, pad))
+	t.set_stylebox("hover", type, _tex_box(fill.lightened(0.1), 3, 0, pad))
+	t.set_stylebox("pressed", type, _tex_box(fill, 1, 3, pad))
+	t.set_stylebox("disabled", type, _tex_box(Color("d9ccb0"), 1, 0, pad))
 	t.set_stylebox("focus", type, _tex_box(Color(0, 0, 0, 0), 3, 0, pad, false, GOLD))
-	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		t.set_color(state, type, INK)
-	t.set_color("font_disabled_color", type, BROWN.lightened(0.2))
+	# Colored blocks get white outlined text; cream, tan and gold blocks get plain ink text.
+	var light_fill: bool = is_light(fill)
+	var text: Color = INK if light_fill else Color.WHITE
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		t.set_color(state, type, text)
+	t.set_color("font_disabled_color", type, MUTE)
+	t.set_font("font", type, font_ui())
+	t.set_font_size("font_size", type, FS_BODY)
+	if not light_fill:
+		t.set_color("font_outline_color", type, INK)
+		t.set_constant("outline_size", type, 2)
+		t.set_color("font_shadow_color", type, INK)
+		t.set_constant("shadow_offset_y", type, 3)
 
 
 ## Hard-edged flat box (scroll bars, menu highlight).
@@ -277,68 +331,124 @@ static func flat(fill: Color, border: Color, border_px: int, pad: int) -> StyleB
 	return s
 
 
-## Chunky 9-patch drawn in code: 2px dark outline with notched corners, 2px bevel (light top/left,
-## dark bottom/right; reversed if `inset`) and a hard block shadow `shadow` px deep. `offset` moves the
-## body down/right (pressed buttons). `ring` (alpha > 0) draws only a 1px ring instead of the fill (focus).
-## `pad` is extra content padding. Content margins already skip the outline, bevel and shadow.
+## Chunky 9-patch drawn in code, in the paper-sticker look: a 3px ink border around three flat bands
+## (light top, base color, dark bottom) and a hard shadow straight down. `shadow` > 0 turns the shadow on,
+## `offset` is how far a pressed block sits lower (its shadow shrinks to 1px). `inset` swaps the bands so
+## the box looks pressed into the page. `ring` (alpha > 0) draws only a 3px ring instead of the fill (focus).
+## `pad` is extra content padding. Content margins already skip the border, bands and shadow.
 static func _tex_box(fill: Color, shadow: int, offset: int, pad: int, inset: bool = false,
 		ring: Color = Color(0, 0, 0, 0), outline: Color = INK) -> StyleBoxTexture:
-	var n: int = 16
-	var img: Image = Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
-	var x0: int = offset
-	var x1: int = n - 1 - shadow
-	var light: Color = fill.lightened(0.35)
-	var dark: Color = fill.darkened(0.25)
+	const N: int = 24
+	const BORDER: int = 3
+	const TOP_BAND: int = 3
+	const BOTTOM_BAND: int = 4
+	var drop: int = 0 if shadow <= 0 else (4 if offset == 0 else 1)
+	var y0: int = offset
+	var y1: int = N - 1 - drop
+	var img: Image = Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
+	var pair: Array[Color] = bands(fill)
+	var light: Color = pair[0]
+	var dark: Color = pair[1]
 	if inset:
 		var tmp: Color = light
 		light = dark
 		dark = tmp
-	if shadow > 0 and ring.a == 0.0:
-		_draw_rect(img, x0 + shadow, x0 + shadow, x1 + shadow, x1 + shadow, Color(INK, 0.45), Color(INK, 0.45), Color(INK, 0.45), Color(INK, 0.45), true)
+		drop = 0
+		y1 = N - 1
 	if ring.a > 0.0:
-		for y: int in range(x0, x1 + 1):
-			for x: int in range(x0, x1 + 1):
-				var corner: bool = (x == x0 or x == x1) and (y == x0 or y == x1)
-				var on_ring: bool = x <= x0 + 1 or x >= x1 - 1 or y <= x0 + 1 or y >= x1 - 1
-				if on_ring and not corner:
-					img.set_pixel(x, y, ring)
+		_draw_ring(img, 0, y0, N - 1, y1, ring)
 	else:
-		_draw_rect(img, x0, x0, x1, x1, fill, outline, light, dark, false)
+		if drop > 0:
+			_draw_block(img, 0, y0 + drop, N - 1, y1 + drop, Color(INK, 0.4), Color(INK, 0.4), Color(INK, 0.4), BORDER, 0, 0)
+		_draw_block(img, 0, y0, N - 1, y1, fill, outline, light, BORDER, TOP_BAND, BOTTOM_BAND, dark)
 	var s := StyleBoxTexture.new()
 	s.texture = ImageTexture.create_from_image(img)
-	var tl: int = x0 + 5
-	var br: int = n - (x1 - 4)
-	s.texture_margin_left = tl
-	s.texture_margin_top = tl
-	s.texture_margin_right = br
-	s.texture_margin_bottom = br
+	var side: int = BORDER + TOP_BAND
+	var top: int = y0 + BORDER + TOP_BAND
+	var bottom: int = (N - 1 - y1) + BORDER + BOTTOM_BAND
+	s.texture_margin_left = side
+	s.texture_margin_right = side
+	s.texture_margin_top = top
+	s.texture_margin_bottom = bottom
 	if ring.a > 0.0:
 		return s  # focus ring: keep the button's own content margins
-	s.content_margin_left = tl + pad - 5
-	s.content_margin_top = tl + pad - 5
-	s.content_margin_right = br + pad - 5
-	s.content_margin_bottom = br + pad - 5
+	var extra: int = maxi(pad - 4, 0)
+	s.content_margin_left = side + extra
+	s.content_margin_right = side + extra
+	s.content_margin_top = top + extra
+	s.content_margin_bottom = bottom + extra
 	return s
 
 
-## Outline + bevel + fill into rect [x0..x1] x [y0..y1] (inclusive), corner pixels cut off.
-static func _draw_rect(img: Image, x0: int, y0: int, x1: int, y1: int, fill: Color, outline: Color,
-		light: Color, dark: Color, solid: bool) -> void:
+## The big sticker (menu buttons, dialog buttons): a white die-cut edge, a 4px ink border, three flat bands
+## (4px light top, base, 6px dark bottom) and a 5px hard shadow. state 0 normal, 1 hover (10% brighter),
+## 2 pressed (3px lower, shadow 2px). `ring` draws only the gold focus ring around the sticker.
+## The sticker is 8px of edge on each side, so give buttons a minimum height of at least 64.
+static func sticker_box(fill: Color, state: int = 0, ring: bool = false) -> StyleBoxTexture:
+	const N: int = 40
+	const EDGE: int = 4
+	const BORDER: int = 4
+	const TOP_BAND: int = 4
+	const BOTTOM_BAND: int = 6
+	var drop: int = 2 if state == 2 else 5
+	var y0: int = 3 if state == 2 else 0
+	var y1: int = N - 1 - drop
+	var img: Image = Image.create_empty(N, N, false, Image.FORMAT_RGBA8)
+	if ring:
+		_draw_ring(img, 0, y0, N - 1, y1, GOLD)
+		_draw_ring(img, 1, y0 + 1, N - 2, y1 - 1, GOLD)
+	else:
+		var pair: Array[Color] = bands(fill)
+		var base: Color = fill
+		var light: Color = pair[0]
+		var dark: Color = pair[1]
+		if state == 1:
+			base = base.lightened(0.1)
+			light = light.lightened(0.1)
+			dark = dark.lightened(0.1)
+		_draw_block(img, 0, y0 + drop, N - 1, y1 + drop, Color(INK, 0.4), Color(INK, 0.4), Color(INK, 0.4), 0, 0, 0)
+		_draw_block(img, 0, y0, N - 1, y1, Color.WHITE, Color.WHITE, Color.WHITE, 0, 0, 0)
+		_draw_block(img, EDGE, y0 + EDGE, N - 1 - EDGE, y1 - EDGE, base, INK, light, BORDER, TOP_BAND, BOTTOM_BAND, dark)
+	var s := StyleBoxTexture.new()
+	s.texture = ImageTexture.create_from_image(img)
+	s.texture_margin_left = EDGE + BORDER
+	s.texture_margin_right = EDGE + BORDER
+	s.texture_margin_top = y0 + EDGE + BORDER + TOP_BAND
+	s.texture_margin_bottom = drop + EDGE + BORDER + BOTTOM_BAND
+	if not ring:
+		s.content_margin_left = EDGE + BORDER + 8
+		s.content_margin_right = EDGE + BORDER + 8
+		s.content_margin_top = y0 + EDGE + BORDER + TOP_BAND
+		s.content_margin_bottom = drop + EDGE + BORDER + BOTTOM_BAND
+	return s
+
+
+## One block: border, light top band, base color, dark bottom band. Corner pixels are cut off.
+static func _draw_block(img: Image, x0: int, y0: int, x1: int, y1: int, fill: Color, outline: Color,
+		light: Color, border: int, top_band: int, bottom_band: int, dark: Color = Color(0, 0, 0, 0)) -> void:
 	for y: int in range(y0, y1 + 1):
 		for x: int in range(x0, x1 + 1):
-			if x >= img.get_width() or y >= img.get_height():
+			if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
 				continue
 			var edge_x: bool = x == x0 or x == x1
 			var edge_y: bool = y == y0 or y == y1
 			if edge_x and edge_y:
 				continue  # notched corner
 			var c: Color = fill
-			if solid:
-				c = fill
-			elif edge_x or edge_y or x == x0 + 1 or x == x1 - 1 or y == y0 + 1 or y == y1 - 1:
+			if x < x0 + border or x > x1 - border or y < y0 + border or y > y1 - border:
 				c = outline
-			elif y == y0 + 2 or x == x0 + 2:
+			elif y < y0 + border + top_band:
 				c = light
-			elif y == y1 - 2 or x == x1 - 2:
+			elif y > y1 - border - bottom_band:
 				c = dark
 			img.set_pixel(x, y, c)
+
+
+## A 3px ring with notched corners and a clear middle: the keyboard focus marker.
+static func _draw_ring(img: Image, x0: int, y0: int, x1: int, y1: int, color: Color) -> void:
+	for y: int in range(y0, y1 + 1):
+		for x: int in range(x0, x1 + 1):
+			var corner: bool = (x == x0 or x == x1) and (y == y0 or y == y1)
+			var on_ring: bool = x < x0 + 3 or x > x1 - 3 or y < y0 + 3 or y > y1 - 3
+			if on_ring and not corner and x < img.get_width() and y < img.get_height():
+				img.set_pixel(x, y, color)
