@@ -452,3 +452,67 @@ static func _draw_ring(img: Image, x0: int, y0: int, x1: int, y1: int, color: Co
 			var on_ring: bool = x < x0 + 3 or x > x1 - 3 or y < y0 + 3 or y > y1 - 3
 			if on_ring and not corner and x < img.get_width() and y < img.get_height():
 				img.set_pixel(x, y, color)
+
+
+## The original 2px-outline pixel panel. Only the title screen buttons still use it.
+static func classic_box(fill: Color, shadow: int, offset: int, pad: int, inset: bool = false,
+		ring: Color = Color(0, 0, 0, 0), outline: Color = INK) -> StyleBoxTexture:
+	var n: int = 16
+	var img: Image = Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	var x0: int = offset
+	var x1: int = n - 1 - shadow
+	var light: Color = fill.lightened(0.35)
+	var dark: Color = fill.darkened(0.25)
+	if inset:
+		var tmp: Color = light
+		light = dark
+		dark = tmp
+	if shadow > 0 and ring.a == 0.0:
+		_classic_rect(img, x0 + shadow, x0 + shadow, x1 + shadow, x1 + shadow, Color(INK, 0.45), Color(INK, 0.45), Color(INK, 0.45), Color(INK, 0.45), true)
+	if ring.a > 0.0:
+		for y: int in range(x0, x1 + 1):
+			for x: int in range(x0, x1 + 1):
+				var corner: bool = (x == x0 or x == x1) and (y == x0 or y == x1)
+				var on_ring: bool = x <= x0 + 1 or x >= x1 - 1 or y <= x0 + 1 or y >= x1 - 1
+				if on_ring and not corner:
+					img.set_pixel(x, y, ring)
+	else:
+		_classic_rect(img, x0, x0, x1, x1, fill, outline, light, dark, false)
+	var s := StyleBoxTexture.new()
+	s.texture = ImageTexture.create_from_image(img)
+	var tl: int = x0 + 5
+	var br: int = n - (x1 - 4)
+	s.texture_margin_left = tl
+	s.texture_margin_top = tl
+	s.texture_margin_right = br
+	s.texture_margin_bottom = br
+	if ring.a > 0.0:
+		return s  # focus ring: keep the button's own content margins
+	s.content_margin_left = tl + pad - 5
+	s.content_margin_top = tl + pad - 5
+	s.content_margin_right = br + pad - 5
+	s.content_margin_bottom = br + pad - 5
+	return s
+
+
+## Outline + bevel + fill into rect [x0..x1] x [y0..y1] (inclusive), corner pixels cut off.
+static func _classic_rect(img: Image, x0: int, y0: int, x1: int, y1: int, fill: Color, outline: Color,
+		light: Color, dark: Color, solid: bool) -> void:
+	for y: int in range(y0, y1 + 1):
+		for x: int in range(x0, x1 + 1):
+			if x >= img.get_width() or y >= img.get_height():
+				continue
+			var edge_x: bool = x == x0 or x == x1
+			var edge_y: bool = y == y0 or y == y1
+			if edge_x and edge_y:
+				continue  # notched corner
+			var c: Color = fill
+			if solid:
+				c = fill
+			elif edge_x or edge_y or x == x0 + 1 or x == x1 - 1 or y == y0 + 1 or y == y1 - 1:
+				c = outline
+			elif y == y0 + 2 or x == x0 + 2:
+				c = light
+			elif y == y1 - 2 or x == x1 - 2:
+				c = dark
+			img.set_pixel(x, y, c)

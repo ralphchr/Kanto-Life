@@ -19,6 +19,8 @@ signal sfx(id: StringName)
 
 ## Gallery only: draw the hover arrows without a mouse.
 var forced_hot: bool = false
+## Title screen only: the old ink and pulsing ring around the focused button.
+var classic_ring: bool = false
 var _nudge: float = 0.0
 var _mouse_in: bool = false
 var _focus_in: bool = false
@@ -122,6 +124,9 @@ func _draw() -> void:
 	draw_texture(_arrow("left", col), Vector2(size.x - 14.0 - tex.get_width() + off, y))
 	if has_focus() or forced_hot:
 		var pulse: Color = KantoTheme.CREAM.lerp(KantoTheme.GOLD, 0.5 + 0.5 * sin(_t * 6.0))
+		if classic_ring:
+			_ring(Rect2(Vector2(-6, -6), size + Vector2(12, 12)), 2.0, KantoTheme.INK)
+			_ring(Rect2(Vector2(-4, -4), size + Vector2(8, 8)), 2.0, pulse)
 		# pixel sparkle that blinks on the top-right corner
 		if fmod(_t, 1.2) < 0.6:
 			var c: Vector2 = Vector2(size.x - 2.0, -6.0)
