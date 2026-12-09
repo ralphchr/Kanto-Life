@@ -185,7 +185,7 @@ func _ready() -> void:
 	_tip_lbl = Label.new()
 	_tip_lbl.text = TIPS[_tip_idx]
 	_tip_lbl.add_theme_font_override("font", KantoTheme.font_read())
-	_tip_lbl.add_theme_font_size_override("font_size", 18)
+	_tip_lbl.add_theme_font_size_override("font_size", KantoTheme.FS_BODY)
 	_tip_lbl.add_theme_color_override("font_color", KantoTheme.CREAM)
 	_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

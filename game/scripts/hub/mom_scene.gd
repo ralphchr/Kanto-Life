@@ -116,7 +116,7 @@ func _build_banner() -> void:
 	skip_hint.text = "Press Space / Enter / Esc to skip"
 	skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	skip_hint.add_theme_font_override("font", KantoTheme.font_read())
-	skip_hint.add_theme_font_size_override("font_size", 18)
+	skip_hint.add_theme_font_size_override("font_size", KantoTheme.FS_BODY)
 	skip_hint.add_theme_color_override("font_color", Color("#7a5634"))
 	vb.add_child(skip_hint)
 
