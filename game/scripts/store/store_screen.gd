@@ -23,6 +23,7 @@ func _ready() -> void:
     _view.buy_pressed.connect(_on_buy)
     _view.leave_pressed.connect(close)
     _refresh_all()
+    TutorialOverlay.attach(self, &"store", 330.0, 12.0)  # "How to play" button + first-visit card
 
 func _refresh_all() -> void:
     if _session == null or _view == null:

@@ -25,6 +25,20 @@ static var shadows: bool = true
 static var graphics_quality: int = 2  # 0=Low, 1=Medium, 2=High
 static var resolution: Vector2i = Vector2i(1920, 1080)
 static var _loaded: bool = false
+## Which minigame tutorials the player has already seen (game id -> true), saved in the "tutorials_seen" section.
+const TUTORIALS_SECTION: String = "tutorials_seen"
+static var tutorials_seen: Dictionary = {}
+
+
+static func tutorial_seen(id: StringName) -> bool:
+	load_and_apply()
+	return bool(tutorials_seen.get(String(id), false))
+
+
+static func mark_tutorial_seen(id: StringName) -> void:
+	load_and_apply()
+	tutorials_seen[String(id)] = true
+	save()
 
 
 static func available_resolutions() -> Array[Vector2i]:
@@ -67,6 +81,8 @@ static func load_and_apply(force: bool = false, tree: SceneTree = null) -> void:
 			var candidate := Vector2i(rw, rh)
 			if available_resolutions().has(candidate):
 				resolution = candidate
+			for id: String in cfg.get_section_keys(TUTORIALS_SECTION) if cfg.has_section(TUTORIALS_SECTION) else PackedStringArray():
+				tutorials_seen[id] = bool(cfg.get_value(TUTORIALS_SECTION, id, false))
 		elif not OS.has_feature("editor") and DisplayServer.get_name() != "headless" and DisplayServer.screen_get_size() == Vector2i(1920, 1080):
 			fullscreen = true
 	for k: StringName in KEYS:
@@ -172,4 +188,6 @@ static func save() -> void:
 	cfg.set_value(SECTION, "graphics_quality", graphics_quality)
 	cfg.set_value(SECTION, "resolution_w", resolution.x)
 	cfg.set_value(SECTION, "resolution_h", resolution.y)
+	for id: String in tutorials_seen:
+		cfg.set_value(TUTORIALS_SECTION, id, tutorials_seen[id])
 	cfg.save(path)

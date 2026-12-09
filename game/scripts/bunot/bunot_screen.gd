@@ -35,6 +35,7 @@ func _ready() -> void:
 	_input_blocker.visible = false
 	add_child(_input_blocker)
 	_setup_session()
+	TutorialOverlay.attach(self, &"bunot", 250.0)  # "How to play" button + first-visit card
 
 
 func _set_busy(value: bool) -> void:
