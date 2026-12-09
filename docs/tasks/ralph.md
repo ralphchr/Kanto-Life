@@ -36,7 +36,7 @@ that rolls pogs by rarity. After that you polish, and you connect sounds and men
 
 ### 3. The readability pass
 Small fixes that make everything easier to read and nicer to hear:
-- [ ] **Fonts:** keep Jersey 10 for the logo, big headings and banners; use a clear reading font (for example Atkinson Hyperlegible) for sentences, captions, tooltips and small labels. Nothing under 20 px.
+- [x] **Fonts:** keep Jersey 10 for the logo, big headings and banners; use a clear reading font (for example Atkinson Hyperlegible) for sentences, captions, tooltips and small labels. Nothing under 20 px.
 - [ ] **Text:** every line the player reads is natural English (NPC lines, intro and ending, buttons, messages). Keep the names Kanto, Sari-Sari Store, Bunot-Bunot, Patintero and Pogs. Put NPC lines and story captions in one data file so Taglish can come back later.
 - [ ] **Walking sounds:** better footsteps for road, sidewalk and grass (real CC0 recordings if you find good ones, with their licenses written down, otherwise a better synth).
 - [ ] **Button icons:** a new 16x16 icon set drawn in code, an icon gallery scene, and the right icon on every button.
@@ -48,7 +48,7 @@ Small fixes that make everything easier to read and nicer to hear:
 - [ ] Target ring over the stack while aiming, so the player sees where the slammer will land.
 - [ ] Different slammer looks for bigat and gilid.
 - [ ] Won pogs fly to the winner's tray after landing. Skip-ahead with Space or E while an animation plays.
-- [ ] Delete the unused file `tests/test_b_pogs.cpp` (its checks already live in `tests/tests.cpp`).
+- [x] Delete the unused file `tests/test_b_pogs.cpp` (its checks already live in `tests/tests.cpp`).
 
 ### 5. Sounds for the other activities
 When each activity's controller is merged, connect its screen's sound hook (`sound_cue` in Bunot-Bunot, signals elsewhere) to `SoundBank.play_sfx`.
