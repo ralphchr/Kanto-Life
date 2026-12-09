@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 330" width="100%" role="img" aria-label="Kanto Life — CMSC 123 Final Project by Ralph, Yesha, Alyanna &amp; Kevin">
+  <defs>
+    <linearGradient id="skyM" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#171b36"/>
+      <stop offset="60%" stop-color="#2c2649"/>
+      <stop offset="100%" stop-color="#d46a4c"/>
+    </linearGradient>
+    <linearGradient id="titleGoldM" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe787"/>
+      <stop offset="100%" stop-color="#f2a93b"/>
+    </linearGradient>
+    <clipPath id="cardClipM">
+      <rect x="10" y="12" width="400" height="306" rx="16"/>
+    </clipPath>
+    <style>
+      .twinkle { animation: twinkle 2.6s ease-in-out infinite; }
+      @keyframes twinkle { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .twinkle { animation: none; } }
+    </style>
+  </defs>
+
+  <rect x="6" y="8" width="408" height="314" rx="18" fill="#fdf6e3" stroke="#2b1d14" stroke-width="3"/>
+  <g clip-path="url(#cardClipM)">
+    <rect x="10" y="12" width="400" height="306" fill="url(#skyM)"/>
+
+    <!-- Stars -->
+    <g fill="#ffe999">
+      <rect class="twinkle" x="34" y="42" width="5" height="5" rx="1"/>
+      <rect class="twinkle" x="368" y="48" width="5" height="5" rx="1"/>
+      <rect class="twinkle" x="88" y="86" width="4" height="4" rx="1"/>
+      <rect class="twinkle" x="330" y="96" width="4" height="4" rx="1"/>
+    </g>
+
+    <!-- Banderitas -->
+    <path d="M 10 24 Q 210 48 410 24" fill="none" stroke="#2b1d14" stroke-width="2"/>
+    <polygon points="36,27 52,29 44,45" fill="#ff6b57"/>
+    <polygon points="76,31 92,32 84,48" fill="#ffd15c"/>
+    <polygon points="116,34 132,35 124,51" fill="#4ecdc4"/>
+    <polygon points="288,35 304,34 296,50" fill="#ff9f43"/>
+    <polygon points="328,32 344,31 336,47" fill="#a29bfe"/>
+    <polygon points="368,29 384,27 376,43" fill="#ff6b57"/>
+
+    <!-- Silhouettes -->
+    <rect x="10" y="276" width="400" height="42" fill="#1c162b" opacity="0.85"/>
+    <rect x="34" y="286" width="16" height="14" rx="2" fill="#ffd466"/>
+    <rect x="368" y="286" width="16" height="14" rx="2" fill="#ffd466"/>
+
+    <g text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif">
+      <rect x="96" y="46" width="228" height="28" rx="14" fill="#2b9e96" stroke="#2b1d14" stroke-width="2.5"/>
+      <text x="210" y="65" font-size="13" font-weight="800" fill="#fdf6e3">CMSC 123 · FINAL PROJECT</text>
+
+      <text x="212" y="122" font-size="44" font-weight="900" fill="#2b1d14" letter-spacing="1.5">KANTO LIFE</text>
+      <text x="210" y="119" font-size="44" font-weight="900" fill="url(#titleGoldM)" stroke="#2b1d14" stroke-width="2">KANTO LIFE</text>
+
+      <text x="210" y="156" font-size="16" font-weight="700" fill="#fdf6e3">A nostalgic Filipino neighborhood,</text>
+      <text x="210" y="178" font-size="15" font-weight="600" fill="#ffe787">by Ralph, Yesha, Alyanna &amp; Kevin</text>
+
+      <g font-size="13" font-weight="800">
+        <rect x="38" y="202" width="164" height="32" rx="8" fill="#fdf6e3" stroke="#2b1d14" stroke-width="2.5"/>
+        <text x="120" y="223" fill="#2b1d14">Godot 4.6.2</text>
+
+        <rect x="214" y="202" width="168" height="32" rx="8" fill="#ffe787" stroke="#2b1d14" stroke-width="2.5"/>
+        <text x="298" y="223" fill="#2b1d14">C++17 GDExtension</text>
+
+        <rect x="38" y="242" width="164" height="32" rx="8" fill="#ff9f68" stroke="#2b1d14" stroke-width="2.5"/>
+        <text x="120" y="263" fill="#2b1d14">8 Custom ADTs</text>
+
+        <rect x="214" y="242" width="168" height="32" rx="8" fill="#8ce0d8" stroke="#2b1d14" stroke-width="2.5"/>
+        <text x="298" y="263" fill="#2b1d14">30 Pogs Album</text>
+      </g>
+    </g>
+  </g>
+</svg>

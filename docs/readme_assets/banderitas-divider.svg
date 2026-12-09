@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 44" width="100%" role="img" aria-hidden="true">
+  <style>
+    .flag { animation: sway 3.4s ease-in-out infinite; transform-origin: top center; }
+    .bulb { animation: blink 2.2s ease-in-out infinite; }
+    .bulb2 { animation: blink 2.2s ease-in-out 1.1s infinite; }
+    @keyframes sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+    @keyframes blink { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .flag, .bulb, .bulb2 { animation: none; } }
+  </style>
+  <path d="M 0 10 Q 225 28 450 10 Q 675 28 900 10" fill="none" stroke="#5a3d22" stroke-width="2"/>
+  <g stroke="#2b1d14" stroke-width="1.2">
+    <polygon class="flag" points="40,14 58,16 49,34" fill="#ff6b57"/>
+    <polygon class="flag" points="95,18 113,19 104,37" fill="#ffd15c"/>
+    <polygon class="flag" points="150,20 168,21 159,39" fill="#4ecdc4"/>
+    <polygon class="flag" points="205,21 223,21 214,39" fill="#ff9f43"/>
+    <polygon class="flag" points="260,20 278,19 269,37" fill="#a29bfe"/>
+    <polygon class="flag" points="315,18 333,17 324,35" fill="#ff6b57"/>
+    <polygon class="flag" points="370,15 388,13 379,31" fill="#ffd15c"/>
+    <polygon class="flag" points="425,11 443,10 434,28" fill="#4ecdc4"/>
+    <polygon class="flag" points="480,12 498,13 489,31" fill="#ff9f43"/>
+    <polygon class="flag" points="535,16 553,17 544,35" fill="#a29bfe"/>
+    <polygon class="flag" points="590,19 608,20 599,38" fill="#ff6b57"/>
+    <polygon class="flag" points="645,21 663,21 654,39" fill="#ffd15c"/>
+    <polygon class="flag" points="700,20 718,19 709,37" fill="#4ecdc4"/>
+    <polygon class="flag" points="755,18 773,17 764,35" fill="#ff9f43"/>
+    <polygon class="flag" points="810,15 828,13 819,31" fill="#a29bfe"/>
+    <polygon class="flag" points="860,12 878,10 869,28" fill="#ff6b57"/>
+  </g>
+  <circle class="bulb" cx="76" cy="17" r="3.5" fill="#ffe787"/>
+  <circle class="bulb2" cx="186" cy="21" r="3.5" fill="#ff7a59"/>
+  <circle class="bulb" cx="296" cy="19" r="3.5" fill="#4ecdc4"/>
+  <circle class="bulb2" cx="406" cy="12" r="3.5" fill="#ffe787"/>
+  <circle class="bulb" cx="516" cy="15" r="3.5" fill="#ff7a59"/>
+  <circle class="bulb2" cx="626" cy="20" r="3.5" fill="#4ecdc4"/>
+  <circle class="bulb" cx="736" cy="19" r="3.5" fill="#ffe787"/>
+  <circle class="bulb2" cx="844" cy="13" r="3.5" fill="#ff7a59"/>
+</svg>
