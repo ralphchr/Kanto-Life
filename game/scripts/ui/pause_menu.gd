@@ -135,14 +135,14 @@ func _build_main() -> Control:
 
 	var hint := Label.new()
 	hint.text = "press Esc to resume"
-	hint.position = Vector2(666, 838)
-	hint.size = Vector2(588, 28)
+	hint.position = Vector2(666, 832)
+	hint.size = Vector2(588, 40)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_font_override("font", load(FONT_SEMIBOLD) as FontFile)
-	hint.add_theme_font_size_override("font_size", 24)
-	hint.add_theme_color_override("font_color", Color("5a6a90"))
+	hint.add_theme_font_size_override("font_size", 30)
+	hint.add_theme_color_override("font_color", Color("3a476e"))
 	hint.add_theme_constant_override("outline_size", 0)
 	hint.add_theme_constant_override("shadow_offset_x", 0)
 	hint.add_theme_constant_override("shadow_offset_y", 0)

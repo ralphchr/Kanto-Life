@@ -74,7 +74,7 @@ static func create_sticker_bubble(owner_node: Node) -> Dictionary:
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	lbl.add_theme_font_override("font", _get_bubble_font())
-	lbl.add_theme_font_size_override("font_size", 26)
+	lbl.add_theme_font_size_override("font_size", 30)
 	lbl.add_theme_color_override("font_color", INK)
 	lbl.add_theme_constant_override("outline_size", 0)
 	lbl.add_theme_constant_override("shadow_offset_x", 0)

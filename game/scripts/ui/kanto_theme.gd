@@ -38,12 +38,12 @@ const BANDS: Dictionary = {
 	"6b4a35": [Color("8c6a52"), Color("4a3122")],
 	"fbefd5": [Color("ffffff"), Color("c9a46a")],
 }
-## Reading text is 24 px or more; Display headings stay 32-40 px.
-const FS_BODY: int = 24
-## Short hints may go down to 21 px, never lower.
-const FS_HINT: int = 21
-const FS_BIG: int = 32
-const FS_TITLE: int = 40
+## Reading text is 30 px or more (about 17 px on a 1152x648 window); Display headings stay 40-52 px.
+const FS_BODY: int = 30
+## Short hints and tags may go down to 26 px, never lower (28 = about 17 px on a 1152x648 window).
+const FS_HINT: int = 28
+const FS_BIG: int = 40
+const FS_TITLE: int = 52
 
 static var _cached: Theme = null
 static var _font: Font = null

@@ -244,7 +244,7 @@ func _build_header() -> void:
 	_pesos_label = Label.new()
 	_pesos_label.text = "₱0"
 	_pesos_label.theme_type_variation = &"OnDark"
-	_pesos_label.add_theme_font_size_override("font_size", 36)
+	_pesos_label.add_theme_font_size_override("font_size", 40)
 	_pesos_label.custom_minimum_size = Vector2(110, 0)
 	row.add_child(_pesos_label)
 	pesos.add_child(row)
@@ -321,7 +321,7 @@ func _build_toast() -> void:
 	_toast.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.BAD, 3, 8))
 	_toast_label = Label.new()
 	_toast_label.theme_type_variation = &"OnDark"
-	_toast_label.add_theme_font_size_override("font_size", 28)
+	_toast_label.add_theme_font_size_override("font_size", 32)
 	_toast.add_child(_toast_label)
 	_toast.visible = false
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE

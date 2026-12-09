@@ -89,6 +89,7 @@ class _Painter extends Control:
 
 func _ready() -> void:
 	layer = 100
+	SfxSynth.make(&"transition_whoosh")  # build the sample now so the first whoosh does not stall on synthesis
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var root: Control = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)

@@ -367,7 +367,7 @@ func _build_menu() -> void:
 	var tag_label: Label = Label.new()
 	tag_label.text = "  %s  " % TAGLINE
 	tag_label.add_theme_font_override("font", pixel)
-	tag_label.add_theme_font_size_override("font_size", 32)
+	tag_label.add_theme_font_size_override("font_size", 36)
 	tag_label.add_theme_color_override("font_color", KantoTheme.CREAM)
 	_tag.add_child(tag_label)
 	# the tagline lives in a holder so its bob is not undone by a container layout
