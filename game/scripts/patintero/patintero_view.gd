@@ -9,7 +9,14 @@ signal again_pressed
 
 const Art := preload("res://scripts/art/patintero_art.gd")
 const TILE: int = 32
-const MOVE_TIME: float = 0.25
+const MOVE_TIME: float = 0.14  # a bit under one 150 ms rule tick, so held keys glide
+const PREVIEW_TIME: float = 0.06
+const DIR_RIGHT: int = 1  # same numbers as patintero_screen.gd (screen directions)
+const DIR_LEFT: int = 2
+const DIR_UP: int = 3
+const DIR_DOWN: int = 4
+const ROLE_TEXT_SIZE: int = 28
+const LABEL_SIZE: int = 26
 const FRAME_PAD: int = 6
 
 var _cols: int = 7
@@ -30,7 +37,15 @@ var _sprites: Dictionary = {}  # id -> AnimatedSprite2D
 var _states: Dictionary = {}  # id -> StringName
 var _tweens: Dictionary = {}  # id -> Tween
 
-var _hud: PanelContainer
+var _court_slot: Control
+var _info_row: HBoxContainer
+var _marks: Control
+var _start_label: Label
+var _finish_label: Label
+var _keys_hint: Label
+var _role_card: PanelContainer
+var _my_id: int = -1
+var _my_patotot: bool = false
 var _hud_leave: Button
 var _badge: TextureRect
 var _role_label: Label
@@ -38,7 +53,6 @@ var _role_hint: Label
 var _timer_label: Label
 var _clock: TextureRect
 var _reward_amount: Label
-var _reward_left: Label
 var _reward_note: Label
 var _team_pips: TextureRect
 var _team_label: Label
@@ -84,18 +98,21 @@ func build_court(cols: int, rows: int, line_rows: Array, center_col: int, center
 	# The center line covers the Patotot's legal tiles between the two safe zones.
 	_center_lane.position = Vector2((rows - 1 - center_max) * TILE, center_col * TILE + 14)
 	_center_lane.size = Vector2((center_max - center_min + 1) * TILE, 4)
+	_draw_marks(line_rows, center_col, center_min, center_max)
 	_fit_court()
 
 
 func show_defender_name(title: String) -> void:
-	_role_label.text = title.to_upper()
-	_role_hint.text = "Guard the center line left and right." if title == "Patotot" else "Guard your line up and down."
+	_my_patotot = title == "Patotot"
+	_role_label.text = "YOU GUARD: %s" % title.to_upper()
+	_role_hint.text = "Slide left and right along the center line. Touch a runner to tag them." if _my_patotot else "Slide up and down along your line. Touch a runner to tag them."
+	_keys_hint.text = "Slide along your line to block the runners." 
 
 
 func _fit_court() -> void:
 	var px := Vector2(_rows * TILE, _cols * TILE)
-	_hud.custom_minimum_size.x = maxf(290.0, size.x * 0.18)
-	var room := size - Vector2(_hud.get_combined_minimum_size().x + 64, 44)
+	var caption_h: float = 44.0
+	var room := Vector2(_court_slot.size.x - 24.0, _court_slot.size.y - caption_h - 8.0) - Vector2(FRAME_PAD, FRAME_PAD) * 2.0
 	_scale = maxf(0.1, minf(room.x / px.x, room.y / px.y))
 	_court_root.custom_minimum_size = px
 	_court_root.size = px
@@ -103,6 +120,73 @@ func _fit_court() -> void:
 	_court_root.position = Vector2(FRAME_PAD, FRAME_PAD)
 	_holder.custom_minimum_size = px * _scale + Vector2(FRAME_PAD, FRAME_PAD) * 2.0
 	_holder.size = _holder.custom_minimum_size
+	_holder.position = Vector2((_court_slot.size.x - _holder.size.x) * 0.5, caption_h + (_court_slot.size.y - caption_h - _holder.size.y) * 0.5)
+	_start_label.position = _holder.position + Vector2(0, -caption_h)
+	_start_label.size = Vector2(_holder.size.x * 0.5, caption_h)
+	_finish_label.position = _holder.position + Vector2(_holder.size.x * 0.5, -caption_h)
+	_finish_label.size = Vector2(_holder.size.x * 0.5, caption_h)
+
+
+## Chalk lines drawn over the floor: ink edge + white chalk, so every line to cross is easy to see.
+func _draw_marks(line_rows: Array, center_col: int, center_min: int, center_max: int) -> void:
+	for c: Node in _marks.get_children():
+		c.queue_free()
+	var tint := ColorRect.new()
+	tint.color = Color(KantoTheme.INK, 0.22)
+	tint.size = Vector2(_rows * TILE, _cols * TILE)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marks.add_child(tint)
+	for r: Variant in line_rows:
+		var x: float = (_rows - 1 - int(r)) * TILE + 16
+		_mark_bar(Rect2(x - 4, 0, 8, _cols * TILE), KantoTheme.INK)
+		_mark_bar(Rect2(x - 2, 0, 4, _cols * TILE), Art.CHALK)
+	_mark_bar(Rect2((_rows - 1 - center_max) * TILE - 2, center_col * TILE + 12, (center_max - center_min + 1) * TILE + 4, 8), KantoTheme.INK)
+
+
+func _mark_bar(rect: Rect2, color: Color) -> void:
+	var bar := ColorRect.new()
+	bar.color = color
+	bar.position = rect.position
+	bar.size = rect.size
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marks.add_child(bar)
+
+
+## Instant feedback for a key press: nudges the player's own sprite one tile toward `dir` (a screen direction)
+## before the next rule tick. The rules still decide; the next snapshot moves the sprite to the real tile.
+func preview_move(dir: int) -> void:
+	var spr: AnimatedSprite2D = _sprites.get(_my_id)
+	if spr == null or _states.get(_my_id) == &"tagged":
+		return
+	var step := Vector2.ZERO
+	var facing: StringName = &"down"
+	match dir:
+		DIR_RIGHT:
+			step = Vector2(TILE, 0)
+			facing = &"right"
+		DIR_LEFT:
+			step = Vector2(-TILE, 0)
+			facing = &"left"
+		DIR_UP:
+			step = Vector2(0, -TILE)
+			facing = &"up"
+		DIR_DOWN:
+			step = Vector2(0, TILE)
+			facing = &"down"
+		_:
+			return
+	if not _is_attacker and (step.x != 0.0) != _my_patotot:
+		return  # defenders only slide along their own line
+	var truth: Vector2 = spr.get_meta(&"tile_target", spr.position)
+	var target: Vector2 = truth + step
+	if target.x < 16 or target.x > _rows * TILE - 16 or target.y < 14 or target.y > _cols * TILE - 18:
+		return
+	if _tweens.has(_my_id) and (_tweens[_my_id] as Tween).is_valid():
+		(_tweens[_my_id] as Tween).kill()
+	var tween: Tween = create_tween()
+	tween.tween_property(spr, "position", target, PREVIEW_TIME)
+	_tweens[_my_id] = tween
+	_play(_my_id, facing, &"walk")
 
 
 ## Puts (or moves) one player on a tile. team: &"attacker" / &"defender".
@@ -165,18 +249,19 @@ func set_timer(seconds: int) -> void:
 
 ## Pesos per win and how many paid wins are left today.
 func set_reward(pesos: int, wins_left: int) -> void:
-	_reward_amount.text = str(pesos)
-	_reward_left.text = "x %d" % wins_left
-	_reward_left.add_theme_color_override("font_color", KantoTheme.INK if wins_left > 0 else KantoTheme.BAD)
-	_reward_note.text = "wins left today" if wins_left > 0 else "no more payouts today"
+	_reward_amount.text = "Win = %d pesos" % pesos
+	_reward_note.text = "%d paid wins left today" % wins_left if wins_left > 0 else "No more pay today"
+	_reward_note.add_theme_color_override("font_color", KantoTheme.INK if wins_left > 0 else KantoTheme.BAD)
 
 
 ## Attacker team pips (alive / tagged) and lines-crossed pips.
 func set_pips(alive: int, tagged: int, lines_crossed: int, lines_total: int) -> void:
 	_team_pips.texture = Art.team_pips(alive, tagged, &"attacker")
-	_team_label.text = "Alive %d   Tagged %d" % [alive, tagged]
+	_team_label.text = "Runners safe %d, tagged %d" % [alive, tagged]
 	_line_pips.texture = Art.line_pips(lines_crossed, lines_total)
-	_line_label.text = "Linya %d / %d" % [lines_crossed, lines_total]
+	_line_label.text = "Lines crossed %d of %d" % [lines_crossed, lines_total]
+	_team_pips.custom_minimum_size = _team_pips.texture.get_size() * 2.0
+	_line_pips.custom_minimum_size = _line_pips.texture.get_size() * 2.0
 
 
 func show_tag_fx(col: int, row: int) -> void:
@@ -210,11 +295,13 @@ func show_result(won: bool, reward_text: String) -> void:
 
 ## Gold arrow above the player's own character.
 func set_my_player(id: int) -> void:
+	_my_id = id
 	var spr: AnimatedSprite2D = _sprites.get(id)
 	if spr == null:
 		return
 	var tile_target: Vector2 = spr.get_meta(&"tile_target")
-	_arrow.position = Vector2(0, 18 if tile_target.y < TILE else -19)
+	_arrow.scale = Vector2(1.3, 1.3)
+	_arrow.position = Vector2(0, 22 if tile_target.y < TILE else -23)
 	_arrow.flip_v = tile_target.y < TILE
 	if _arrow.get_parent() == spr:
 		return
@@ -347,8 +434,10 @@ func _tex_rect(tex: Texture2D, min_size: Vector2 = Vector2.ZERO) -> TextureRect:
 func _set_role(attacker: bool) -> void:
 	_is_attacker = attacker
 	_badge.texture = Art.role_badge(attacker)
-	_role_label.text = "ATTACKER" if attacker else "DEFENDER"
-	_role_hint.text = "Reach the finish and return. The Patotot guards the center line." if attacker else "Stay on your line and tag the runners."
+	_role_label.text = "YOU ARE A RUNNER" if attacker else "YOU ARE A GUARD"
+	_role_hint.text = "Run right to the finish, then come back. Do not get tagged!" if attacker else "Stay on your line and tag the runners."
+	_keys_hint.text = "Right = toward the finish. Left = back." if attacker else "Slide along your line to block the runners."
+	_role_card.add_theme_stylebox_override("panel", KantoTheme.box(Art.ATTACK if attacker else Art.DEFEND, 4, 14))
 
 
 func _build_background() -> void:
@@ -366,16 +455,44 @@ func _build_background() -> void:
 
 
 func _build_layout() -> void:
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 28)
-	center.add_child(row)
+	var margin: MarginContainer = MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 24)
+	add_child(margin)
+	var page: VBoxContainer = VBoxContainer.new()
+	page.add_theme_constant_override("separation", 14)
+	margin.add_child(page)
 
+	_build_info_bar(page)
+
+	_court_slot = Control.new()
+	_court_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_court_slot.resized.connect(_fit_court)
+	page.add_child(_court_slot)
+	_start_label = _caption("START", HORIZONTAL_ALIGNMENT_LEFT)
+	_finish_label = _caption("FINISH (checkered line)", HORIZONTAL_ALIGNMENT_RIGHT)
+	_build_court_nodes()
+
+	_build_key_bar(page)
+
+
+## White text with an ink outline, readable on the dark backdrop.
+func _caption(text: String, align: HorizontalAlignment) -> Label:
+	var l: Label = _label(text, &"Heading")
+	l.horizontal_alignment = align
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 30)
+	l.add_theme_color_override("font_color", Color.WHITE)
+	l.add_theme_color_override("font_outline_color", KantoTheme.INK)
+	l.add_theme_constant_override("outline_size", 8)
+	_court_slot.add_child(l)
+	return l
+
+
+func _build_court_nodes() -> void:
 	_holder = Control.new()
-	_holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_holder)
+	_court_slot.add_child(_holder)
 	var shadow: ColorRect = ColorRect.new()
 	shadow.color = Color(KantoTheme.INK, 0.45)
 	shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -395,6 +512,9 @@ func _build_layout() -> void:
 	_court_tex.stretch_mode = TextureRect.STRETCH_KEEP
 	_court_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_court_root.add_child(_court_tex)
+	_marks = Control.new()
+	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_court_root.add_child(_marks)
 	_center_lane = ColorRect.new()
 	_center_lane.color = Art.CHALK
 	_center_lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -417,91 +537,140 @@ func _build_layout() -> void:
 	bob.tween_property(_arrow, "offset", Vector2(0, -3), 0.35)
 	bob.tween_property(_arrow, "offset", Vector2(0, 0), 0.35)
 
-	_hud = _panel()
-	_hud.custom_minimum_size = Vector2(290, 0)
-	row.add_child(_hud)
+
+## A paper sticker card with a small heading line and a body.
+func _card(fill: Color, heading: String) -> VBoxContainer:
+	var p: PanelContainer = PanelContainer.new()
+	p.add_theme_stylebox_override("panel", KantoTheme.box(fill, 4, 14))
+	_info_row.add_child(p)
 	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	_hud.add_child(col)
+	col.add_theme_constant_override("separation", 4)
+	p.add_child(col)
+	if heading != "":
+		var h: Label = _label(heading, &"Heading")
+		h.add_theme_font_size_override("font_size", LABEL_SIZE)
+		col.add_child(h)
+	return col
 
-	var title: PanelContainer = _panel(&"Banner")
-	title.add_child(_label("PATINTERO", &"OnBar"))
-	(title.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
 
-	var role_panel: PanelContainer = _panel(&"Dark")
+func _build_info_bar(page: VBoxContainer) -> void:
+	_info_row = HBoxContainer.new()
+	_info_row.add_theme_constant_override("separation", 16)
+	page.add_child(_info_row)
+
+	# 1. who you are and what to do now (blue = runner, red = guard)
+	_role_card = PanelContainer.new()
+	_role_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_role_card.size_flags_stretch_ratio = 3.0
+	_info_row.add_child(_role_card)
 	var role_row: HBoxContainer = HBoxContainer.new()
-	role_row.add_theme_constant_override("separation", 10)
-	role_panel.add_child(role_row)
+	role_row.add_theme_constant_override("separation", 14)
+	_role_card.add_child(role_row)
 	_badge = _tex_rect(Art.role_badge(true))
 	role_row.add_child(_badge)
 	var role_text: VBoxContainer = VBoxContainer.new()
 	role_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	role_text.alignment = BoxContainer.ALIGNMENT_CENTER
 	role_row.add_child(role_text)
-	_role_label = _label("ATTACKER", &"Heading")
-	_role_label.add_theme_color_override("font_color", KantoTheme.CREAM)
-	role_text.add_child(_role_label)
-	_role_hint = _label("", &"OnDark")
+	_role_label = _label("", &"Heading")
+	_role_hint = _label("")
+	for l: Label in [_role_label, _role_hint]:
+		l.add_theme_color_override("font_color", Color.WHITE)
+		l.add_theme_color_override("font_outline_color", KantoTheme.INK)
+		l.add_theme_constant_override("outline_size", 8)
+		role_text.add_child(l)
+	_role_label.add_theme_font_size_override("font_size", 36)
+	_role_hint.add_theme_font_size_override("font_size", ROLE_TEXT_SIZE)
 	_role_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_role_hint.custom_minimum_size = Vector2(170, 0)
-	role_text.add_child(_role_hint)
-	col.add_child(role_panel)
+	_role_hint.custom_minimum_size = Vector2(300, 0)
+	_role_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	var timer_panel: PanelContainer = _panel(&"Inset")
-	var timer_row: HBoxContainer = HBoxContainer.new()
-	timer_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	timer_row.add_theme_constant_override("separation", 12)
-	timer_panel.add_child(timer_row)
-	_clock = _tex_rect(Art.clock_icon(3))
-	timer_row.add_child(_clock)
+	# 2. time left
+	var time_col: VBoxContainer = _card(KantoTheme.PAPER, "TIME LEFT")
 	_timer_label = _label("1:30", &"Title")
-	_timer_label.add_theme_font_size_override("font_size", 56)
-	timer_row.add_child(_timer_label)
-	col.add_child(timer_panel)
+	_timer_label.add_theme_font_size_override("font_size", 64)
+	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	time_col.add_child(_timer_label)
 
-	var reward_panel: PanelContainer = _panel(&"Inset")
-	var reward_col: VBoxContainer = VBoxContainer.new()
-	reward_panel.add_child(reward_col)
-	var reward_row: HBoxContainer = HBoxContainer.new()
-	reward_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	reward_row.add_theme_constant_override("separation", 8)
-	reward_col.add_child(reward_row)
-	reward_row.add_child(PixelIcons.rect("peso", 2))
-	_reward_amount = _label("20", &"Title")
-	reward_row.add_child(_reward_amount)
-	_reward_left = _label("x 3", &"Heading")
-	reward_row.add_child(_reward_left)
-	_reward_note = _label("", &"Hint")
-	_reward_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	reward_col.add_child(_reward_note)
-	col.add_child(reward_panel)
+	# 3. pay
+	var pay_col: VBoxContainer = _card(KantoTheme.GOLD, "PRIZE")
+	var pay_row: HBoxContainer = HBoxContainer.new()
+	pay_row.add_theme_constant_override("separation", 8)
+	pay_col.add_child(pay_row)
+	pay_row.add_child(PixelIcons.rect("peso", 3))
+	_reward_amount = _label("", &"Heading")
+	_reward_amount.add_theme_font_size_override("font_size", LABEL_SIZE)
+	pay_row.add_child(_reward_amount)
+	_reward_note = _label("")
+	_reward_note.add_theme_font_size_override("font_size", LABEL_SIZE)
+	pay_col.add_child(_reward_note)
 
-	var pips_panel: PanelContainer = _panel(&"Inset")
-	var pips_col: VBoxContainer = VBoxContainer.new()
-	pips_col.add_theme_constant_override("separation", 4)
-	pips_panel.add_child(pips_col)
-	_team_label = _label("", &"Hint")
-	pips_col.add_child(_team_label)
-	_team_pips = _tex_rect(Art.team_pips(3, 0, &"attacker"))
-	_team_pips.stretch_mode = TextureRect.STRETCH_KEEP
-	pips_col.add_child(_team_pips)
-	_line_label = _label("", &"Hint")
-	pips_col.add_child(_line_label)
-	_line_pips = _tex_rect(Art.line_pips(0, 3))
-	_line_pips.stretch_mode = TextureRect.STRETCH_KEEP
-	pips_col.add_child(_line_pips)
-	col.add_child(pips_panel)
+	# 4. runners and lines
+	var prog_col: VBoxContainer = _card(KantoTheme.PAPER, "")
+	_team_label = _label("")
+	_team_pips = _pips_row(prog_col, _team_label, Art.team_pips(3, 0, &"attacker"))
+	_line_label = _label("")
+	_line_pips = _pips_row(prog_col, _line_label, Art.line_pips(0, 3))
 
-	var spacer: Control = Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(spacer)
+
+## One line: the pip picture on the left, the plain-English count next to it.
+func _pips_row(parent: VBoxContainer, label: Label, tex: Texture2D) -> TextureRect:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	parent.add_child(row)
+	var pips: TextureRect = _tex_rect(tex)
+	pips.stretch_mode = TextureRect.STRETCH_SCALE
+	pips.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	row.add_child(pips)
+	label.add_theme_font_size_override("font_size", LABEL_SIZE)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(label)
+	return pips
+
+
+func _build_key_bar(page: VBoxContainer) -> void:
+	var bar: PanelContainer = PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.PAPER, 4, 10))
+	page.add_child(bar)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_child(row)
+	var move: Label = _label("MOVE", &"Heading")
+	move.add_theme_font_size_override("font_size", 30)
+	row.add_child(move)
+	for key: String in ["W", "A", "S", "D"]:
+		row.add_child(_keycap(key))
+	row.add_child(_plain("or"))
+	row.add_child(_keycap("Arrow keys"))
+	_keys_hint = _plain("")
+	_keys_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_keys_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(_keys_hint)
 	_hud_leave = Button.new()
 	_hud_leave.theme_type_variation = &"TealButton"
-	_hud_leave.text = "Leave court"
-	_hud_leave.icon = Art.whistle_icon(2)
+	_hud_leave.text = "Leave court (Esc)"
+	_hud_leave.add_theme_font_size_override("font_size", LABEL_SIZE)
+	_hud_leave.custom_minimum_size = Vector2(0, 56)
 	_hud_leave.pressed.connect(func() -> void: leave_pressed.emit())
-	col.add_child(_hud_leave)
+	row.add_child(_hud_leave)
+
+
+func _plain(text: String) -> Label:
+	var l: Label = _label(text)
+	l.add_theme_font_size_override("font_size", LABEL_SIZE)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
+func _keycap(text: String) -> PanelContainer:
+	var cap: PanelContainer = _panel(&"KeyCap")
+	var l: Label = _label(text, &"Heading")
+	l.add_theme_font_size_override("font_size", 30)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.custom_minimum_size = Vector2(52, 52)
+	cap.add_child(l)
+	return cap
 
 
 func _build_overlay() -> Control:
@@ -522,24 +691,27 @@ func _build_role_overlay() -> void:
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_role_overlay.add_child(center)
-	var panel: PanelContainer = _panel()
+	var panel: PaperPage = PaperPage.new()
+	panel.title = "Choose your role"
 	center.add_child(panel)
 	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
+	col.add_theme_constant_override("separation", 18)
 	panel.add_child(col)
-	var head: Label = _label("Choose your role", &"Title")
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(head)
 	var cards: HBoxContainer = HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 28)
 	col.add_child(cards)
 	for attacker: bool in [true, false]:
 		var card := Button.new()
-		card.custom_minimum_size = Vector2(280, 340)
+		card.custom_minimum_size = Vector2(380, 460)
 		card.icon = Art.role_card(attacker)
 		card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card.text = "Run across and back" if attacker else "Guard a chalk line"
+		card.text = "RUNNER
+Run across and back.
+Don't get tagged!" if attacker else "GUARD
+Pick a chalk line.
+Tag the runners!"
+		card.add_theme_font_size_override("font_size", 28)
 		card.accessibility_name = "Play as attacker" if attacker else "Play as defender"
 		card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		card.focus_mode = Control.FOCUS_ALL
@@ -550,6 +722,8 @@ func _build_role_overlay() -> void:
 	var back: Button = Button.new()
 	back.theme_type_variation = &"TealButton"
 	back.text = "Leave court"
+	back.add_theme_font_size_override("font_size", LABEL_SIZE)
+	back.custom_minimum_size = Vector2(0, 64)
 	back.pressed.connect(func() -> void: leave_pressed.emit())
 	col.add_child(back)
 
@@ -562,37 +736,39 @@ func _choose(attacker: bool) -> void:
 
 func _build_result_overlay() -> void:
 	_result_overlay = _build_overlay()
-	# A fixed-size card keeps both click targets in place as the banner and reward change.
-	var card := Panel.new()
-	_result_overlay.add_child(card)
-	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	card.offset_left = -280
-	card.offset_right = 280
-	card.offset_top = -165
-	card.offset_bottom = 165
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_result_overlay.add_child(center)
+	var panel: PaperPage = PaperPage.new()
+	panel.title = "Match over"
+	center.add_child(panel)
+	var col: VBoxContainer = VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	panel.add_child(col)
 	_banner = _tex_rect(Art.result_banner(true), Vector2(480, 144))
-	_banner.position = Vector2(40, 14)
-	card.add_child(_banner)
+	_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(_banner)
 	_result_text = _label("", &"Heading")
+	_result_text.add_theme_font_size_override("font_size", 30)
 	_result_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_result_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_result_text.position = Vector2(16, 162)
-	_result_text.size = Vector2(528, 76)
-	_result_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(_result_text)
+	_result_text.custom_minimum_size = Vector2(560, 0)
+	col.add_child(_result_text)
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 20)
+	col.add_child(buttons)
 	_again_button = Button.new()
 	_again_button.text = "Play Again!"
-	_again_button.position = Vector2(16, 244)
-	_again_button.size = Vector2(256, 70)
+	_again_button.custom_minimum_size = Vector2(270, 72)
+	_again_button.add_theme_font_size_override("font_size", 30)
 	_again_button.pressed.connect(func() -> void:
 		_result_overlay.visible = false
 		again_pressed.emit())
-	card.add_child(_again_button)
+	buttons.add_child(_again_button)
 	var leave: Button = Button.new()
 	leave.theme_type_variation = &"TealButton"
 	leave.text = "Leave court"
-	leave.position = Vector2(288, 244)
-	leave.size = _again_button.size
+	leave.custom_minimum_size = Vector2(270, 72)
+	leave.add_theme_font_size_override("font_size", 30)
 	leave.pressed.connect(func() -> void: leave_pressed.emit())
-	card.add_child(leave)
+	buttons.add_child(leave)
