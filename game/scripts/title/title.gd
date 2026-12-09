@@ -424,6 +424,10 @@ func _signboard(b: KitMenuButton, font: Font) -> void:
 	b.add_theme_font_size_override("font_size", 36)
 	var red: Color = Color("d9453a")
 	b.classic_ring = true
+	# the shared theme outlines and shadows button text; the old title look had neither
+	b.add_theme_constant_override("outline_size", 0)
+	b.add_theme_constant_override("shadow_offset_x", 0)
+	b.add_theme_constant_override("shadow_offset_y", 0)
 	b.add_theme_stylebox_override("normal", KantoTheme.classic_box(KantoTheme.CREAM, 3, 0, 6))
 	for state: String in ["hover", "focus", "pressed"]:
 		b.add_theme_stylebox_override(state, KantoTheme.classic_box(red.darkened(0.12) if state == "pressed" else red, 3, 0, 6))
