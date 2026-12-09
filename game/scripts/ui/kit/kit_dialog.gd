@@ -9,7 +9,7 @@ signal cancelled
 signal closed
 signal sfx(id: StringName)
 
-var _title: Label
+var _page: PaperPage
 var _body: Label
 var _ok: Button
 var _cancel: Button
@@ -28,36 +28,30 @@ func _ready() -> void:
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	_panel = PanelContainer.new()
-	_panel.theme_type_variation = &"Dialog"
-	_panel.custom_minimum_size = Vector2(480, 0)
+	_page = PaperPage.new()
+	_panel = _page
+	_panel.custom_minimum_size = Vector2(600, 0)
 	center.add_child(_panel)
 	var box: VBoxContainer = VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 26)
 	_panel.add_child(box)
-	var banner: PanelContainer = PanelContainer.new()
-	banner.theme_type_variation = &"Banner"
-	_title = Label.new()
-	_title.theme_type_variation = &"OnBar"
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner.add_child(_title)
-	box.add_child(banner)
 	_body = Label.new()
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.custom_minimum_size = Vector2(420, 0)
+	_body.custom_minimum_size = Vector2(480, 0)
+	_body.add_theme_font_size_override("font_size", 26)
 	box.add_child(_body)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 24)
 	box.add_child(row)
 	_cancel = Button.new()
-	_cancel.custom_minimum_size = Vector2(170, 52)
+	_cancel.custom_minimum_size = Vector2(200, 72)
 	_cancel.theme_type_variation = &"BigDark"
 	_cancel.pressed.connect(func() -> void: _finish(false))
 	row.add_child(_cancel)
 	_ok = Button.new()
-	_ok.custom_minimum_size = Vector2(170, 52)
+	_ok.custom_minimum_size = Vector2(200, 72)
 	_ok.theme_type_variation = &"BigTeal"
 	_ok.pressed.connect(func() -> void: _finish(true))
 	row.add_child(_ok)
@@ -65,7 +59,7 @@ func _ready() -> void:
 
 
 func open_dialog(title: String, text: String, ok_text: String = "OK", cancel_text: String = "") -> void:
-	_title.text = title
+	_page.title = title
 	_body.text = text
 	_ok.text = ok_text
 	_cancel.text = cancel_text

@@ -262,22 +262,17 @@ func _open_store_choice() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
-	var panel := PanelContainer.new()
-	panel.theme_type_variation = &"Dialog"
+	var panel := PaperPage.new()
+	panel.title = "Sari-Sari Store"
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 22)
 	panel.add_child(box)
-	var title := Label.new()
-	title.text = "Sari-Sari Store"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 32)
-	box.add_child(title)
 
 	var shop_btn := KitMenuButton.new()
 	shop_btn.text = "Shop"
 	shop_btn.tone = &"teal"
-	shop_btn.custom_minimum_size = Vector2(300, 56)
+	shop_btn.custom_minimum_size = Vector2(400, 72)
 	shop_btn.pressed.connect(func() -> void:
 		if _active_overlay == root:
 			_active_overlay.queue_free()
@@ -292,7 +287,7 @@ func _open_store_choice() -> void:
 	var bunot_btn := KitMenuButton.new()
 	bunot_btn.text = "Bunot-Bunot"
 	bunot_btn.tone = &"orange"
-	bunot_btn.custom_minimum_size = Vector2(300, 56)
+	bunot_btn.custom_minimum_size = Vector2(400, 72)
 	bunot_btn.pressed.connect(func() -> void:
 		if _active_overlay == root:
 			_active_overlay.queue_free()
@@ -303,7 +298,7 @@ func _open_store_choice() -> void:
 	var back_btn := KitMenuButton.new()
 	back_btn.text = "Back"
 	back_btn.tone = &"dark"
-	back_btn.custom_minimum_size = Vector2(300, 52)
+	back_btn.custom_minimum_size = Vector2(400, 72)
 	back_btn.pressed.connect(_close_overlay)
 	box.add_child(back_btn)
 
