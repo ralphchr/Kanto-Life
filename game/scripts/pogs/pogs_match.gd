@@ -195,6 +195,7 @@ func _ready() -> void:
 		_enter_stake_phase()
 	else:
 		_setup_standalone(0)
+	TutorialOverlay.attach(self, &"pogs")  # "How to play" button + first-visit card
 
 
 func set_game_state(gs: Object, opp_idx: int = 0) -> void:

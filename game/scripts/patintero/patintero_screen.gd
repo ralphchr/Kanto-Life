@@ -52,6 +52,7 @@ func _ready() -> void:
 	_populate_defender_choices()
 	_refresh_reward_hud()
 	_view.call("show_role_select")
+	TutorialOverlay.attach(self, &"patintero")  # "How to play" button + first-visit card
 
 
 ## Called by hub.gd before or after adding this scene to bind the shared KantoGameState.
