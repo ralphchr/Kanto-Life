@@ -104,7 +104,7 @@ func _build_speech_bubble() -> void:
 	_speech_label.custom_minimum_size = Vector2(200, 0)
 	_speech_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_speech_label.add_theme_font_override("font", _px_bold)
-	_speech_label.add_theme_font_size_override("font_size", 27)
+	_speech_label.add_theme_font_size_override("font_size", 30)
 	_speech_label.add_theme_color_override("font_color", INK)
 	_speech_panel.add_child(_speech_label)
 	add_child(_speech_panel)
@@ -268,7 +268,7 @@ func _draw() -> void:
 	_draw_stake_panel()
 	_draw_challenge_button()
 	if not _error_text.is_empty():
-		draw_string(_px_bold, Vector2(330, 608), _error_text, HORIZONTAL_ALIGNMENT_CENTER, 620, 18, Color("d9453a"))
+		draw_string(_px_bold, Vector2(330, 608), _error_text, HORIZONTAL_ALIGNMENT_CENTER, 620, 20, Color("d9453a"))
 
 
 func _draw_backdrop() -> void:
@@ -418,7 +418,7 @@ func _draw_board(rect: Rect2, is_you: bool, score: int, won_ids: PackedInt32Arra
 	_draw_outlined_text(_px_bold, Vector2(hdr.position.x, hdr.position.y + 31), str(score), HORIZONTAL_ALIGNMENT_RIGHT, hdr.size.x - 10, 28, Color.WHITE, 3, 2)
 
 	# "Pogs won" (SemiBold 26/1.5=17, #3d2a18)
-	draw_string(_px_semibold, Vector2(rect.position.x, rect.position.y + 82), "Pogs won", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 17, Color("3d2a18"))
+	draw_string(_px_semibold, Vector2(rect.position.x, rect.position.y + 82), "Pogs won", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, Color("3d2a18"))
 
 	# Recessed socket well (4x6 = 24 circular sockets)
 	var well: Rect2 = Rect2(rect.position.x + 14, rect.position.y + 92, rect.size.x - 28, 368)
@@ -449,14 +449,14 @@ func _draw_board(rect: Rect2, is_you: bool, score: int, won_ids: PackedInt32Arra
 		draw_rect(Rect2(dx, div_y, 5, 2), Color("7a4a24"))
 	var hint: String = "Win a round to\nstart your stack" if is_you else ("Don't let %s\nfill this up" % _opp_name_str)
 	var lines: PackedStringArray = hint.split("\n")
-	draw_string(_px_semibold, Vector2(rect.position.x, div_y + 24), lines[0], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 16, Color("3d2a18"))
+	draw_string(_px_semibold, Vector2(rect.position.x, div_y + 24), lines[0], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, Color("3d2a18"))
 	if lines.size() > 1:
-		draw_string(_px_semibold, Vector2(rect.position.x, div_y + 44), lines[1], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 16, Color("3d2a18"))
+		draw_string(_px_semibold, Vector2(rect.position.x, div_y + 44), lines[1], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, Color("3d2a18"))
 
 
 func _draw_rival_tabs() -> void:
 	# "Choose your rival": Bold 27/1.5=18, #2b1d14, 15/1.5=10px above tabs
-	draw_string(_px_bold, Vector2(268, 122), "Choose your rival", HORIZONTAL_ALIGNMENT_CENTER, 744, 18, INK)
+	draw_string(_px_bold, Vector2(268, 122), "Choose your rival", HORIZONTAL_ALIGNMENT_CENTER, 744, 20, INK)
 	var names: Array[String] = ["Buboy", "Tisoy", "Ineng"]
 	var presets: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
 	var pad_x: float = 14.0  # 21 / 1.5
@@ -527,10 +527,10 @@ func _draw_arena() -> void:
 	_draw_outlined_text(_px_bold, Vector2(vc.x - 30, vc.y + 10), "VS", HORIZONTAL_ALIGNMENT_CENTER, 60, 28, CREAM, 3, 2)
 
 	var bet_txt: String = "Bets %d-%d" % [_min_stake, _max_stake]
-	var bet_w: float = _px_bold.get_string_size(bet_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 22.0
+	var bet_w: float = _px_bold.get_string_size(bet_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 22.0
 	var bet_pill: Rect2 = Rect2(640.0 - bet_w * 0.5, 362, bet_w, 26)
 	draw_rect(bet_pill, INK)
-	draw_string(_px_bold, Vector2(bet_pill.position.x, bet_pill.position.y + 19), bet_txt, HORIZONTAL_ALIGNMENT_CENTER, bet_pill.size.x, 17, GOLD_HI)
+	draw_string(_px_bold, Vector2(bet_pill.position.x, bet_pill.position.y + 19), bet_txt, HORIZONTAL_ALIGNMENT_CENTER, bet_pill.size.x, 18, GOLD_HI)
 
 
 func _draw_fighter_card(rect: Rect2, is_player: bool, preset: StringName, cname: String, rank_badge: String, bag_n: int) -> void:
@@ -556,7 +556,7 @@ func _draw_fighter_card(rect: Rect2, is_player: bool, preset: StringName, cname:
 	var tag_w: float = maxf(44.0, _px_bold.get_string_size(tag_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0)
 	var tag_r: Rect2 = Rect2(rect.position.x + 12 if is_player else rect.end.x - tag_w - 12, rect.position.y - 10, tag_w, 24)
 	_draw_depth_box(tag_r, TEAL if is_player else ORANGE, TEAL_HI if is_player else ORANGE_HI, TEAL_SH if is_player else ORANGE_SH, 2, 3)
-	_draw_outlined_text(_px_bold, Vector2(tag_r.position.x, tag_r.position.y + 17), tag_txt, HORIZONTAL_ALIGNMENT_CENTER, tag_r.size.x, 16, Color.WHITE, 2, 2)
+	_draw_outlined_text(_px_bold, Vector2(tag_r.position.x, tag_r.position.y + 17), tag_txt, HORIZONTAL_ALIGNMENT_CENTER, tag_r.size.x, 18, Color.WHITE, 2, 2)
 
 	# Name + optional Rank badge (Bold 22/1.5=15, padding 2/7, 2px border)
 	var name_y: float = stage_r.end.y + 32.0
@@ -565,17 +565,17 @@ func _draw_fighter_card(rect: Rect2, is_player: bool, preset: StringName, cname:
 		draw_string(_px_bold, Vector2(rect.position.x, name_y), cname, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 24, name_col)
 	else:
 		var nw: float = _px_bold.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-		var rw: float = _px_bold.get_string_size(rank_badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 14.0
+		var rw: float = _px_bold.get_string_size(rank_badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 14.0
 		var bx: float = rect.position.x + (rect.size.x - (nw + 8.0 + rw)) * 0.5
 		draw_string(_px_bold, Vector2(bx, name_y), cname, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, name_col)
 		var br: Rect2 = Rect2(bx + nw + 8, name_y - 18, rw, 22)
 		draw_rect(br, CREAM)
 		draw_rect(br, ORANGE_SH, false, 2.0)
-		draw_string(_px_bold, Vector2(br.position.x, br.position.y + 16), rank_badge, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 15, ORANGE_SH)
+		draw_string(_px_bold, Vector2(br.position.x, br.position.y + 16), rank_badge, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 18, ORANGE_SH)
 
 	# Bag row (SemiBold 24/1.5=16, number Bold 30/1.5=20, dynamic HBox layout)
 	var bag_y: float = name_y + 28.0
-	var bag_lbl_w: float = _px_semibold.get_string_size("Bag", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var bag_lbl_w: float = _px_semibold.get_string_size("Bag", HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 	var bag_num_str: String = str(bag_n)
 	var bag_num_w: float = _px_bold.get_string_size(bag_num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 	var icons_w: float = 44.0
@@ -583,7 +583,7 @@ func _draw_fighter_card(rect: Rect2, is_player: bool, preset: StringName, cname:
 	var start_px: float = rect.position.x + (rect.size.x - total_bag_w) * 0.5
 	for k: int in range(3):
 		draw_texture_rect(_pog_tex[k % _pog_tex.size()], Rect2(start_px + float(k) * 11.0, bag_y - 17, 22, 22), false)
-	draw_string(_px_semibold, Vector2(start_px + icons_w + 6.0, bag_y), "Bag", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK)
+	draw_string(_px_semibold, Vector2(start_px + icons_w + 6.0, bag_y), "Bag", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
 	draw_string(_px_bold, Vector2(start_px + icons_w + 6.0 + bag_lbl_w + 6.0, bag_y), bag_num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
 
 
@@ -593,7 +593,7 @@ func _draw_stake_panel() -> void:
 
 	# Left: Stake / pogs per side (Bold 33/1.5=22, SemiBold 24/1.5=16 #5a3d22)
 	draw_string(_px_bold, Vector2(sr.position.x + 22, sr.position.y + 38), "Stake", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, INK)
-	draw_string(_px_semibold, Vector2(sr.position.x + 22, sr.position.y + 60), "pogs per side", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("5a3d22"))
+	draw_string(_px_semibold, Vector2(sr.position.x + 22, sr.position.y + 60), "pogs per side", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("5a3d22"))
 
 	# Middle: 5 round chips 1..5
 	_chip_rects.clear()
@@ -629,11 +629,11 @@ func _draw_stake_panel() -> void:
 	# Right: 2 overlapping pogs + Pot + total (dynamic HBox gap so "10 pogs" never collides)
 	draw_texture_rect(_pog_tex[0], Rect2(vx + 16, sr.position.y + 28, 30, 30), false)
 	draw_texture_rect(_pog_tex[1], Rect2(vx + 32, sr.position.y + 32, 30, 30), false)
-	draw_string(_px_bold, Vector2(vx + 72, sr.position.y + 32), "Pot", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("5a3d22"))
+	draw_string(_px_bold, Vector2(vx + 72, sr.position.y + 32), "Pot", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("5a3d22"))
 	var pot_str: String = str(_stake_n * 2)
 	var pot_w: float = _px_bold.get_string_size(pot_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 	draw_string(_px_bold, Vector2(vx + 72, sr.position.y + 64), pot_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, INK)
-	draw_string(_px_semibold, Vector2(vx + 72 + pot_w + 7.0, sr.position.y + 62), "pogs", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("5a3d22"))
+	draw_string(_px_semibold, Vector2(vx + 72 + pot_w + 7.0, sr.position.y + 62), "pogs", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("5a3d22"))
 
 
 func _draw_challenge_button() -> void:
@@ -647,7 +647,7 @@ func _draw_challenge_button() -> void:
 	# Cream Enter keycap with pixel return arrow (Bold 26/1.5=17)
 	var kr: Rect2 = Rect2(br.position.x + 412, br.position.y + 17, 102, 34)
 	_draw_depth_box(kr, CREAM, Color.WHITE, TAN_DARK, 2, 3)
-	draw_string(_px_bold, Vector2(kr.position.x + 14, kr.position.y + 23), "Enter", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
+	draw_string(_px_bold, Vector2(kr.position.x + 14, kr.position.y + 23), "Enter", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
 	var ax: float = kr.position.x + 82.0
 	var ay: float = kr.position.y + 18.0
 	draw_line(Vector2(ax, ay - 6), Vector2(ax, ay), INK, 2.0)

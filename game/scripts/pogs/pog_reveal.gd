@@ -131,7 +131,7 @@ func _build_ui() -> void:
 	_hint_lbl.text = "Click or press any key to continue"
 	_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_lbl.add_theme_font_override("font", KantoTheme.font_read())
-	_hint_lbl.add_theme_font_size_override("font_size", 20)
+	_hint_lbl.add_theme_font_size_override("font_size", 30)
 	_hint_lbl.add_theme_color_override("font_color", KantoTheme.CREAM)
 	_hint_lbl.add_theme_color_override("font_outline_color", KantoTheme.INK)
 	_hint_lbl.add_theme_constant_override("outline_size", 3)
@@ -162,7 +162,7 @@ func _build_card_back() -> PanelContainer:
 	var lbl: Label = Label.new()
 	lbl.text = "KANTO POGS"
 	lbl.theme_type_variation = &"Heading"
-	lbl.add_theme_font_size_override("font_size", 28)
+	lbl.add_theme_font_size_override("font_size", 30)
 	lbl.add_theme_color_override("font_color", KantoTheme.GOLD)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(lbl)
@@ -217,7 +217,7 @@ func _build_card_front() -> PanelContainer:
 	_name_lbl = Label.new()
 	_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name_lbl.add_theme_font_override("font", KantoTheme.font_read())
-	_name_lbl.add_theme_font_size_override("font_size", 24)
+	_name_lbl.add_theme_font_size_override("font_size", 30)
 	_name_lbl.add_theme_color_override("font_color", KantoTheme.INK)
 	vb.add_child(_name_lbl)
 

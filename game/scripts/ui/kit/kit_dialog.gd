@@ -39,7 +39,7 @@ func _ready() -> void:
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.custom_minimum_size = Vector2(480, 0)
-	_body.add_theme_font_size_override("font_size", 26)
+	_body.add_theme_font_size_override("font_size", 30)
 	box.add_child(_body)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

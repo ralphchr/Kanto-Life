@@ -24,9 +24,9 @@ static func build() -> Theme:
 	var t: Theme = KantoTheme.build().duplicate() as Theme
 
 	# ---- big menu buttons
-	_button(t, "BigButton", KantoTheme.ORANGE, INK, 14, 30)
-	_button(t, "BigTeal", KantoTheme.TEAL, KantoTheme.CREAM, 14, 30)
-	_button(t, "BigDark", Color("5a4030"), KantoTheme.CREAM, 14, 30)
+	_button(t, "BigButton", KantoTheme.ORANGE, INK, 14, 36)
+	_button(t, "BigTeal", KantoTheme.TEAL, KantoTheme.CREAM, 14, 36)
+	_button(t, "BigDark", Color("5a4030"), KantoTheme.CREAM, 14, 36)
 	_button(t, "IconButton", KantoTheme.PAPER, INK, 6, KantoTheme.FS_BODY)
 	_button(t, "Tab", KantoTheme.PAPER_DARK, INK, 8, KantoTheme.FS_BODY)
 	# A toggled tab is the "pressed" look, kept raised so a row of tabs reads as one selected card.
@@ -68,7 +68,7 @@ static func build() -> Theme:
 	t.set_constant("shadow_offset_y", "Splash", 4)
 	t.set_constant("outline_size", "Splash", 5)
 	t.set_color("font_outline_color", "Splash", INK)
-	_label(t, "Caption", 28, KantoTheme.CREAM)
+	_label(t, "Caption", 30, KantoTheme.CREAM)
 	t.set_font("font", "Caption", KantoTheme.font_read())
 	t.set_color("font_shadow_color", "Caption", INK)
 	t.set_constant("shadow_offset_x", "Caption", 1)

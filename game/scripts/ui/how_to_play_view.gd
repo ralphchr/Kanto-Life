@@ -13,7 +13,7 @@ const FONT_ATKINSON := "res://assets/fonts/AtkinsonHyperlegible-Regular.ttf"
 
 const COL_INK := Color("2b1d14")
 const COL_BLUE := Color("2b3a67")
-const COL_MUTED := Color("5a6a90")
+const COL_MUTED := Color("3a476e")
 
 var _back_btn: TextureButton = null
 
@@ -42,12 +42,12 @@ func _ready() -> void:
 	_add_tex("key_esc.png", 295, 739)
 
 	_make_label("Walk", 516, 363, 200, 39, f_bold, 33, COL_BLUE)
-	_make_label("around the kanto", 516, 402, 200, 27, f_semi, 22, COL_MUTED)
-	_make_label("Talk / enter", 510, 489, 168, 33, f_semi, 28, COL_BLUE)
-	_make_label("Album · Bag · Map", 510, 555, 226, 33, f_semi, 28, COL_BLUE)
-	_make_label("Confirm / press", 510, 621, 224, 33, f_semi, 28, COL_BLUE)
-	_make_label("Pick a pog or option", 510, 687, 278, 33, f_semi, 28, COL_BLUE)
-	_make_label("Pause / back", 510, 753, 180, 33, f_semi, 28, COL_BLUE)
+	_make_label("around the kanto", 516, 402, 200, 27, f_semi, 28, COL_MUTED)
+	_make_label("Talk / enter", 510, 489, 168, 33, f_semi, 30, COL_BLUE)
+	_make_label("Album · Bag · Map", 510, 555, 226, 33, f_semi, 30, COL_BLUE)
+	_make_label("Confirm / press", 510, 621, 224, 33, f_semi, 30, COL_BLUE)
+	_make_label("Pick a pog or option", 510, 687, 278, 33, f_semi, 30, COL_BLUE)
+	_make_label("Pause / back", 510, 753, 180, 33, f_semi, 30, COL_BLUE)
 
 	# Around the Kanto column
 	_add_tex("label_around_the_kanto.png", 871, 238)
@@ -77,10 +77,10 @@ func _ready() -> void:
 	bunot_desc.scroll_active = false
 	bunot_desc.fit_content = false
 	bunot_desc.position = Vector2(993, 752)
-	bunot_desc.size = Vector2(458, 60)
+	bunot_desc.size = Vector2(500, 100)
 	bunot_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bunot_desc.add_theme_font_override("normal_font", f_atk)
-	bunot_desc.add_theme_font_size_override("normal_font_size", 24)
+	bunot_desc.add_theme_font_size_override("normal_font_size", 30)
 	bunot_desc.add_theme_color_override("default_color", COL_BLUE)
 	bunot_desc.text = "[img]res://ui/kanto_ui_1080p/shared/coin_inline.png[/img]5 per draw. The only place to find the 2 legendary pogs."
 	add_child(bunot_desc)
@@ -154,7 +154,7 @@ func _make_label(text: String, x: int, y: int, w: int, h: int, font: Font, sz: i
 
 
 func _make_desc(text: String, x: int, y: int, w: int, h: int, font: Font) -> Label:
-	var lbl: Label = _make_label(text, x, y, w, h, font, 24, COL_BLUE)
+	var lbl: Label = _make_label(text, x, y, w, h, font, 30, COL_BLUE)
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lbl.custom_minimum_size = Vector2(w, h)
