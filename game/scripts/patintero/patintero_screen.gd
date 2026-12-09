@@ -16,7 +16,12 @@ const DIR_DOWN: int = 4
 
 var _session: Object = null
 var _game_state: Object = null
-var _buffered_dir: int = DIR_NONE
+# A key press is shown on screen at once (view.preview_move); the rules still move the player on the next tick.
+var _buffered_dir: int = DIR_NONE:
+	set(value):
+		_buffered_dir = value
+		if value != DIR_NONE and _playing:
+			_view.call("preview_move", value)
 var _playing: bool = false
 var _last_timer_sec: int = -1
 
@@ -274,19 +279,13 @@ func _build_defender_overlay() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_defender_overlay.add_child(center)
 
-	var panel: PanelContainer = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(540, 0)
+	var panel: PaperPage = PaperPage.new()
+	panel.title = "Choose your line"
 	center.add_child(panel)
 
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	panel.add_child(col)
-
-	var title: Label = Label.new()
-	title.text = "Choose your line"
-	title.theme_type_variation = &"Title"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
 
 	_defender_list = HBoxContainer.new()
 	_defender_list.add_theme_constant_override("separation", 16)
@@ -295,6 +294,8 @@ func _build_defender_overlay() -> void:
 	var back_btn: Button = Button.new()
 	back_btn.theme_type_variation = &"TealButton"
 	back_btn.text = "Back to Role Select"
+	back_btn.add_theme_font_size_override("font_size", 26)
+	back_btn.custom_minimum_size = Vector2(0, 64)
 	back_btn.pressed.connect(_on_defender_back)
 	col.add_child(back_btn)
 
@@ -309,7 +310,9 @@ func _populate_defender_choices() -> void:
 		var c: Dictionary = item as Dictionary
 		var pick_btn: Button = Button.new()
 		pick_btn.text = "%s\n%s" % [c["title"], c["description"]]
-		pick_btn.custom_minimum_size = Vector2(248, 126)
+		pick_btn.custom_minimum_size = Vector2(330, 170)
+		pick_btn.add_theme_font_size_override("font_size", 26)
+		pick_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		pick_btn.accessibility_name = "%s defender. %s" % [c["title"], c["description"]]
 		pick_btn.pressed.connect(_on_defender_picked.bind(int(c["index"]), String(c["title"])))
 		_defender_list.add_child(pick_btn)
