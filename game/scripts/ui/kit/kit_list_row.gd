@@ -41,7 +41,7 @@ func setup(icon_name: String, title: String, subtitle: String = "", value: Strin
 		var s: Label = Label.new()
 		s.text = subtitle
 		s.theme_type_variation = &"Hint"
-		s.add_theme_font_size_override("font_size", 20)
+		s.add_theme_font_size_override("font_size", 26)
 		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(s)
 	row.add_child(col)

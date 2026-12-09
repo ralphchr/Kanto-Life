@@ -85,7 +85,7 @@ func _draw() -> void:
 					x += 16.0
 	if text != "":
 		var f2: Font = KantoTheme.font()
-		var sz: int = KantoTheme.FS_BODY - 2
+		var sz: int = KantoTheme.FS_HINT
 		var ts: Vector2 = f2.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz)
 		var p: Vector2 = Vector2((size.x - ts.x) * 0.5, (size.y + ts.y) * 0.5 - 6.0)
 		draw_string_outline(f2, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 5, ink)

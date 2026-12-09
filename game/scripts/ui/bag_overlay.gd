@@ -10,7 +10,7 @@ const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
 
 const COL_INK := Color("2b1d14")
 const COL_BLUE := Color("2b3a67")
-const COL_MUTED := Color("5a6a90")
+const COL_MUTED := Color("3a476e")
 
 var _pesos: int = 0
 var _bag_count: int = 0
@@ -68,7 +68,7 @@ func _ready() -> void:
 		_grid.add_child(slot)
 	add_child(_grid)
 
-	_hint_lbl = _make_label("Items from the tindahan will show up here", 711, 747, 573, 28, f_semi, 24, COL_MUTED)
+	_hint_lbl = _make_label("Items from the tindahan will show up here", 711, 747, 573, 36, f_semi, 28, COL_MUTED)
 
 	# Back button (rect 808, 816 -> texture at rect - (11, 12))
 	_back_btn = TextureButton.new()

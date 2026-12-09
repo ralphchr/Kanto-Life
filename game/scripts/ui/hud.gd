@@ -13,7 +13,7 @@ const NIGHT_AT: float = 0.85
 
 const INK := Color("2b1d14")
 const ALBUM_TOTAL_COL := Color("7a5634")
-const DAY_COL := Color("c25e2a")
+const DAY_COL := Color("2b1d14")
 const OUTLINE_PX: int = 12
 
 var _coin_label: Label = null
@@ -132,7 +132,7 @@ func _build_top_right() -> void:
 	_clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	time_box.add_child(_clock_label)
 
-	_day_label = _make_sticker_label("DAY 1 · Afternoon", 26, DAY_COL)
+	_day_label = _make_sticker_label("DAY 1 · Afternoon", 30, DAY_COL)
 	_day_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	time_box.add_child(_day_label)
 	add_child(time_box)

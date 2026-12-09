@@ -80,7 +80,7 @@ func _ready() -> void:
 	_collected_num_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
 	count_box.add_child(_collected_num_lbl)
 
-	var total_lbl := _make_plain_label("/30", _font_bold, 27, COL_NUM)
+	var total_lbl := _make_plain_label("/30", _font_bold, 30, COL_NUM)
 	total_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
 	count_box.add_child(total_lbl)
 
@@ -130,7 +130,7 @@ func _ready() -> void:
 		dots_box.add_child(d)
 		_dots.append(d)
 
-	_page_label = _make_plain_label("Page 1 / 5", _font_semibold, 27, COL_BLUE)
+	_page_label = _make_plain_label("Page 1 / 5", _font_semibold, 30, COL_BLUE)
 	_page_label.position = Vector2(642, 903)
 	_page_label.size = Vector2(128, 33)
 	_page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -300,7 +300,7 @@ func _build_slot(entry: Dictionary) -> Control:
 			chip_panel.custom_minimum_size = Vector2(125, 48)
 			chip_panel.add_theme_stylebox_override("panel", KantoTheme.box(chip_col, 3, 6))
 			chip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var chip_lbl := _make_plain_label(rarity_str, _font_bold, 22, COL_INK if rarity_idx != 2 else Color.WHITE)
+			var chip_lbl := _make_plain_label(rarity_str, _font_bold, 28, COL_INK if rarity_idx != 2 else Color.WHITE)
 			chip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			chip_panel.add_child(chip_lbl)
 			slot.add_child(chip_panel)

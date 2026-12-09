@@ -142,7 +142,7 @@ func _make_you_tag() -> Label:
 	var label := Label.new()
 	label.text = "You are here"
 	label.add_theme_font_override("font", KantoTheme.font_bold())
-	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_font_size_override("font_size", 28)
 	label.add_theme_color_override("font_color", XmasArt.INK)
 	label.add_theme_stylebox_override("normal", KantoTheme.box(XmasArt.GOLD, 2, 6))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

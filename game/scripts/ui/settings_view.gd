@@ -14,9 +14,9 @@ const FONT_JERSEY := "res://assets/fonts/Jersey10.ttf"
 
 const COL_INK := Color("2b1d14")
 const COL_BLUE := Color("2b3a67")
-const COL_MUTED := Color("5a6a90")
-const COL_OFF := Color("a0957c")
-const COL_RESET := Color("7b6c58")
+const COL_MUTED := Color("3a476e")
+const COL_OFF := Color("6b5f48")
+const COL_RESET := Color("5a4d3a")
 
 const SLIDERS: Array = [
 	[&"master", "Master", 334, 333, 340],
@@ -169,7 +169,7 @@ func _build_audio_sliders() -> void:
 
 
 func _build_quality_buttons() -> void:
-	_make_label("Quality", 1095, 302, 408, 33, _font_semibold, 27, COL_MUTED)
+	_make_label("Quality", 1095, 302, 408, 33, _font_semibold, 30, COL_MUTED)
 
 	var normal_sb := StyleBoxTexture.new()
 	normal_sb.texture = load(ASSET_DIR + "part_quality_normal.png") as Texture2D
@@ -219,7 +219,7 @@ func _build_quality_buttons() -> void:
 		b.add_theme_stylebox_override("pressed", selected_sb)
 		b.add_theme_stylebox_override("hover_pressed", selected_sb)
 		b.add_theme_font_override("font", _font_bold)
-		b.add_theme_font_size_override("font_size", 27)
+		b.add_theme_font_size_override("font_size", 30)
 		var q_idx: int = spec[2]
 		b.pressed.connect(func() -> void:
 			sfx.emit(&"ui_click")
@@ -231,7 +231,7 @@ func _build_quality_buttons() -> void:
 
 
 func _build_resolution_selector() -> void:
-	_make_label("Resolution", 1095, 430, 408, 33, _font_semibold, 27, COL_MUTED)
+	_make_label("Resolution", 1095, 430, 408, 33, _font_semibold, 30, COL_MUTED)
 
 	_res_left_btn = TextureButton.new()
 	_res_left_btn.position = Vector2(1090, 470)
@@ -250,7 +250,7 @@ func _build_resolution_selector() -> void:
 	add_child(_res_left_btn)
 	_focus_items.append(_res_left_btn)
 
-	_res_val_lbl = _make_label("1920 x 1080", 1158, 476, 252, 51, _font_bold, 28, COL_BLUE, HORIZONTAL_ALIGNMENT_CENTER)
+	_res_val_lbl = _make_label("1920 x 1080", 1158, 476, 252, 51, _font_bold, 30, COL_BLUE, HORIZONTAL_ALIGNMENT_CENTER)
 
 	_res_right_btn = TextureButton.new()
 	_res_right_btn.position = Vector2(1417, 470)
@@ -339,7 +339,7 @@ func _build_bottom_buttons() -> void:
 	var empty := StyleBoxEmpty.new()
 
 	_add_tex("icon_eraser.png", 478, 918)
-	_make_label("Reset to defaults", 537, 920, 234, 32, _font_bold, 26, COL_RESET)
+	_make_label("Reset to defaults", 537, 920, 234, 32, _font_bold, 30, COL_RESET)
 	_reset_btn = Button.new()
 	_reset_btn.flat = true
 	_reset_btn.text = ""

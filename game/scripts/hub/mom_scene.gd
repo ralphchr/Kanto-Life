@@ -108,7 +108,7 @@ func _build_banner() -> void:
 	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner_label.add_theme_font_override("font", KantoTheme.font_bold())
-	_banner_label.add_theme_font_size_override("font_size", 28)
+	_banner_label.add_theme_font_size_override("font_size", 34)
 	_banner_label.add_theme_color_override("font_color", KantoTheme.INK)
 	vb.add_child(_banner_label)
 

@@ -147,14 +147,14 @@ func _ready() -> void:
 	_title_lbl = Label.new()
 	_title_lbl.text = "Loading Kanto."
 	_title_lbl.theme_type_variation = &"Heading"
-	_title_lbl.add_theme_font_size_override("font_size", 34)
+	_title_lbl.add_theme_font_size_override("font_size", 40)
 	_title_lbl.add_theme_color_override("font_color", KantoTheme.GOLD)
 	head_row.add_child(_title_lbl)
 
 	var warm: Label = Label.new()
 	warm.text = WARM_LINE
 	warm.add_theme_font_override("font", KantoTheme.font_read())
-	warm.add_theme_font_size_override("font_size", 20)
+	warm.add_theme_font_size_override("font_size", 28)
 	warm.add_theme_color_override("font_color", XmasArt.BULB_WHITE)
 	warm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	warm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -175,7 +175,7 @@ func _ready() -> void:
 	_pct_lbl = Label.new()
 	_pct_lbl.text = "0%"
 	_pct_lbl.theme_type_variation = &"Heading"
-	_pct_lbl.add_theme_font_size_override("font_size", 24)
+	_pct_lbl.add_theme_font_size_override("font_size", 30)
 	_pct_lbl.add_theme_color_override("font_color", KantoTheme.CREAM)
 	_pct_lbl.custom_minimum_size = Vector2(58, 0)
 	_pct_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
