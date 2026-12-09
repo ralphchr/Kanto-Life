@@ -186,7 +186,7 @@ func _build_card_front() -> PanelContainer:
 
 	_num_lbl = Label.new()
 	_num_lbl.add_theme_font_override("font", KantoTheme.font_read())
-	_num_lbl.add_theme_font_size_override("font_size", 18)
+	_num_lbl.add_theme_font_size_override("font_size", KantoTheme.FS_BODY)
 	_num_lbl.add_theme_color_override("font_color", KantoTheme.INK)
 	_num_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(_num_lbl)
@@ -195,7 +195,7 @@ func _build_card_front() -> PanelContainer:
 	_badge_panel.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.GOLD, 2, 4))
 	_badge_lbl = Label.new()
 	_badge_lbl.add_theme_font_override("font", KantoTheme.font_read())
-	_badge_lbl.add_theme_font_size_override("font_size", 15)
+	_badge_lbl.add_theme_font_size_override("font_size", KantoTheme.FS_BODY)
 	_badge_lbl.add_theme_color_override("font_color", KantoTheme.INK)
 	_badge_panel.add_child(_badge_lbl)
 	top_row.add_child(_badge_panel)
@@ -224,7 +224,7 @@ func _build_card_front() -> PanelContainer:
 	_rarity_lbl = Label.new()
 	_rarity_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rarity_lbl.add_theme_font_override("font", KantoTheme.font_read())
-	_rarity_lbl.add_theme_font_size_override("font_size", 18)
+	_rarity_lbl.add_theme_font_size_override("font_size", KantoTheme.FS_BODY)
 	vb.add_child(_rarity_lbl)
 
 	_holo_overlay = ColorRect.new()
