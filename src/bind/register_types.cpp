@@ -6,6 +6,7 @@
 
 #include "kanto_game_state.h"
 #include "bunot_session.h"
+#include "patintero_session.h"
 #include "pogs_album_view.h"
 #include "pogs_session.h"
 #include "store_session.h"
@@ -18,6 +19,7 @@ void initialize_kanto_life_module(ModuleInitializationLevel p_level) {
     }
     ClassDB::register_class<KantoGameState>();
     ClassDB::register_class<BunotSession>();
+    ClassDB::register_class<PatinteroSession>();
     ClassDB::register_class<PogsSession>();
     ClassDB::register_class<PogsAlbumView>();
     ClassDB::register_class<StoreSession>();
