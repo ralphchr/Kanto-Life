@@ -1,77 +1,133 @@
+<div align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/readme_assets/hero-mobile.svg">
+    <img src="docs/readme_assets/hero-desktop.svg" alt="Kanto Life, a CMSC 123 final project by Ralph, Yesha, Alyanna and Kevin" width="100%">
+  </picture>
+</div>
+
 # Kanto Life
 
-A 2.5D pixel-art Filipino neighborhood sandbox. Walk one kanto street during the Christmas break, play
-**Pogs**, **Patintero**, the **Sari-Sari Store** and **Bunot-Bunot**, and complete a 30-design Pog album.
+A 2.5D pixel-art game about one Filipino neighborhood street during Christmas break. It is our final project for CMSC 123 (Data Structures and Algorithms), made by Ralph, Yesha, Alyanna and Kevin in Godot 4.6.2 with C++17 (GDExtension).
 
-DSA project: Godot 4.6.2 with all data structures and game rules written from scratch in C++ (GDExtension).
+All game rules and state are in C++. GDScript only draws things and handles input.
 
-## Start here
+## The game
 
-| If you are... | Read |
-|---|---|
-| New to the project | [docs/BRIEF.md](docs/BRIEF.md): what the game is |
-| Setting up a Windows PC | [docs/SETUP-WINDOWS.md](docs/SETUP-WINDOWS.md) |
-| Setting up a Mac | [docs/SETUP-MACOS.md](docs/SETUP-MACOS.md) |
-| Looking for your tasks | [docs/TEAM.md](docs/TEAM.md), then your file: [Ralph](docs/tasks/ralph.md), [Yesha](docs/tasks/yesha.md), [Alyanna](docs/tasks/alyanna.md) or [Kevin](docs/tasks/kevin.md) |
-| Working with Codex, Antigravity, Gemini or ChatGPT | [docs/guides/WORKING-WITH-AI.md](docs/guides/WORKING-WITH-AI.md) |
-| An AI agent starting a session | [AGENTS.md](AGENTS.md) (Claude Code: [CLAUDE.md](CLAUDE.md)) |
+It is December 18, 9:00 AM. You leave the house with ₱50 and 10 pogs. There are no quests and no timers on the player, just the street, the kids on it, and 30 pog designs to collect in your album.
 
-## Build and run (after setup)
+- **Waiting shed (Pogs):** play Buboy, Tisoy or Ineng. Stack pogs, aim your slammer, then pop, roll and restack until the pile is won.
+- **Chalk court (Patintero):** play Attacker or Defender on a 7 × 13 grid. A round lasts 90 seconds.
+- **Aling Nena's Sari-Sari Store:** line up in the *pila* (kids may *singit* in front of you) and buy candy, ice candy, softdrinks, slammers and blind packs.
+- **Bunot-Bunot board:** pay ₱5 to pull a slot from 1 to 30. It is the only way to get the 2 legendary pogs.
+- **Curfew:** at 10:00 PM Mom walks down the street and takes you home. The next morning starts fresh.
 
-Clone the repository with its `godot-cpp` submodule:
+<div align="center">
+  <img src="docs/readme_assets/day-cycle.gif" alt="The street's lighting from 6:00 AM to 11:00 PM" width="800">
+  <br>
+  <sub>The street from 6:00 AM to 11:00 PM. The clock is in C++ and drives the shadows and lighting.</sub>
+</div>
 
-```sh
-git clone --recurse-submodules https://github.com/ralphchr/Kanto-Life.git
-cd Kanto-Life
-```
+## Screenshots
 
-**Windows (PowerShell, MSVC):**
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/readme_assets/title-screen.png" alt="Title screen" width="100%">
+      <br>
+      <sub>Title screen</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/readme_assets/pogs-vs-buboy.png" alt="Opponent select screen for Pogs" width="100%">
+      <br>
+      <sub>Choosing an opponent for Pogs</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/readme_assets/pog-album.png" alt="Pog album notebook page" width="100%">
+      <br>
+      <sub>Pog album: 30 designs over 5 pages</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/readme_assets/street-map.png" alt="Hand-drawn street map" width="100%">
+      <br>
+      <sub>Street map</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/readme_assets/rain-kanto.png" alt="Rain on the street" width="100%">
+      <br>
+      <sub>Rain, at most 2 days a week</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/readme_assets/mom-curfew.png" alt="Mom walking down the street at curfew" width="100%">
+      <br>
+      <sub>10:00 PM curfew</sub>
+    </td>
+  </tr>
+</table>
 
-```powershell
-scons api_version=4.6 -j8   # builds the GDExtension library into game\bin\
-scons tests -j8             # builds the C++ test runner
-.\bin\tests.exe             # runs the C++ test suite
-```
+## Team
 
-**macOS (Terminal, Apple clang):**
+Every rule and all 8 data structures are written by us in plain C++17. `src/adt/` and `src/rules/` use no STL containers and no Godot `Array` or `Dictionary`.
 
-```sh
-scons api_version=4.6 -j8   # builds the universal GDExtension library into game/bin/
-scons tests -j8             # builds the C++ test runner
-./bin/tests                 # runs the C++ test suite
-```
+| Who | Worked on | Data structures |
+|---|---|---|
+| Ralph | Street hub, UI and menus, Pogs, sound and music | Vector, Stack, BST and AVL |
+| Yesha | Game state and clock, event scheduler, save and load, Bunot-Bunot | Hash Table, Heap |
+| Alyanna | Patintero rules and AI | FixedArray, Grid |
+| Kevin | Sari-Sari Store rules, shelf and queue logic, ADT docs | Deque, CircularDll |
 
-Then open `game/project.godot` in Godot 4.6.2 and press Run.
+## Data structures
+
+| Structure | File | Used for |
+|---|---|---|
+| Fixed Array and Grid | `src/adt/fixed_array.h` | Patintero court, the 30 Bunot-Bunot slots |
+| Vector | `src/adt/vector.h` | Pog bag, bet and transaction history |
+| Hash Table | `src/adt/hash_table.h` | Store catalog, inventory, Bunot-Bunot prizes |
+| Min-Heap | `src/adt/heap.h` | Event scheduler (restocks, allowances, arrivals) |
+| Stack | `src/adt/stack.h` | The Pogs pile, undo in the store cart |
+| BST and AVL Tree | `src/adt/bst.h`, `src/adt/avl.h` | Pog album sorted by design number |
+| Circular DLL | `src/adt/dll.h` | Browsing store shelves with wrap-around |
+| Deque | `src/adt/deque.h` | The *pila*, so a kid can *singit* at the front |
+
+Operations, complexities and why we picked each one are in [docs/ADT.md](docs/ADT.md).
 
 ## Controls
 
 | Key | Action |
 |---|---|
-| WASD / arrow keys | Walk, move |
-| E | Interact, enter an activity |
-| Esc | Back out, pause |
+| `W A S D` or arrow keys | Walk, move through menus |
+| `E` | Talk, interact, enter an activity |
+| `Esc` | Close an overlay or pause |
 
-## Data structures
+## Build and run
 
-| Structure | Used for |
-|---|---|
-| Array (fixed, 1D/2D) | Patintero court, Bunot-Bunot board |
-| Vector | Playing bag, histories |
-| Hash Table | Store catalog, inventory, prize table |
-| Heap | Event scheduler |
-| Stack | Pogs pile (pop–roll–restack), cart undo |
-| BST → AVL | Pog album |
-| Circular DLL | Store shelf browsing |
-| Deque | Store pila with singit |
+You need Godot 4.6.2, SCons, and a C++17 compiler (MSVC on Windows, Apple clang on macOS). Step-by-step setup: [Windows](docs/SETUP-WINDOWS.md), [macOS](docs/SETUP-MACOS.md).
 
-Details, complexities and justifications are in [docs/ADT.md](docs/ADT.md).
+```sh
+git clone --recurse-submodules https://github.com/ralphchr/Kanto-Life.git
+cd Kanto-Life
+scons api_version=4.6 -j8   # builds the GDExtension library into game/bin/
+scons tests -j8             # builds the test runner
+./bin/tests                 # runs the tests (Windows: .\bin\tests.exe)
+```
 
-## Credits and reuse disclosure
+Then open `game/project.godot` in Godot and press Run. On Windows, close Godot before rebuilding, since it locks the DLL.
 
-Adapted from **Laro, Pogs!**, a personal project by a team member:
+## Docs
 
-- **Code-generated art and SFX generators:** `pixel_textures`, `pixel_sprites`, `character_look`, `pog_faces`, `sfx_synth`
-- **3D Pog stack diorama & shader:** `pog.gdshader` and `stack_view.gd` (`PogStage` slam animation)
-- **Pogs rules logic:** `match_rules`, `match_tuning`, `opponent_template`
-- **Jersey 10** and **Atkinson Hyperlegible** UI fonts (SIL Open Font License 1.1): `game/assets/fonts/Jersey10-OFL.txt`, `AtkinsonHyperlegible-OFL.txt`
-- **Bungee** and **Pixelify Kanto** fonts (SIL Open Font License 1.1): `game/assets/fonts/Bungee-OFL.txt`, `game/fonts/pixelify_kanto/OFL.txt`
+- [docs/BRIEF.md](docs/BRIEF.md): the game design
+- [docs/ADT.md](docs/ADT.md): the data structures
+- [docs/TEAM.md](docs/TEAM.md): who owns which files, and the interfaces between them
+
+## Credits
+
+Some code and art tools come from Laro, Pogs!, a personal project of one of our team members:
+
+- Generators for textures, sprites, character looks, pog faces and sound effects: `pixel_textures`, `pixel_sprites`, `character_look`, `pog_faces`, `sfx_synth`
+- The 3D pog stack and its shader: `pog.gdshader`, `stack_view.gd`
+- Pogs rules: `match_rules`, `match_tuning`, `opponent_template`
+
+Fonts, all under the SIL Open Font License 1.1: Jersey 10, Atkinson Hyperlegible, Bungee and Pixelify Kanto. The license files are in `game/assets/fonts/` and `game/fonts/pixelify_kanto/`.
