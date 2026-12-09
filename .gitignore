@@ -38,5 +38,4 @@ desktop.ini
 *.swp
 
 # Claude Code local state
-.claude/autoharness/
-.claude/settings.local.json
+.claude/
