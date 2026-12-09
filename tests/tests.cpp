@@ -353,6 +353,30 @@ static void test_bst_and_avl() {
         }
     });
     CHECK(range_ok && range_expected == 21, "AVL range(10, 20) visits 10..20 in order");
+
+    // for_each_node reports each key with its complete-tree slot (root 1, children 2s and 2s + 1)
+    long long slot_of_10 = 0, slot_of_20 = 0, slot_of_30 = 0;
+    int visited = 0;
+    lr.for_each_node([&](int key, long long slot) {
+        ++visited;
+        if (key == 10) slot_of_10 = slot;
+        if (key == 20) slot_of_20 = slot;
+        if (key == 30) slot_of_30 = slot;
+    });
+    CHECK(visited == 3 && slot_of_20 == 1 && slot_of_10 == 2 && slot_of_30 == 3,
+          "AVL for_each_node gives the rotated tree 20 (root), 10 (left), 30 (right)");
+
+    long long deepest = 0;
+    int chain_nodes = 0;
+    kanto::BST<int> chain;
+    chain.insert(1);
+    chain.insert(2);
+    chain.insert(3);
+    chain.for_each_node([&](int, long long slot) {
+        ++chain_nodes;
+        if (slot > deepest) deepest = slot;
+    });
+    CHECK(chain_nodes == 3 && deepest == 7, "BST for_each_node shows a sorted insert leaning right (slots 1, 3, 7)");
 }
 
 static void test_pogs_rules() {

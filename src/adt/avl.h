@@ -88,6 +88,13 @@ public:
         traverse_range(root_, lo, hi, fn);
     }
 
+    // O(n): visits every key with its slot in a complete-tree numbering
+    // (root = 1, left child = 2 * slot, right child = 2 * slot + 1). Used to draw the tree.
+    template <typename F>
+    void for_each_node(F fn) const {
+        traverse_nodes(root_, 1, fn);
+    }
+
 private:
     struct Node {
         K key;
@@ -189,6 +196,16 @@ private:
         copy->left = clone(n->left);
         copy->right = clone(n->right);
         return copy;
+    }
+
+    template <typename F>
+    static void traverse_nodes(const Node* n, long long slot, F& fn) {
+        if (!n) {
+            return;
+        }
+        fn(n->key, slot);
+        traverse_nodes(n->left, slot * 2, fn);
+        traverse_nodes(n->right, slot * 2 + 1, fn);
     }
 
     template <typename F>

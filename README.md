@@ -94,6 +94,8 @@ Every rule and all 8 data structures are written by us in plain C++17. `src/adt/
 
 Operations, complexities and why we picked each one are in [docs/ADT.md](docs/ADT.md).
 
+To see them run, type `A`, `D`, `T` in order on the title screen. That opens the ADT Lab, where you push, pop, insert and remove values and watch the real C++ structures change. Try "insert 1 to 7" on the BST and the AVL tree to compare them.
+
 ## Controls
 
 | Key | Action |

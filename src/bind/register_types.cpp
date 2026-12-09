@@ -4,6 +4,7 @@
 #include <godot_cpp/core/defs.hpp>
 #include <godot_cpp/godot.hpp>
 
+#include "adt_lab.h"
 #include "kanto_game_state.h"
 #include "bunot_session.h"
 #include "patintero_session.h"
@@ -17,6 +18,7 @@ void initialize_kanto_life_module(ModuleInitializationLevel p_level) {
     if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
         return;
     }
+    ClassDB::register_class<AdtLab>();
     ClassDB::register_class<KantoGameState>();
     ClassDB::register_class<BunotSession>();
     ClassDB::register_class<PatinteroSession>();
