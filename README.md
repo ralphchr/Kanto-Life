@@ -64,7 +64,7 @@ Then open `game/project.godot` in Godot 4.6.2 and press Run.
 | Circular DLL | Store shelf browsing |
 | Deque | Store pila with singit |
 
-Details, complexities and justifications are in `docs/ADT.md` (written at the end).
+Details, complexities and justifications are in [docs/ADT.md](docs/ADT.md).
 
 ## Credits and reuse disclosure
 
@@ -74,4 +74,4 @@ Adapted from **Laro, Pogs!**, a personal project by a team member:
 - **3D Pog stack diorama & shader:** `pog.gdshader` and `stack_view.gd` (`PogStage` slam animation)
 - **Pogs rules logic:** `match_rules`, `match_tuning`, `opponent_template`
 - **Jersey 10** and **Atkinson Hyperlegible** UI fonts (SIL Open Font License 1.1): `game/assets/fonts/Jersey10-OFL.txt`, `AtkinsonHyperlegible-OFL.txt`
-- **Bungee** and **Pixelify Sans** title screen fonts (SIL Open Font License 1.1): `game/assets/fonts/Bungee-OFL.txt`, `PixelifySans-OFL.txt`
+- **Bungee** and **Pixelify Kanto** fonts (SIL Open Font License 1.1): `game/assets/fonts/Bungee-OFL.txt`, `game/fonts/pixelify_kanto/OFL.txt`

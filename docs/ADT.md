@@ -1,6 +1,6 @@
 # Kanto Life: Data Structures (`docs/ADT.md`)
 
-> Written so far: Ralph's structures (`Stack`, `BST`, `AVL`). Everyone adds a section for each structure they write (Vector, Fixed Array and Grid, Hash Table, Heap, Deque, Circular linked list); Kevin collects and proofreads them (see `docs/tasks/kevin.md`).
+> All 8 custom data structures in `src/adt/` (`namespace kanto`), following the Rule of Three (`new[]`/`delete[]`, copy constructor, copy assignment) with no STL containers or Godot headers.
 
 ---
 
@@ -154,3 +154,78 @@ Both structures follow the Rule of Three:
 3. Copy assignment operator: Copies data without sharing ownership of allocated memory.
 
 This prevents double deletion when copied structures are destroyed.
+
+---
+
+## Vector (`src/adt/vector.h` — Owner: Ralph)
+
+Dynamic array backed by a contiguous buffer (`new[]` / `delete[]`, doubles capacity on overflow).
+
+| Operation | Time Complexity | Notes |
+|---|---|---|
+| `push_back(value)` | `O(1)` amortized | Doubles capacity when `size_ == capacity_` |
+| `pop_back()` | `O(1)` | Precondition: `!empty()` |
+| `operator[](i)` | `O(1)` | Mutable and const indexed access |
+| `remove_at(i)` | `O(n)` | Shifts subsequent elements left |
+| `size()` | `O(1)` | |
+| `empty()` | `O(1)` | |
+| `clear()` | `O(1)` | Resets `size_` without freeing capacity |
+
+**Where used:**
+- **Playing bag & NPC collections (`src/rules/game_state.*`):** Stores physical pog IDs owned by the player and each rival, plus Pogs betting history and transaction/event snapshots.
+
+---
+
+## Hash Table (`src/adt/hash_table.h` — Owner: Yesha)
+
+Separate-chaining hash table starting at 16 buckets and doubling when load factor exceeds `3/4`, with custom `hash_of(int)` (bit-mix) and `hash_of(const std::string&)` (FNV-1a).
+
+| Operation | Time Complexity | Notes |
+|---|---|---|
+| `put(key, value)` | `O(1)` average amortized (`O(n)` worst) | Inserts or overwrites existing key |
+| `get(key, out)` | `O(1)` average (`O(n)` worst) | Copies value into `out`; returns `false` if missing |
+| `contains(key)` | `O(1)` average (`O(n)` worst) | |
+| `remove(key)` | `O(1)` average (`O(n)` worst) | Unlinks and deletes matching node |
+| `size()`, `empty()` | `O(1)` | |
+| `clear()` | `O(b + n)` | Deletes all chains, keeps `b` buckets |
+| `for_each(f)` | `O(b + n)` | Visits every `(key, value)` pair |
+
+**Where used:**
+- **Inventory & Store catalog (`src/rules/game_state.*`, `src/rules/store_rules.*`):** Maps item IDs to quantities and catalog entries.
+- **Bunot-Bunot prize table (`src/rules/bunot_rules.*`):** Maps drawn paper numbers `1..30` to their fixed prizes.
+
+---
+
+## Heap (`src/adt/heap.h` — Owner: Yesha)
+
+Array-backed binary min-heap (`data_[0]` is always the smallest element by `operator<`).
+
+| Operation | Time Complexity | Notes |
+|---|---|---|
+| `push(value)` | `O(log n)` amortized | Doubles capacity when full, sifts up |
+| `pop_min()` | `O(log n)` | Precondition: `!empty()`; sifts down |
+| `peek_min()` | `O(1)` | Precondition: `!empty()` |
+| `size()`, `empty()`, `clear()` | `O(1)` | |
+
+**Where used:**
+- **Event scheduler (`src/rules/event_scheduler.*`):** Orders scheduled `Dawn`, `CustomerArrives`, and `NightFalls` events by trigger time so the next event due is always at the root.
+
+---
+
+## Fixed Array and Grid (`src/adt/fixed_array.h` — Owner: Alyanna)
+
+Fixed-size 1D `FixedArray<T>` and contiguous row-major 2D `Grid<T>`.
+
+| Operation | Time Complexity | Notes |
+|---|---|---|
+| `FixedArray::in_range(i)` / `in_bounds(i)` | `O(1)` | Checks `0 <= i < size_` |
+| `FixedArray::get(i, out)` / `set(i, val)` | `O(1)` | Bounds-checked, returns `false` if out of range |
+| `FixedArray::at(i)` / `operator[](i)` | `O(1)` | Precondition: `in_bounds(i)` |
+| `FixedArray::fill(val)` | `O(n)` | |
+| `Grid::in_bounds(row, col)` | `O(1)` | Checks `0 <= row < rows_` and `0 <= col < cols_` |
+| `Grid::get(r, c, out)` / `set(r, c, val)` / `at(r, c)` | `O(1)` | Row-major indexing `row * cols_ + col` |
+| `Grid::fill(val)` | `O(rows * cols)` | |
+
+**Where used:**
+- **Patintero court (`src/rules/patintero_rules.*`):** `Grid<PatinteroTile>` stores the `13 × 7` court, and `FixedArray` stores the 3 attackers and 4 defenders.
+- **Bunot-Bunot board (`src/rules/bunot_board.h`):** `FixedArray<int>` and `FixedArray<bool>` store the 30 shuffled numbers and drawn-slot flags.
