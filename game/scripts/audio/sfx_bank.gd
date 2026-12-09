@@ -144,7 +144,9 @@ static func _length(id: StringName) -> float:
 			return 0.5
 		&"transition_flash", &"store_bag", &"pat_whistle_start", &"pat_whistle_end", &"bunot_unfold", &"bunot_win_small":
 			return 0.6
-		&"transition_whoosh", &"pila_shuffle", &"bunot_shuffle", &"pogs_shuffle", &"pogs_match_tie", &"store_register":
+		&"transition_whoosh":
+			return 0.4
+		&"pila_shuffle", &"bunot_shuffle", &"pogs_shuffle", &"pogs_match_tie", &"store_register":
 			return 1.0
 		&"bunot_drumroll", &"pat_win", &"pat_lose", &"pogs_match_lose", &"bunot_win_big", &"dawn_chime":
 			return 1.5
@@ -340,8 +342,8 @@ static func _sound(id: StringName, b: PackedFloat32Array) -> void:
 				_noise(b, k * 0.1, 0.06, 0.3, 0.05, 0.6, -1.0, true)
 			_noise(b, 0.38, 0.22, 0.8, 0.2, 0.7, 0.05)
 		&"transition_whoosh":
-			_noise(b, 0.0, 0.8, 0.8, 100.0, 0.04, 0.5)
-			_hump(b, 0.0, 0.8)
+			# starts at full level (the old hump peaked at 0.4 s); the brightening sweep matches the 0.15 s screen wipe
+			_noise(b, 0.0, 0.35, 0.8, 0.08, 0.05, 0.6)
 		&"sleep_chime":
 			_bells(b, 0.0, [79, 76, 72, 67], 0.28, 0.5, 0.3)
 			_tone(b, 0.0, 1.8, _hz(48), _hz(48), 0, 0.3, 0.8)
