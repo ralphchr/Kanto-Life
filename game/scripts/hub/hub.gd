@@ -92,7 +92,12 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and _active_overlay != null:
-		if _active_overlay.has_method("close"):
+		for t: Node in get_tree().get_nodes_in_group(&"tutorial_overlay"):
+			if t is CanvasItem and (t as CanvasItem).is_visible_in_tree():
+				return  # the tutorial handles Escape itself
+		if _active_overlay.has_signal("match_finished") or bool(_active_overlay.get_meta(&"is_activity", false)):
+			_pause_menu.call("open")  # activities pause; leaving is done with their own Leave button
+		elif _active_overlay.has_method("close"):
 			_active_overlay.call("close")  # the album plays its own close sound
 		else:
 			_close_overlay()
