@@ -423,10 +423,11 @@ func _signboard(b: KitMenuButton, font: Font) -> void:
 	b.add_theme_font_override("font", font)
 	b.add_theme_font_size_override("font_size", 36)
 	var red: Color = Color("d9453a")
-	b.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.CREAM, 3, 6))
+	b.classic_ring = true
+	b.add_theme_stylebox_override("normal", KantoTheme.classic_box(KantoTheme.CREAM, 3, 0, 6))
 	for state: String in ["hover", "focus", "pressed"]:
-		b.add_theme_stylebox_override(state, KantoTheme.box(red.darkened(0.12) if state == "pressed" else red, 3, 6))
-	b.add_theme_stylebox_override("disabled", KantoTheme.box(Color("d8cdb4"), 1, 6))
+		b.add_theme_stylebox_override(state, KantoTheme.classic_box(red.darkened(0.12) if state == "pressed" else red, 3, 0, 6))
+	b.add_theme_stylebox_override("disabled", KantoTheme.classic_box(Color("d8cdb4"), 1, 0, 6))
 	b.add_theme_color_override("font_color", KantoTheme.INK)
 	for state: String in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(state, KantoTheme.CREAM)
