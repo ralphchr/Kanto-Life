@@ -57,6 +57,9 @@ var _how_panel: Control
 var _how_view: HowToPlayView
 var _credits_panel: Control
 var _credits_view: CreditsView
+var _adt_panel: Control
+var _adt_view: AdtLabView
+var _cheat_step: int = 0  # how many letters of A, D, T have been typed in a row
 var _time: float = 0.0
 var _jeep_x: float = 250.0
 var _trike_x: float = 520.0
@@ -79,6 +82,8 @@ void fragment() {
 	COLOR = vec4(mix(c.rgb, vec3(1.0, 0.97, 0.85), clamp(band, 0.0, 1.0) * 0.55), c.a);
 }
 """
+## Type these in order on the title screen to open the ADT lab.
+const ADT_CHEAT: Array[Key] = [KEY_A, KEY_D, KEY_T]
 const SHINE_EVERY: float = 4.5
 const SHINE_TIME: float = 0.9
 
@@ -93,6 +98,7 @@ func _ready() -> void:
 	_settings_panel = _build_settings()
 	_how_panel = _build_how_to_play()
 	_credits_panel = _build_credits()
+	_adt_panel = _build_adt_lab()
 	resized.connect(_fit_stage)
 	_fit_stage()
 	set_can_continue(_can_continue)
@@ -120,12 +126,17 @@ func show_credits() -> void:
 	_open(_credits_panel)
 
 
+func show_adt_lab() -> void:
+	_open(_adt_panel)
+
+
 func hide_panels() -> void:
 	if _settings_view != null:
 		_settings_view.flush_save()
 	_settings_panel.hide()
 	_how_panel.hide()
 	_credits_panel.hide()
+	_adt_panel.hide()
 	_menu.show()
 
 
@@ -133,6 +144,7 @@ func _open(panel: Control) -> void:
 	_settings_panel.hide()
 	_how_panel.hide()
 	_credits_panel.hide()
+	_adt_panel.hide()
 	_menu.hide()
 	panel.show()
 	sfx.emit(&"ui_open")
@@ -149,9 +161,13 @@ func _open(panel: Control) -> void:
 		_how_view.first_focus_control().grab_focus()
 	elif panel == _credits_panel and _credits_view != null:
 		_credits_view.first_focus_control().grab_focus()
+	elif panel == _adt_panel and _adt_view != null:
+		_adt_view.first_focus_control().grab_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _menu.visible and event is InputEventKey and event.pressed and not event.echo:
+		_track_cheat((event as InputEventKey).keycode)
 	# if focus was lost somehow, the first arrow or accept key brings it back instead of doing nothing
 	if get_viewport().gui_get_focus_owner() == null and _menu.visible and (event.is_action_pressed("ui_left") \
 			or event.is_action_pressed("ui_right") or event.is_action_pressed("ui_up") \
@@ -159,10 +175,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		_start.grab_focus()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("ui_cancel") and (_settings_panel.visible or _how_panel.visible or _credits_panel.visible):
+	if event.is_action_pressed("ui_cancel") and (_settings_panel.visible or _how_panel.visible \
+			or _credits_panel.visible or _adt_panel.visible):
 		get_viewport().set_input_as_handled()
 		sfx.emit(&"ui_close")
 		hide_panels()
+
+
+## Counts A, D, T typed in a row. Any other key starts over (an A still counts as a fresh first letter).
+func _track_cheat(keycode: Key) -> void:
+	if keycode == ADT_CHEAT[_cheat_step]:
+		_cheat_step += 1
+	else:
+		_cheat_step = 1 if keycode == ADT_CHEAT[0] else 0
+	if _cheat_step == ADT_CHEAT.size():
+		_cheat_step = 0
+		show_adt_lab()
 
 
 # ---------------------------------------------------------------- backdrop
@@ -514,6 +542,24 @@ func _build_how_to_play() -> Control:
 		sfx.emit(&"ui_close")
 		hide_panels())
 	root.add_child(_how_view)
+	add_child(root)
+	root.hide()
+	return root
+
+
+func _build_adt_lab() -> Control:
+	var root: Control = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim: ColorRect = ColorRect.new()
+	dim.color = Color(0.08, 0.03, 0.1, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	_adt_view = AdtLabView.new()
+	_adt_view.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
+	_adt_view.back_pressed.connect(func() -> void:
+		sfx.emit(&"ui_close")
+		hide_panels())
+	root.add_child(_adt_view)
 	add_child(root)
 	root.hide()
 	return root
