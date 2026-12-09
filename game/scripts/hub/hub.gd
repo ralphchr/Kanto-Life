@@ -9,6 +9,9 @@ const POGS_ALBUM_SCENE: PackedScene = preload("res://scenes/pogs/pogs_album.tscn
 const MAP_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/map_overlay.tscn")
 const BAG_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/bag_overlay.tscn")
 const STORE_SCREEN_SCRIPT = preload("res://scripts/store/store_screen.gd")
+const PATINTERO_SCREEN_SCENE: PackedScene = preload("res://scenes/patintero/patintero_screen.tscn")
+const BUNOT_SCREEN_SCENE: PackedScene = preload("res://scenes/bunot/bunot_screen.tscn")
+const STORY_SCENE: PackedScene = preload("res://scenes/story/story_scene.tscn")
 
 @onready var _player: HubPlayer = $Player
 @onready var _prompt: Label = $UI/Prompt
@@ -31,11 +34,17 @@ var _strays: StrayAnimals = null
 var _laundry: SwayingLaundry = null
 var _street_sounds: StreetSounds = null
 var _last_unlocked_pog_id: int = 0
+var _ending_played: bool = false
 
 
 func _ready() -> void:
 	if ClassDB.class_exists(&"KantoGameState"):
 		_game_state = ClassDB.instantiate(&"KantoGameState")
+	if _game_state != null and SaveStore.pending_load:
+		SaveStore.pending_load = false
+		SaveStore.load_into(_game_state)
+	if _game_state != null and int(_game_state.call("get_album_count")) >= 30:
+		_ending_played = true
 	if _game_state != null and ClassDB.class_exists(&"StoreSession"):
 		_store_session = ClassDB.instantiate(&"StoreSession")
 		_store_session.call("bind_game_state", _game_state)
@@ -128,11 +137,16 @@ func _handle_spot(spot_id: StringName) -> void:
 
 	SoundBank.play_sfx(&"ui_confirm", self)
 	if spot_id == &"store":
-		if _store_session == null:
-			_hud.call("show_toast", "Store extension unavailable.", "", &"normal")
-			return
 		_begin_activity()
-		_open_store()
+		_open_store_choice()
+		return
+	if spot_id == &"court":
+		_begin_activity()
+		var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
+		await fx.play_in(&"flash", "Patintero at the court!")
+		_open_patintero()
+		await fx.play_out(&"flash")
+		fx.queue_free()
 		return
 	if spot_id == &"shed":
 		_begin_activity()
@@ -150,6 +164,7 @@ func _sleep() -> void:
 	await fx.play_in(&"fade", "Pasko is almost here!")
 	if _game_state != null:
 		_game_state.call("sleep_to_dawn")
+		SaveStore.save(_game_state)
 		_day_lighting.call("apply_time_of_day", float(_game_state.call("get_time_of_day")))
 		_refresh_hud()
 	_hud.call("show_toast", "Good morning! It may rain this afternoon. Merry Christmas!" if (_game_state != null and bool(_game_state.call("get_weather_for_day", int(_game_state.call("get_day"))).get("has_rain", false))) else "Good morning! Merry Christmas from the Kanto!", "sun", &"good")
@@ -236,12 +251,95 @@ func _play_hub_music() -> void:
 	SoundBank.crossfade_music(&"bgm_hub_night" if _is_night else &"bgm_hub_day", self)
 
 
+func _open_store_choice() -> void:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	KitTheme.apply(root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.06, 0.04, 0.03, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"Dialog"
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(box)
+	var title := Label.new()
+	title.text = "Sari-Sari Store"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 32)
+	box.add_child(title)
+
+	var shop_btn := KitMenuButton.new()
+	shop_btn.text = "Shop"
+	shop_btn.tone = &"teal"
+	shop_btn.custom_minimum_size = Vector2(300, 56)
+	shop_btn.pressed.connect(func() -> void:
+		if _active_overlay == root:
+			_active_overlay.queue_free()
+			_active_overlay = null
+		if _store_session == null:
+			_hud.call("show_toast", "Store extension unavailable.", "", &"normal")
+			_end_activity()
+			return
+		_open_store())
+	box.add_child(shop_btn)
+
+	var bunot_btn := KitMenuButton.new()
+	bunot_btn.text = "Bunot-Bunot"
+	bunot_btn.tone = &"orange"
+	bunot_btn.custom_minimum_size = Vector2(300, 56)
+	bunot_btn.pressed.connect(func() -> void:
+		if _active_overlay == root:
+			_active_overlay.queue_free()
+			_active_overlay = null
+		_open_bunot())
+	box.add_child(bunot_btn)
+
+	var back_btn := KitMenuButton.new()
+	back_btn.text = "Back"
+	back_btn.tone = &"dark"
+	back_btn.custom_minimum_size = Vector2(300, 52)
+	back_btn.pressed.connect(_close_overlay)
+	box.add_child(back_btn)
+
+	_overlay_root.add_child(root)
+	_active_overlay = root
+	shop_btn.grab_focus.call_deferred()
+
+
 func _open_store() -> void:
 	var store_ui: Control = STORE_SCREEN_SCRIPT.new() as Control
+	store_ui.set_meta(&"is_activity", true)
 	store_ui.call("set_store_session", _store_session)
 	store_ui.connect("closed", _close_overlay)
 	_overlay_root.add_child(store_ui)
 	_active_overlay = store_ui
+
+
+func _open_bunot() -> void:
+	var bunot_ui: Control = BUNOT_SCREEN_SCENE.instantiate() as Control
+	bunot_ui.set_meta(&"is_activity", true)
+	if _game_state != null and bunot_ui.has_method("set_game_state"):
+		bunot_ui.call("set_game_state", _game_state)
+	bunot_ui.connect("progress_changed", func(_summary: Dictionary) -> void: _refresh_hud())
+	bunot_ui.connect("closed", _close_overlay)
+	_overlay_root.add_child(bunot_ui)
+	_active_overlay = bunot_ui
+
+
+func _open_patintero() -> void:
+	var pat_ui: Control = PATINTERO_SCREEN_SCENE.instantiate() as Control
+	pat_ui.set_meta(&"is_activity", true)
+	if _game_state != null and pat_ui.has_method("set_game_state"):
+		pat_ui.call("set_game_state", _game_state)
+	pat_ui.connect("closed", _close_overlay)
+	_overlay_root.add_child(pat_ui)
+	_active_overlay = pat_ui
 
 
 func _open_pogs_match() -> void:
@@ -318,6 +416,7 @@ func _close_overlay() -> void:
 	if _active_overlay == null:
 		return
 	var was_match: bool = _active_overlay.has_signal("match_finished")
+	var was_activity: bool = was_match or bool(_active_overlay.get_meta(&"is_activity", false))
 	var match_slams: int = 0
 	if was_match and _active_overlay.has_method("get_slam_count"):
 		match_slams = int(_active_overlay.call("get_slam_count"))
@@ -332,6 +431,9 @@ func _close_overlay() -> void:
 		added_minutes = int(_game_state.call("minutes_for_hits", match_slams))
 		_game_state.call("apply_activity_time", added_minutes)
 		new_t = float(_game_state.call("get_time_of_day"))
+
+	if was_activity and _game_state != null:
+		SaveStore.save(_game_state)
 
 	_play_hub_music()  # no-op unless the overlay changed the music
 	_refresh_hud()
@@ -348,7 +450,50 @@ func _close_overlay() -> void:
 				_day_lighting.call("apply_time_of_day", val), old_t, new_t, 0.85)
 		if _hud != null and _hud.has_method("show_clock_toast"):
 			_hud.call("show_clock_toast", "+%d min" % added_minutes)
+	if _game_state != null and not _ending_played and int(_game_state.call("get_album_count")) >= 30:
+		_ending_played = true
+		await _play_ending_scene()
 	_check_curfew()
+
+
+func _play_ending_scene() -> void:
+	_begin_activity()
+	var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
+	await fx.play_in(&"fade")
+	SoundBank.stop_music()
+	var story: Control = STORY_SCENE.instantiate() as Control
+	var lines: Array[String] = Dialogue.ENDING
+	var idx: int = 0
+	var done_flag: Array[bool] = [false]
+	story.connect("sfx", func(id: StringName) -> void:
+		if id != &"story_sting_ending":
+			SoundBank.play_sfx(id, self))
+	story.connect("caption_finished", func() -> void: story.call("advance_hint", true))
+	story.connect("advance_pressed", func() -> void:
+		idx += 1
+		if idx < lines.size():
+			story.call("show_caption", lines[idx], Dialogue.SPEAKER_ME)
+		else:
+			done_flag[0] = true)
+	story.connect("skip_pressed", func() -> void: done_flag[0] = true)
+	_overlay_root.add_child(story)
+	story.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	story.call("show_scene", &"ending")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	SoundBank.play_music(&"bgm_story_ending", self)
+	await fx.play_out(&"fade")
+	fx.queue_free()
+	story.call("show_caption", lines[0], Dialogue.SPEAKER_ME)
+	while not done_flag[0]:
+		await get_tree().process_frame
+	var out_fx: TransitionFx = ScreenFlow.new_fx(get_tree())
+	await out_fx.play_in(&"fade")
+	story.queue_free()
+	_play_hub_music()
+	await out_fx.play_out(&"fade")
+	out_fx.queue_free()
+	_end_activity()
 
 
 func _check_curfew() -> void:

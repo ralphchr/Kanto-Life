@@ -58,6 +58,7 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 
 	if game_state != null:
 		game_state.call("sleep_to_dawn")
+		SaveStore.save(game_state)
 		if day_lighting != null and day_lighting.has_method("apply_time_of_day"):
 			day_lighting.call("apply_time_of_day", float(game_state.call("get_time_of_day")))
 	if hub.has_method("_refresh_hud"):

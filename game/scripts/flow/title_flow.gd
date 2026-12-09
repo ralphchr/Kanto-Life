@@ -23,9 +23,10 @@ func _ready() -> void:
 	_title = TITLE_SCENE.instantiate() as Control
 	_title.connect("sfx", _on_title_sfx)
 	_title.connect("start_pressed", _on_start_pressed)
+	_title.connect("continue_pressed", _on_continue_pressed)
 	_title.connect("quit_pressed", func() -> void: get_tree().quit())
 	add_child(_title)
-	_title.call("set_can_continue", false)
+	_title.call("set_can_continue", SaveStore.exists())
 	SoundBank.play_music(&"bgm_title", self)
 
 
@@ -47,6 +48,7 @@ func _on_start_pressed() -> void:
 	if _starting:
 		return
 	_starting = true
+	SaveStore.pending_load = false
 	var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
 	await fx.play_in(&"fade")
 	_title.queue_free()
@@ -65,6 +67,15 @@ func _on_start_pressed() -> void:
 	await fx.play_out(&"fade")
 	fx.queue_free()
 	_story.call("show_caption", LINES[0], SPEAKER)
+
+
+func _on_continue_pressed() -> void:
+	if _starting:
+		return
+	_starting = true
+	SaveStore.pending_load = true
+	SoundBank.stop_music()
+	ScreenFlow.change_scene(get_tree(), HUB_PATH)
 
 
 ## The intro music is already the stinger, so the view's own sting would double it.

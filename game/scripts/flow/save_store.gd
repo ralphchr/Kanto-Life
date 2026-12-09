@@ -5,6 +5,8 @@ const SAVE_PATH: String = "user://save.json"
 const TEMP_PATH: String = "user://save.json.tmp"
 const BACKUP_PATH: String = "user://save.json.broken"
 
+static var pending_load: bool = false
+
 
 static func exists() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
