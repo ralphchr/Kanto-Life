@@ -55,6 +55,7 @@ const RIVAL_THEMES: Array[Dictionary] = [
 	"frame": Color("9a5cc0"), "frame_hi": Color("c697e6"), "frame_sh": Color("653886"), "frame_fill": Color("f7eefb"), "name": Color("653886")},
 ]
 
+var _px_title: Font
 var _px_bold: Font
 var _px_semibold: Font
 var _px_reg: Font
@@ -119,10 +120,11 @@ func get_leave_button() -> Button:
 
 
 func _load_fonts() -> void:
-	_px_bold = load("res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf") as FontFile
-	_px_semibold = load("res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf") as FontFile
-	_px_reg = load("res://fonts/pixelify_kanto/PixelifyKanto-Regular.ttf") as FontFile
-	_px_med = load("res://fonts/pixelify_kanto/PixelifyKanto-Medium.ttf") as FontFile
+	_px_title = KantoTheme.font_ui()
+	_px_bold = KantoTheme.font_read_bold()
+	_px_semibold = KantoTheme.font_read_bold()
+	_px_reg = KantoTheme.font_read()
+	_px_med = KantoTheme.font_read_bold()
 
 
 func _build_pog_textures() -> void:
@@ -373,13 +375,13 @@ func _draw_title_ribbon() -> void:
 	var s1: String = "Pogs "
 	var s2: String = "vs "
 	var s3: String = _opp_name_str
-	var w1: float = _px_bold.get_string_size(s1, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
-	var w2: float = _px_bold.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
-	var w3: float = _px_bold.get_string_size(s3, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
+	var w1: float = _px_title.get_string_size(s1, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
+	var w2: float = _px_title.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
+	var w3: float = _px_title.get_string_size(s3, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
 	var tx: float = 640.0 - (w1 + w2 + w3) * 0.5
-	_draw_outlined_text(_px_bold, Vector2(tx, title_y), s1, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, CREAM, 3, 5)
-	_draw_outlined_text(_px_bold, Vector2(tx + w1, title_y), s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, GOLD, 3, 5)
-	_draw_outlined_text(_px_bold, Vector2(tx + w1 + w2, title_y), s3, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, CREAM, 3, 5)
+	_draw_outlined_text(_px_title, Vector2(tx, title_y), s1, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, CREAM, 3, 5)
+	_draw_outlined_text(_px_title, Vector2(tx + w1, title_y), s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, GOLD, 3, 5)
+	_draw_outlined_text(_px_title, Vector2(tx + w1 + w2, title_y), s3, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, CREAM, 3, 5)
 
 
 func _draw_tilted_pog(center: Vector2, angle: float, sc: float, idx: int) -> void:
@@ -661,7 +663,7 @@ func _draw_challenge_button() -> void:
 		br.position.y -= 2.0
 	_draw_depth_box(br, ORANGE, ORANGE_HI, ORANGE_SH, 4, 8)
 	draw_texture_rect(_pog_tex[1], Rect2(br.position.x + 150, br.position.y + 18, 32, 32), false)
-	_draw_outlined_text(_px_bold, Vector2(br.position.x + 194, br.position.y + 44), "CHALLENGE!", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, CREAM, 3, 2)
+	_draw_outlined_text(_px_title, Vector2(br.position.x + 194, br.position.y + 44), "CHALLENGE!", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, CREAM, 3, 2)
 
 	# Cream Enter keycap with pixel return arrow (Bold 26/1.5=17)
 	var kr: Rect2 = Rect2(br.position.x + 412, br.position.y + 17, 102, 34)

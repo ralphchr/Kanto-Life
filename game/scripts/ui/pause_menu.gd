@@ -15,7 +15,6 @@ const BTN_Y0 := 287
 const BTN_STEP := 102
 const BTN_Y0_6 := 254
 const BTN_STEP_6 := 92
-const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 
 @onready var _dim: ColorRect = %Dim
 @onready var _panel: PanelContainer = %Panel
@@ -161,7 +160,7 @@ func _build_main() -> Control:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint.add_theme_font_override("font", load(FONT_SEMIBOLD) as FontFile)
+	_hint.add_theme_font_override("font", KantoTheme.font_read_bold())
 	_hint.add_theme_font_size_override("font_size", 30)
 	_hint.add_theme_color_override("font_color", Color("3a476e"))
 	_hint.add_theme_constant_override("outline_size", 0)
