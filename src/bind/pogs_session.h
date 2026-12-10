@@ -40,12 +40,18 @@ public:
     PackedInt32Array get_stack_ids() const;
     Dictionary get_match_summary() const;
     Dictionary get_design_info(int p_design_id) const;
+    // Leaving mid-match: gives every staked pog back to its owner and restores an unused Softdrinks buff.
+    void abandon_match();
 
 private:
     std::mt19937 rng_;
     kanto::OpponentId opponent_id_;
     kanto::PogsMatchState state_;
     kanto::PogsTuning tuning_;
+    // The pogs taken from each bag at start_match, kept so abandon_match can return them.
+    int stake_player_[kanto::kMaxMatchStack]{};
+    int stake_opponent_[kanto::kMaxMatchStack]{};
+    int stake_count_ = 0;
 
     Ref<KantoGameState> game_state_;
 

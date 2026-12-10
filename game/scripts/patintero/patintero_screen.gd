@@ -254,12 +254,27 @@ func _on_again_pressed() -> void:
 	_view.call("show_role_select")
 
 
-func _on_leave_pressed() -> void:
+func is_round_in_progress() -> bool:
+	return _playing
+
+
+func leave_immediately() -> void:
+	_tick_timer.paused = false
 	_tick_timer.stop()
 	_playing = false
 	if get_tree().current_scene == self:
 		get_tree().quit()
 	closed.emit()
+
+
+func _on_leave_pressed() -> void:
+	if _playing:
+		_tick_timer.paused = true
+		LeaveConfirm.ask(self, leave_immediately, func() -> void:
+			if is_instance_valid(_tick_timer):
+				_tick_timer.paused = false)
+		return
+	leave_immediately()
 
 
 # ================================================================== overlays

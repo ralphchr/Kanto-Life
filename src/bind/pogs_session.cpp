@@ -18,6 +18,7 @@ void PogsSession::_bind_methods() {
                          &PogsSession::get_opponent_info);
     ClassDB::bind_method(D_METHOD("check_stake", "n"), &PogsSession::check_stake);
     ClassDB::bind_method(D_METHOD("start_match", "n"), &PogsSession::start_match);
+    ClassDB::bind_method(D_METHOD("abandon_match"), &PogsSession::abandon_match);
     ClassDB::bind_method(D_METHOD("play_bato_bato_pik", "player_hand"),
                          &PogsSession::play_bato_bato_pik);
     ClassDB::bind_method(D_METHOD("get_sweet_spot_width"),
@@ -198,6 +199,12 @@ bool PogsSession::start_match(int p_n) {
     kanto::SlammerStats o_slammer = state_.opponent_slammer;
     bool buff = state_.softdrinks_buff;
 
+    for (int i = 0; i < p_n; ++i) {
+        stake_player_[i] = p_stake[i];
+        stake_opponent_[i] = o_stake[i];
+    }
+    stake_count_ = p_n;
+
     state_ = kanto::PogsMatchState{};
     state_.player_slammer = p_slammer;
     state_.opponent_slammer = o_slammer;
@@ -309,7 +316,24 @@ Dictionary PogsSession::outcome_to_dict(const kanto::SlamOutcome& out) const {
     return d;
 }
 
+void PogsSession::abandon_match() {
+    bool unused_buff = state_.softdrinks_buff;  // still set means the match never paid out
+    if (stake_count_ > 0) {  // a match is running: nobody wins, everyone gets their own pogs back
+        for (int i = 0; i < stake_count_; ++i) {
+            push_player_pog(stake_player_[i]);
+            push_opponent_pog(stake_opponent_[i]);
+        }
+        stake_count_ = 0;
+        state_ = kanto::PogsMatchState{};
+    }
+    if (unused_buff && game_state_.is_valid()) {
+        game_state_->raw().set_buff(kanto::Buff::Softdrinks, true);  // consumed at setup, never used
+    }
+    state_.softdrinks_buff = false;
+}
+
 void PogsSession::finish_match_payout() {
+    stake_count_ = 0;
     for (int i = 0; i < state_.player_won_count; ++i) {
         push_player_pog(state_.player_won[i]);
     }

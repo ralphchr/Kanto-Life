@@ -65,6 +65,8 @@ func _ready() -> void:
 	_hud.connect("bag_pressed", _on_bag_button_pressed)
 	_hud.connect("map_pressed", _on_map_button_pressed)
 	_pause_menu.visibility_changed.connect(_on_pause_visibility_changed)
+	if _pause_menu.has_signal("leave_to_street_requested"):
+		_pause_menu.connect("leave_to_street_requested", _on_pause_leave_to_street)
 	_prompt.hide()
 	_npc_manager = NpcManager.new()
 	add_child(_npc_manager)
@@ -110,7 +112,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if t is CanvasItem and (t as CanvasItem).is_visible_in_tree():
 				return  # the tutorial handles Escape itself
 		if _active_overlay.has_signal("match_finished") or bool(_active_overlay.get_meta(&"is_activity", false)):
-			_pause_menu.call("open")  # activities pause; leaving is done with their own Leave button
+			var in_round: bool = _active_overlay.has_method("is_round_in_progress") and bool(_active_overlay.call("is_round_in_progress"))
+			_pause_menu.call("open", 0, true, in_round)  # activities pause; leaving is done with their own Leave button or Pause -> Back to Street
 		elif _active_overlay.has_method("close"):
 			_active_overlay.call("close")  # the album plays its own close sound
 		else:
@@ -467,6 +470,20 @@ func _on_pause_visibility_changed() -> void:
 		_hud.call("set_hud_visible", false)
 	elif not _in_activity:
 		_hud.call("set_hud_visible", true)
+
+
+func _on_pause_leave_to_street() -> void:
+	if _active_overlay == null:
+		Engine.time_scale = 1.0
+		_end_activity()
+		_play_hub_music()
+		return
+	if _active_overlay.has_method("leave_immediately"):
+		_active_overlay.call("leave_immediately")
+	elif _active_overlay.has_method("close"):
+		_active_overlay.call("close")
+	else:
+		_close_overlay()
 
 
 func _close_overlay() -> void:

@@ -116,6 +116,7 @@ var _flip_tick_stream: AudioStreamWAV = null
 var _flip_counter_tween: Tween = null
 var _confetti: _ConfettiLayer = null
 var _challenge_ui: PogsChallengeUi = null
+var _leave_match_btn: Button = null
 var _album_before: Dictionary = {}
 var _newest_unlocked_id: int = 0
 var _revealing: bool = false
@@ -457,7 +458,15 @@ func _build_ui() -> void:
 		_refresh_stake_chips()
 		_sync_challenge_ui())
 	_challenge_ui.challenge_pressed.connect(_on_confirm_stake_pressed)
+	_challenge_ui.leave_pressed.connect(leave_immediately)
 	add_child(_challenge_ui)
+
+	_leave_match_btn = _button("Leave", request_leave, Vector2(220, 56))
+	_leave_match_btn.theme_type_variation = &"TealButton"
+	_leave_match_btn.position = Vector2(48, 36)
+	_leave_match_btn.focus_mode = Control.FOCUS_ALL
+	_leave_match_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	root.add_child(_leave_match_btn)
 
 
 ## Returns [card_root, score_label, grid_container] for a 1080p score card.
@@ -1143,6 +1152,8 @@ func _show_only_panel(active: Control) -> void:
 		_flip_counter_panel.visible = false
 	if _challenge_ui != null:
 		_challenge_ui.visible = (active == _stake_panel)
+	if _leave_match_btn != null:
+		_leave_match_btn.visible = (active != _stake_panel and active != _result_panel)
 	_pop(active)
 
 
@@ -1796,6 +1807,29 @@ func get_slam_count() -> int:
 		return 0
 	var summary: Dictionary = _session.call("get_match_summary")
 	return int(summary.get("slam_count", 0))
+
+
+func is_round_in_progress() -> bool:
+	return _phase != Phase.STAKE and _phase != Phase.RESULT
+
+
+func request_leave() -> void:
+	if is_round_in_progress():
+		LeaveConfirm.ask(self, leave_immediately)
+	else:
+		leave_immediately()
+
+
+func leave_immediately() -> void:
+	Engine.time_scale = 1.0
+	if _flip_counter_tween != null:
+		_flip_counter_tween.kill()
+		_flip_counter_tween = null
+	if _sfx_player != null:
+		_sfx_player.stop()
+	if _session != null and _session.has_method("abandon_match"):
+		_session.call("abandon_match")
+	match_finished.emit({"slam_count": 0, "abandoned": true, "newest_id": 0})
 
 
 func _on_exit_pressed() -> void:
