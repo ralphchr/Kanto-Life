@@ -4,6 +4,8 @@ extends Control
 
 enum View { MAIN, SETTINGS, CONTROLS }
 
+const ScreenFlow = preload("res://scripts/flow/screen_flow.gd")
+const TITLE_PATH := "res://scenes/flow/title_flow.tscn"
 const SLIDERS: Array = SettingsView.SLIDERS
 const PAUSE_DIR := "res://ui/kanto_ui_1080p/pause/"
 ## Five menu buttons (117 px tall art) stacked from BTN_Y0 every BTN_STEP px, above the hint line.
@@ -197,7 +199,19 @@ func _ask(action: StringName, title: String, body: String, confirm_text: String)
 
 func _on_quit_confirmed() -> void:
 	UiSettings.save()
-	get_tree().quit()
+	if _pending == &"title":
+		_go_to_title()
+	else:
+		get_tree().quit()
+
+
+## Leaves the game for the title screen. Unpauses first, because the loading screen must run.
+func _go_to_title() -> void:
+	var tree: SceneTree = get_tree()
+	Engine.time_scale = 1.0  # never carry a slow-motion dip back to the title
+	hide()
+	tree.paused = false
+	ScreenFlow.change_scene(tree, TITLE_PATH)
 
 
 func is_open() -> bool:
