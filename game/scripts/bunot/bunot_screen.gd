@@ -88,12 +88,22 @@ func _on_again_pressed() -> void:
 		_set_busy(false)
 
 
-func _on_leave_pressed() -> void:
-	if _busy or _closing:
+func is_round_in_progress() -> bool:
+	return false
+
+
+func leave_immediately() -> void:
+	if _closing:
 		return
 	_closing = true
 	closed.emit()
 	if get_tree().current_scene == self:
 		get_tree().quit()
+
+
+func _on_leave_pressed() -> void:
+	if _busy or _closing:
+		return
+	leave_immediately()
 
 

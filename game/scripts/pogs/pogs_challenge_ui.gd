@@ -6,6 +6,7 @@ extends Control
 signal opponent_selected(idx: int)
 signal stake_selected(n: int)
 signal challenge_pressed
+signal leave_pressed
 
 const INK: Color = Color("2b1d14")
 const CREAM: Color = Color("fbefd5")
@@ -82,12 +83,39 @@ var _hover_tab: int = -1
 var _hover_chip: int = -1
 var _hover_btn: bool = false
 var _error_text: String = ""
+var _back_btn: Button
 
 
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_load_fonts()
 	_build_pog_textures()
+
+
+func _ready() -> void:
+	_back_btn = Button.new()
+	_back_btn.theme_type_variation = &"TealButton"
+	_back_btn.text = "Back to Street"
+	_back_btn.focus_mode = Control.FOCUS_ALL
+	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_back_btn.add_theme_font_size_override("font_size", 26)
+	_back_btn.pressed.connect(func() -> void: leave_pressed.emit())
+	add_child(_back_btn)
+	resized.connect(_layout_back_btn)
+	_layout_back_btn()
+
+
+func _layout_back_btn() -> void:
+	if _back_btn == null:
+		return
+	var sx: float = size.x / 1280.0 if size.x > 0.0 else 1.0
+	var sy: float = size.y / 720.0 if size.y > 0.0 else 1.0
+	_back_btn.position = Vector2(34.0 * sx, 24.0 * sy)
+	_back_btn.size = Vector2(214.0 * sx, 52.0 * sy)
+
+
+func get_leave_button() -> Button:
+	return _back_btn
 
 
 func _load_fonts() -> void:

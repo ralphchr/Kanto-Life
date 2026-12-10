@@ -4,6 +4,8 @@ extends Control
 
 enum View { MAIN, SETTINGS, CONTROLS }
 
+signal leave_to_street_requested
+
 const ScreenFlow = preload("res://scripts/flow/screen_flow.gd")
 const TITLE_PATH := "res://scenes/flow/title_flow.tscn"
 const SLIDERS: Array = SettingsView.SLIDERS
@@ -11,6 +13,8 @@ const PAUSE_DIR := "res://ui/kanto_ui_1080p/pause/"
 ## Five menu buttons (117 px tall art) stacked from BTN_Y0 every BTN_STEP px, above the hint line.
 const BTN_Y0 := 287
 const BTN_STEP := 102
+const BTN_Y0_6 := 254
+const BTN_STEP_6 := 92
 const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 
 @onready var _dim: ColorRect = %Dim
@@ -20,7 +24,13 @@ var _views: Array[Control] = []
 var _view: int = View.MAIN
 var _first_focus: Array[Control] = []
 var _main_items: Array[Control] = []
+var _all_main_items: Array[TextureButton] = []
+var _vbox: VBoxContainer
+var _hint: Label
 var _resume_btn: TextureButton
+var _street_btn: TextureButton
+var _activity_active: bool = false
+var _activity_in_progress: bool = false
 var _cursor_pog: TextureRect
 var _cursor_base_y: float = 349.0
 var _bob_t: float = 0.0
@@ -80,7 +90,7 @@ func _make_pause_btn(stem: String, y_pos: int, on_press: Callable) -> TextureBut
 			_sfx(&"ui_hover")
 			b.grab_focus())
 	b.focus_entered.connect(func() -> void:
-		_cursor_base_y = float(y_pos + 30)
+		_cursor_base_y = float(b.get_meta(&"cursor_y", y_pos + 30))
 		if _cursor_pog != null:
 			_cursor_pog.position = Vector2(679.0, _cursor_base_y)
 			_cursor_pog.visible = true)
@@ -114,24 +124,27 @@ func _build_main() -> Control:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(title)
 
-	var vbox := VBoxContainer.new()
-	vbox.position = Vector2(730, BTN_Y0)
-	vbox.add_theme_constant_override("separation", BTN_STEP - 117)
-	root.add_child(vbox)
+	_vbox = VBoxContainer.new()
+	_vbox.position = Vector2(730, BTN_Y0)
+	_vbox.add_theme_constant_override("separation", BTN_STEP - 117)
+	root.add_child(_vbox)
 
 	_resume_btn = _make_pause_btn("resume", BTN_Y0, close)
 	var settings := _make_pause_btn("settings", BTN_Y0 + BTN_STEP, func() -> void: _set_view(View.SETTINGS))
 	var controls := _make_pause_btn("controls", BTN_Y0 + BTN_STEP * 2, func() -> void: _set_view(View.CONTROLS))
+	_street_btn = _make_pause_btn("street", BTN_Y0_6 + BTN_STEP_6 * 3, func() -> void:
+		if _activity_in_progress:
+			_ask(&"street", LeaveConfirm.TITLE, LeaveConfirm.BODY, "Leave")
+		else:
+			_leave_to_street_now())
 	var to_title := _make_pause_btn("title", BTN_Y0 + BTN_STEP * 3, func() -> void:
 		_ask(&"title", "Back to title?", "Leave this game and go to the title screen?", "Back to Title"))
 	var quit := _make_pause_btn("quitdesk", BTN_Y0 + BTN_STEP * 4, func() -> void:
 		_ask(&"quit", "Quit to desktop?", "Close the game? Unsaved progress will be lost.", "Quit"))
 
-	var items: Array[Control] = [_resume_btn, settings, controls, to_title, quit]
-	for b: Control in items:
-		vbox.add_child(b)
-	_wrap(items)
-	_main_items = items
+	_all_main_items = [_resume_btn, settings, controls, _street_btn, to_title, quit]
+	for b: TextureButton in _all_main_items:
+		_vbox.add_child(b)
 	_first_focus.append(_resume_btn)
 
 	_cursor_pog = TextureRect.new()
@@ -141,23 +154,50 @@ func _build_main() -> Control:
 	_cursor_pog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_cursor_pog)
 
-	var hint := Label.new()
-	hint.text = "press Esc to resume"
-	hint.position = Vector2(666, 832)
-	hint.size = Vector2(588, 40)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint.add_theme_font_override("font", load(FONT_SEMIBOLD) as FontFile)
-	hint.add_theme_font_size_override("font_size", 30)
-	hint.add_theme_color_override("font_color", Color("3a476e"))
-	hint.add_theme_constant_override("outline_size", 0)
-	hint.add_theme_constant_override("shadow_offset_x", 0)
-	hint.add_theme_constant_override("shadow_offset_y", 0)
-	hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
-	root.add_child(hint)
+	_hint = Label.new()
+	_hint.text = "press Esc to resume"
+	_hint.position = Vector2(666, 832)
+	_hint.size = Vector2(588, 40)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.add_theme_font_override("font", load(FONT_SEMIBOLD) as FontFile)
+	_hint.add_theme_font_size_override("font_size", 30)
+	_hint.add_theme_color_override("font_color", Color("3a476e"))
+	_hint.add_theme_constant_override("outline_size", 0)
+	_hint.add_theme_constant_override("shadow_offset_x", 0)
+	_hint.add_theme_constant_override("shadow_offset_y", 0)
+	_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	root.add_child(_hint)
 
+	_layout_main_buttons()
 	return root
+
+
+func _layout_main_buttons() -> void:
+	if _vbox == null:
+		return
+	var show_street: bool = _activity_active
+	_street_btn.visible = show_street
+	var y0: int = BTN_Y0_6 if show_street else BTN_Y0
+	var step: int = BTN_STEP_6 if show_street else BTN_STEP
+	_vbox.position = Vector2(730, y0)
+	_vbox.add_theme_constant_override("separation", step - 117)
+	if _hint != null:
+		_hint.position.y = 838.0 if show_street else 832.0
+	var visible_items: Array[Control] = []
+	var idx: int = 0
+	for b: TextureButton in _all_main_items:
+		if not b.visible:
+			continue
+		b.set_meta(&"cursor_y", y0 + step * idx + 30)
+		visible_items.append(b)
+		idx += 1
+	_wrap(visible_items)
+	_main_items = visible_items
+	_cursor_base_y = float(y0 + 30)
+	if _cursor_pog != null:
+		_cursor_pog.position = Vector2(679.0, _cursor_base_y)
 
 
 func _build_settings() -> Control:
@@ -198,11 +238,21 @@ func _ask(action: StringName, title: String, body: String, confirm_text: String)
 
 
 func _on_quit_confirmed() -> void:
+	if _pending == &"street":
+		_leave_to_street_now()
+		return
 	UiSettings.save()
 	if _pending == &"title":
 		_go_to_title()
 	else:
 		get_tree().quit()
+
+
+func _leave_to_street_now() -> void:
+	Engine.time_scale = 1.0
+	hide()
+	get_tree().paused = false
+	leave_to_street_requested.emit()
 
 
 ## Leaves the game for the title screen. Unpauses first, because the loading screen must run.
@@ -218,7 +268,10 @@ func is_open() -> bool:
 	return visible
 
 
-func open(initial_view: int = View.MAIN) -> void:
+func open(initial_view: int = View.MAIN, activity_active: bool = false, round_in_progress: bool = false) -> void:
+	_activity_active = activity_active
+	_activity_in_progress = round_in_progress
+	_layout_main_buttons()
 	_set_view(initial_view, false)
 	show()
 	get_tree().paused = true

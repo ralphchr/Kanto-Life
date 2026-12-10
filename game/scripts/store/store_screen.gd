@@ -61,5 +61,13 @@ func _on_buy() -> void:
         _view.show_error(error_text)
     _refresh_all()
 
+func is_round_in_progress() -> bool:
+    return false
+
+
+func leave_immediately() -> void:
+    close()
+
+
 func close() -> void:
     closed.emit()
