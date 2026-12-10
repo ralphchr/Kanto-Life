@@ -56,6 +56,7 @@ func demo_spawn(jeep: bool = true) -> void:
 
 
 func _process(delta: float) -> void:
+	delta *= HubTime.speed
 	_time += delta
 	if not _active:
 		if not _blocked:

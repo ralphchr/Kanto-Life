@@ -61,6 +61,7 @@ func set_night(night_on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	delta *= HubTime.speed
 	_time += delta
 	_update_aso()
 	_update_pusa()

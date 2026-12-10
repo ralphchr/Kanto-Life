@@ -47,6 +47,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	delta *= HubTime.speed
 	if _evacuated:
 		return
 	if _raining:

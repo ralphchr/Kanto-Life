@@ -77,6 +77,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	delta *= HubTime.speed
 	_time += delta
 	match act:
 		Act.HOP:

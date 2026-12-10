@@ -131,6 +131,7 @@ func apply_time_of_day(t: float, is_night: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	delta *= HubTime.speed
 	if _at_home_hidden or _sheltered_hidden:
 		return
 	_idle_time += delta

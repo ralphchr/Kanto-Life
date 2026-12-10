@@ -61,6 +61,7 @@ func _spawn_animal(is_dog: bool, coat: Color, start: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	delta *= HubTime.speed
 	_time += delta
 	var p: Node3D = _get_player()
 	var p_speed: float = 0.0

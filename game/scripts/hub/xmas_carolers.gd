@@ -69,6 +69,7 @@ func set_hour(hour: float) -> void:
 
 
 func _process(delta: float) -> void:
+	delta *= HubTime.speed
 	_clock += delta
 	if _carolers.visible:
 		_animate_carolers(delta)
