@@ -15,7 +15,6 @@ const ART_VIEW: Vector2 = Vector2(640, 360)
 const MARGIN_X: float = 8.0
 const CHARS_PER_SECOND: float = 34.0
 const BAR_H: float = 30.0
-const BOX_H: float = 100.0
 
 const DEMO_LINES: Dictionary = {
 	&"intro": Dialogue.INTRO,
@@ -84,6 +83,7 @@ func show_caption(text: String, speaker: String = "") -> void:
 	_speaker.text = speaker
 	_speaker_tag.visible = speaker != ""
 	_box.show()
+	_layout()
 	_chars = 0.0
 	_typing = true
 	advance_hint(false)
@@ -182,7 +182,8 @@ func _build_overlay() -> void:
 	var margin: MarginContainer = MarginContainer.new()
 	for side: String in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 18)
-	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(margin)
 	var col: VBoxContainer = VBoxContainer.new()
@@ -191,7 +192,6 @@ func _build_overlay() -> void:
 	_text = Label.new()
 	_text.theme_type_variation = &"Caption"
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# lay the whole line out first so words do not jump to the next row while typing
 	_text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	col.add_child(_text)
@@ -214,7 +214,6 @@ func _build_overlay() -> void:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(_speaker_tag)
 	_box.add_child(holder)
-	_speaker_tag.position = Vector2(8, -30)
 	_box.hide()
 
 
@@ -224,8 +223,11 @@ func _layout() -> void:
 	_stage.scale = Vector2(s, s)
 	_stage.position = ((size - ART_VIEW * s) * 0.5).round()
 	var w: float = minf(940.0, size.x - 80.0)
-	_box.size = Vector2(w, BOX_H)
-	_box.position = Vector2(roundf((size.x - w) * 0.5), size.y - BOX_H - 12)
+	# room for 3 lines at the real width, so wrapped text never clips or inflates the box
+	_text.custom_minimum_size = Vector2(w - 48.0, _text.get_line_height() * 3.0)
+	_box.size = Vector2(w, 0.0)  # shrinks to the content height
+	_box.position = Vector2(roundf((size.x - w) * 0.5), size.y - _box.size.y - 12)
+	_speaker_tag.position = Vector2(8, -_speaker_tag.get_combined_minimum_size().y - 2.0)  # fully above the box
 
 
 # ---------------------------------------------------------------- run
