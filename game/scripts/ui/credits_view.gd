@@ -15,6 +15,11 @@ const COL_INK := Color("2b1d14")
 const COL_BLUE := Color("2b3a67")
 const COL_ORANGE := Color("c25e2a")
 
+const CENTER_X := 960
+const TITLE_Y := 52
+const SECTION_GAP := 24
+const CHIP_GAP := 0
+
 var _back_btn: TextureButton = null
 
 
@@ -28,31 +33,39 @@ func _ready() -> void:
 	var f_semi: FontFile = load(FONT_SEMIBOLD) as FontFile
 	var f_atk: FontFile = load(FONT_ATKINSON) as FontFile
 
-	# Draw order: page first, then title, then everything else
+	# Draw order: page first, then title, then everything else. One vertical flow:
+	# SECTION_GAP between blocks, CHIP_GAP between a chip and its text.
 	_add_tex(CREDITS_DIR + "credits_page.png", 390, 39)
-	_add_tex(CREDITS_DIR + "credits_title.png", 790, 25)
 	XmasFrame.attach(self, Rect2(390.0, 40.0, 1140.0, 989.0))
+	var y: int = TITLE_Y
+	_add_tex(CREDITS_DIR + "credits_title.png", CENTER_X - 170, y)
+	y += 126 + SECTION_GAP
 
-	_add_tex(CREDITS_DIR + "label_group.png", 910, 175)
-	_make_label("RCB Collectibles", 838, 254, 304, 39, f_bold, 39, COL_INK, HORIZONTAL_ALIGNMENT_CENTER)
+	y = _chip(y, "label_group.png", 160)
+	_make_label("RCB Collectibles", CENTER_X - 152, y, 304, 39, f_bold, 39, COL_INK, HORIZONTAL_ALIGNMENT_CENTER)
+	y += 39 + SECTION_GAP
 
-	_add_tex(CREDITS_DIR + "label_code_art_sound.png", 790, 311)
-	_make_wrapped("Made with all our creativity, our nostalgia, and the wish to be kids again, just one more Christmas break on the kanto.", 585, 390, 810, 78, f_atk, 27, COL_BLUE)
+	y = _chip(y, "label_code_art_sound.png", 400)
+	_make_wrapped("Made with all our creativity, our nostalgia, and the wish to be kids again, just one more Christmas break on the kanto.", CENTER_X - 405, y, 810, 66, f_atk, 27, COL_BLUE)
+	y += 66 + SECTION_GAP
 
-	_add_tex(CREDITS_DIR + "label_fonts.png", 911, 487)
-	_make_wrapped("Jersey 10, Bungee, Atkinson Hyperlegible, and Pixelify Kanto (modified from Pixelify Sans). All under the SIL Open Font License.", 585, 566, 810, 78, f_atk, 27, COL_BLUE)
+	y = _chip(y, "label_fonts.png", 158)
+	_make_wrapped("Jersey 10, Bungee, Atkinson Hyperlegible, and Pixelify Kanto (modified from Pixelify Sans). All under the SIL Open Font License.", CENTER_X - 405, y, 810, 66, f_atk, 27, COL_BLUE)
+	y += 66 + SECTION_GAP
 
-	_add_tex(CREDITS_DIR + "label_engine.png", 907, 662)
-	_make_label("Godot 4, GDExtension", 814, 741, 351, 33, f_bold, 33, COL_INK, HORIZONTAL_ALIGNMENT_CENTER)
+	y = _chip(y, "label_engine.png", 166)
+	_make_label("Godot 4, GDExtension", CENTER_X - 176, y, 352, 39, f_bold, 33, COL_INK, HORIZONTAL_ALIGNMENT_CENTER)
+	y += 39 + SECTION_GAP
 
-	_add_tex(CREDITS_DIR + "icon_thanks_pog.png", 775, 797)
-	_make_label("Salamat sa paglalaro!", 828, 801, 324, 36, f_semi, 30, COL_ORANGE, HORIZONTAL_ALIGNMENT_CENTER)
-	_add_tex(CREDITS_DIR + "icon_thanks_pog.png", 1162, 797)
+	_add_tex(CREDITS_DIR + "icon_thanks_pog.png", CENTER_X - 222, y)
+	_make_label("Salamat sa paglalaro!", CENTER_X - 162, y + 7, 324, 36, f_semi, 30, COL_ORANGE, HORIZONTAL_ALIGNMENT_CENTER)
+	_add_tex(CREDITS_DIR + "icon_thanks_pog.png", CENTER_X + 179, y)
+	y += 50 + SECTION_GAP
 
-	# Back button (rect 868, 906 -> texture at rect - (11, 12))
+	# Back button, centered on the page at the end of the flow
 	_back_btn = TextureButton.new()
 	_back_btn.name = "BackBtn"
-	_back_btn.position = Vector2(868 - 11, 906 - 12)
+	_back_btn.position = Vector2(CENTER_X - 168, y)
 	_back_btn.size = Vector2(337, 112)
 	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
 	_back_btn.texture_hover = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_hover.png") as Texture2D)
@@ -65,6 +78,12 @@ func _ready() -> void:
 		sfx.emit(&"ui_close")
 		back_pressed.emit())
 	add_child(_back_btn)
+
+
+## Adds a 78 px tall section chip centered on the page; returns the y where its text starts.
+func _chip(y: int, file: String, w: int) -> int:
+	_add_tex(CREDITS_DIR + file, CENTER_X - w / 2, y)
+	return y + 78 + CHIP_GAP
 
 
 func first_focus_control() -> Control:
