@@ -7,9 +7,6 @@ signal back_pressed
 
 const CREDITS_DIR := "res://ui/kanto_ui_1080p/credits/"
 const SHARED_DIR := "res://ui/kanto_ui_1080p/shared/"
-const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
-const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
-const FONT_ATKINSON := "res://assets/fonts/AtkinsonHyperlegible-Regular.ttf"
 
 const COL_INK := Color("2b1d14")
 const COL_BLUE := Color("2b3a67")
@@ -29,9 +26,9 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var f_bold: FontFile = load(FONT_BOLD) as FontFile
-	var f_semi: FontFile = load(FONT_SEMIBOLD) as FontFile
-	var f_atk: FontFile = load(FONT_ATKINSON) as FontFile
+	var f_bold: Font = KantoTheme.font_read_bold()
+	var f_semi: Font = KantoTheme.font_read_bold()
+	var f_atk: Font = KantoTheme.font_read()
 
 	# Draw order: page first, then title, then everything else. One vertical flow:
 	# SECTION_GAP between blocks, CHIP_GAP between a chip and its text.
