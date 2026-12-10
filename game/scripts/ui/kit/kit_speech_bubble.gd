@@ -44,7 +44,7 @@ func _ready() -> void:
 func set_text(text: String) -> void:
 	if _label == null:
 		await ready
-	var f: Font = KantoTheme.font()
+	var f: Font = KantoTheme.font_read()
 	var w: float = clampf(f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, KantoTheme.FS_BODY).x + 2.0, 40.0, MAX_TEXT_WIDTH)
 	_label.text = text
 	_label.custom_minimum_size = Vector2(w, 0.0)

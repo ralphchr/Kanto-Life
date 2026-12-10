@@ -51,7 +51,7 @@ static func _tick() -> Texture2D:
 func _get_minimum_size() -> Vector2:
 	var w: float = TRACK.x + 8.0
 	if label != "":
-		w += KantoTheme.font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, KantoTheme.FS_BODY).x + 8.0
+		w += KantoTheme.font_read().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, KantoTheme.FS_BODY).x + 8.0
 	return Vector2(w, TRACK.y + 8.0)
 
 
@@ -82,7 +82,7 @@ func _draw() -> void:
 	if has_focus():
 		draw_style_box(KitArt.box(Color(0, 0, 0, 0), 0, false, true), Rect2(0, top - 4, TRACK.x + 8, TRACK.y + 8))
 	if label != "":
-		var f: Font = KantoTheme.font()
+		var f: Font = KantoTheme.font_read()
 		var y: float = size.y * 0.5 + f.get_ascent(KantoTheme.FS_BODY) * 0.5 - 2.0
 		draw_string(f, Vector2(TRACK.x + 16.0, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, KantoTheme.FS_BODY,
 			Color("a08a6c") if disabled else ink)

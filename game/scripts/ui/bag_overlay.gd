@@ -5,8 +5,6 @@ signal closed
 
 const BAG_DIR := "res://ui/kanto_ui_1080p/bag/"
 const SHARED_DIR := "res://ui/kanto_ui_1080p/shared/"
-const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
-const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
 
 const COL_INK := Color("2b1d14")
 const COL_BLUE := Color("2b3a67")
@@ -26,8 +24,8 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	var f_semi: FontFile = load(FONT_SEMIBOLD) as FontFile
-	var f_bold: FontFile = load(FONT_BOLD) as FontFile
+	var f_semi: Font = KantoTheme.font_read_bold()
+	var f_bold: Font = KantoTheme.font_read_bold()
 	_slot_tex = load(BAG_DIR + "item_slot_empty.png") as Texture2D
 
 	var dim := ColorRect.new()

@@ -124,7 +124,7 @@ func _add_pin(x: int, y: int, color: Color) -> void:
 func _add_title(text: String) -> void:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", KantoTheme.font())
+	label.add_theme_font_override("font", KantoTheme.font_ui())
 	label.add_theme_font_size_override("font_size", 56)
 	label.add_theme_color_override("font_color", XmasArt.CREAM)
 	label.add_theme_color_override("font_shadow_color", XmasArt.INK)

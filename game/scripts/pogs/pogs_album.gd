@@ -9,8 +9,6 @@ const TOTAL_PAGES: int = 5
 const FADE_SECONDS: float = 0.12
 const ALBUM_DIR := "res://ui/kanto_ui_1080p/pog_album/"
 const SHARED_DIR := "res://ui/kanto_ui_1080p/shared/"
-const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
-const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 
 const COL_INK := Color("2b1d14")
 const COL_NUM := Color("7a5634")
@@ -32,8 +30,8 @@ var _next_btn: TextureButton = null
 var _back_btn: TextureButton = null
 var _dots: Array[TextureRect] = []
 
-var _font_bold: FontFile
-var _font_semibold: FontFile
+var _font_bold: Font
+var _font_semibold: Font
 var _dot_on_tex: Texture2D
 var _dot_off_tex: Texture2D
 var _slot_frame_tex: Texture2D
@@ -47,8 +45,8 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	_font_bold = load(FONT_BOLD) as FontFile
-	_font_semibold = load(FONT_SEMIBOLD) as FontFile
+	_font_bold = KantoTheme.font_read_bold()
+	_font_semibold = KantoTheme.font_read_bold()
 	_dot_on_tex = load(ALBUM_DIR + "page_dot_on.png") as Texture2D
 	_dot_off_tex = load(ALBUM_DIR + "page_dot_off.png") as Texture2D
 	_slot_frame_tex = load(ALBUM_DIR + "slot_frame.png") as Texture2D
@@ -300,7 +298,7 @@ func _build_slot(entry: Dictionary) -> Control:
 			chip_panel.custom_minimum_size = Vector2(125, 48)
 			chip_panel.add_theme_stylebox_override("panel", KantoTheme.box(chip_col, 3, 6))
 			chip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var chip_lbl := _make_plain_label(rarity_str, _font_bold, 28, COL_INK if rarity_idx != 2 else Color.WHITE)
+			var chip_lbl := _make_plain_label(rarity_str, KantoTheme.font_ui(), 28, COL_INK if rarity_idx != 2 else Color.WHITE)
 			chip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			chip_panel.add_child(chip_lbl)
 			slot.add_child(chip_panel)

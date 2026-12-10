@@ -8,9 +8,6 @@ signal back_pressed
 
 const ASSET_DIR := "res://ui/kanto_ui_1080p/settings/"
 const SHARED_DIR := "res://ui/kanto_ui_1080p/shared/"
-const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
-const FONT_BOLD := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
-const FONT_JERSEY := "res://assets/fonts/Jersey10.ttf"
 
 const COL_INK := Color("2b1d14")
 const COL_BLUE := Color("2b3a67")
@@ -52,9 +49,8 @@ var _focus_items: Array[Control] = []
 var _focus_row_pos: Dictionary = {}
 var _save_pending: bool = false
 
-var _font_semibold: FontFile
-var _font_bold: FontFile
-var _font_jersey: FontFile
+var _font_semibold: Font
+var _font_bold: Font
 
 
 func _init() -> void:
@@ -63,9 +59,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_font_semibold = load(FONT_SEMIBOLD) as FontFile
-	_font_bold = load(FONT_BOLD) as FontFile
-	_font_jersey = load(FONT_JERSEY) as FontFile
+	_font_semibold = KantoTheme.font_read_bold()
+	_font_bold = KantoTheme.font_read_bold()
 
 	_add_tex("settings_page.png", 294, 28)
 	_add_tex("settings_title.png", 773, 16)
@@ -300,7 +295,7 @@ func _build_checkboxes() -> void:
 		var cb_y: int = entry[4]
 
 		_make_label(title, 1095, lbl_y, lbl_w, 36, _font_semibold, 30, COL_BLUE)
-		var status_lbl: Label = _make_label("OFF", 1377, lbl_y, 45, 36, _font_jersey, 33, COL_OFF, HORIZONTAL_ALIGNMENT_RIGHT)
+		var status_lbl: Label = _make_label("OFF", 1377, lbl_y, 45, 36, _font_bold, 33, COL_OFF, HORIZONTAL_ALIGNMENT_RIGHT)
 		_on_off_labels[key] = status_lbl
 
 		var cb := CheckBox.new()
