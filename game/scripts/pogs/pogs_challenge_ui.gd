@@ -40,11 +40,24 @@ const POG_COMBOS: Array = [
 	[Color("4caf6a"), Color("f6c445"), Color("fbefd5")],
 ]
 
+# Per-rival look: sky/ground colors, backdrop pattern (0 stripes, 1 dots, 2 diamonds, -1 none) and frame colors.
+const PLAYER_THEME: Dictionary = {
+	"sky": Color("c9ece6"), "ground": Color("a9ddd5"), "pattern": -1, "pattern_col": Color("c9ece6"),
+	"frame": TEAL, "frame_hi": TEAL_HI, "frame_sh": TEAL_SH, "frame_fill": CREAM, "name": TEAL_SH,
+}
+const RIVAL_THEMES: Array[Dictionary] = [
+	{"sky": Color("ffdcbf"), "ground": Color("f9c8a0"), "pattern": 0, "pattern_col": Color("ffc9a0"),
+	"frame": ORANGE, "frame_hi": ORANGE_HI, "frame_sh": ORANGE_SH, "frame_fill": Color("fff1dc"), "name": Color("a8481c")},
+	{"sky": Color("c4e4f4"), "ground": Color("9fcbe6"), "pattern": 1, "pattern_col": Color("e6f5fc"),
+	"frame": Color("4a86c4"), "frame_hi": Color("8fbbe8"), "frame_sh": Color("2d5a8e"), "frame_fill": Color("eef6fb"), "name": Color("2d5a8e")},
+	{"sky": Color("e3cdf0"), "ground": Color("cdaee2"), "pattern": 2, "pattern_col": Color("f2e4f9"),
+	"frame": Color("9a5cc0"), "frame_hi": Color("c697e6"), "frame_sh": Color("653886"), "frame_fill": Color("f7eefb"), "name": Color("653886")},
+]
+
 var _px_bold: Font
 var _px_semibold: Font
 var _px_reg: Font
-var _speech_panel: PanelContainer
-var _speech_label: Label
+var _px_med: Font
 
 var _opp_idx: int = 0
 var _stake_n: int = 1
@@ -56,7 +69,6 @@ var _p_won: PackedInt32Array = PackedInt32Array()
 var _o_won: PackedInt32Array = PackedInt32Array()
 var _opp_name_str: String = "Buboy"
 var _opp_rank_str: String = "NEWBIE"
-var _opp_splash: String = "Buboy\nchallenges\nyou!"
 
 var _pog_tex: Array[ImageTexture] = []
 var _face_cache: Dictionary = {}
@@ -76,52 +88,13 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_load_fonts()
 	_build_pog_textures()
-	_build_speech_bubble()
 
 
 func _load_fonts() -> void:
 	_px_bold = load("res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf") as FontFile
 	_px_semibold = load("res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf") as FontFile
 	_px_reg = load("res://fonts/pixelify_kanto/PixelifyKanto-Regular.ttf") as FontFile
-
-
-func _build_speech_bubble() -> void:
-	_speech_panel = PanelContainer.new()
-	_speech_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxTexture.new()
-	sb.texture = load("res://ui/kanto_ui_1080p/hud/speech_bubble_9slice.png") as Texture2D
-	sb.texture_margin_left = 12.0
-	sb.texture_margin_top = 12.0
-	sb.texture_margin_right = 12.0
-	sb.texture_margin_bottom = 18.0
-	sb.content_margin_left = 20.0
-	sb.content_margin_top = 14.0
-	sb.content_margin_right = 20.0
-	sb.content_margin_bottom = 20.0
-	_speech_panel.add_theme_stylebox_override("panel", sb)
-
-	_speech_label = Label.new()
-	_speech_label.custom_minimum_size = Vector2(200, 0)
-	_speech_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_speech_label.add_theme_font_override("font", _px_bold)
-	_speech_label.add_theme_font_size_override("font_size", 30)
-	_speech_label.add_theme_color_override("font_color", INK)
-	_speech_panel.add_child(_speech_label)
-	add_child(_speech_panel)
-	_layout_speech_bubble()
-
-
-func _layout_speech_bubble() -> void:
-	if _speech_panel == null or _speech_label == null:
-		return
-	var txt: String = _opp_splash.replace("\n", " ")
-	_speech_label.text = txt
-	var natural_w: float = _px_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x
-	_speech_label.custom_minimum_size = Vector2(minf(190.0, maxf(130.0, natural_w + 4.0)), 0.0)
-	_speech_panel.reset_size()
-	var sx: float = size.x / 1280.0 if size.x > 0.0 else 1.5
-	var sy: float = size.y / 720.0 if size.y > 0.0 else 1.5
-	_speech_panel.position = Vector2(718.0 * sx, 224.0 * sy)
+	_px_med = load("res://fonts/pixelify_kanto/PixelifyKanto-Medium.ttf") as FontFile
 
 
 func _build_pog_textures() -> void:
@@ -167,7 +140,7 @@ func _char_face_tex(preset: StringName) -> ImageTexture:
 
 func update_state(opp_idx: int, stake_n: int, min_s: int, max_s: int,
 		p_bag: int, o_bag: int, opp_name: String, opp_rank: String,
-		splash: String, p_won: PackedInt32Array, o_won: PackedInt32Array, err_msg: String = "") -> void:
+		_splash: String, p_won: PackedInt32Array, o_won: PackedInt32Array, err_msg: String = "") -> void:
 	_opp_idx = opp_idx
 	_stake_n = stake_n
 	_min_stake = min_s
@@ -176,17 +149,10 @@ func update_state(opp_idx: int, stake_n: int, min_s: int, max_s: int,
 	_o_bag = o_bag
 	_opp_name_str = opp_name
 	_opp_rank_str = opp_rank.capitalize()
-	_opp_splash = splash
 	_p_won = p_won
 	_o_won = o_won
 	_error_text = err_msg
-	_layout_speech_bubble()
 	queue_redraw()
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED:
-		_layout_speech_bubble()
 
 
 static func _wrap_3(txt: String) -> String:
@@ -455,54 +421,58 @@ func _draw_board(rect: Rect2, is_you: bool, score: int, won_ids: PackedInt32Arra
 
 
 func _draw_rival_tabs() -> void:
-	# "Choose your rival": Bold 27/1.5=18, #2b1d14, 15/1.5=10px above tabs
-	draw_string(_px_bold, Vector2(268, 122), "Choose your rival", HORIZONTAL_ALIGNMENT_CENTER, 744, 20, INK)
+	draw_string(_px_semibold, Vector2(268, 111), "Choose your rival", HORIZONTAL_ALIGNMENT_CENTER, 744, 22, INK)
 	var names: Array[String] = ["Buboy", "Tisoy", "Ineng"]
+	var ranks: Array[String] = ["Newbie", "Steady", "Sharp"]
 	var presets: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
-	var pad_x: float = 14.0  # 21 / 1.5
-	var pad_y: float = 8.0   # 12 / 1.5
-	var portrait_w: float = 28.0
-	var inner_gap: float = 8.0
-	var tab_h: float = 26.0 + pad_y * 2.0
-	var gap: float = 12.0
+	var pad: float = 9.0
+	var face_w: float = 40.0
+	var face_h: float = 40.0
+	var tab_h: float = face_h + pad * 2.0
+	var gap: float = 14.0
 	var widths: Array[float] = []
 	var total_w: float = gap * 2.0
 	for i: int in range(3):
-		var nw: float = _px_bold.get_string_size(names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-		var w: float = pad_x * 2.0 + portrait_w + inner_gap + maxf(nw, 34.0)
+		var nw: float = _px_semibold.get_string_size(names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		var rw: float = 3.0 * 13.0 + 4.0 + _px_med.get_string_size(ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		var w: float = pad * 2.0 + face_w + 14.0 + maxf(nw, rw)
 		widths.append(w)
 		total_w += w
 	var cur_x: float = 640.0 - total_w * 0.5
 	_tab_rects.clear()
 	for i: int in range(3):
 		var sel: bool = i == _opp_idx
-		var lift: float = -4.0 if sel else (-2.0 if i == _hover_tab else 0.0)
-		var r: Rect2 = Rect2(cur_x, 134.0 + lift, widths[i], tab_h)
+		var hov: bool = i == _hover_tab and not sel
+		var lift: float = 0.0
+		var r: Rect2 = Rect2(cur_x, 118.0 + lift, widths[i], tab_h)
 		cur_x += widths[i] + gap
 		_tab_rects.append(r)
-		var fill: Color = ORANGE if sel else CREAM
-		var hi: Color = ORANGE_HI if sel else Color.WHITE
-		var sh: Color = ORANGE_SH if sel else TAN_DARK
-		_draw_depth_box(r, fill, hi, sh, 3, 8 if sel else 5)
-		# Framed pixel face
-		var f_rect: Rect2 = Rect2(r.position.x + pad_x, r.position.y + pad_y, 28, 26)
-		draw_rect(f_rect, CREAM)
-		draw_rect(f_rect, INK, false, 2.0)
-		draw_texture_rect(_char_face_tex(presets[i]), Rect2(f_rect.position + Vector2(2, 2), Vector2(24, 22)), false)
-		# Name (Bold 30/1.5=20; selected white with outline + ink shadow, others #5a3d22)
-		var text_x: float = f_rect.end.x + inner_gap
+		var th: Dictionary = RIVAL_THEMES[i]
+		var fill: Color = th["frame"] if sel else (Color.WHITE if hov else CREAM)
+		var hi: Color = th["frame_hi"] if sel else Color.WHITE
+		var sh: Color = th["frame_sh"] if sel else (th["frame"] if hov else TAN_DARK)
 		if sel:
-			_draw_outlined_text(_px_bold, Vector2(text_x, r.position.y + pad_y + 15), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE, 3, 2)
+			draw_rect(r.grow(3.0), GOLD)  # clear selected outline
+		_draw_depth_box(r, fill, hi, sh, 3, 8 if sel else 5)
+		var f_rect: Rect2 = Rect2(r.position.x + pad, r.position.y + pad, face_w, face_h)
+		draw_rect(f_rect, th["sky"])
+		draw_rect(f_rect, INK, false, 2.0)
+		draw_texture_rect(_char_face_tex(presets[i]), Rect2(f_rect.position + Vector2(3, 3), Vector2(face_w - 6, face_h - 6)), false)
+		var text_x: float = f_rect.end.x + 10.0
+		if sel:
+			_draw_outlined_text(_px_semibold, Vector2(text_x, r.position.y + pad + 16), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE, 3, 2)
 		else:
-			draw_string(_px_bold, Vector2(text_x, r.position.y + pad_y + 15), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("5a3d22"))
-		# 3 difficulty pips below name
+			draw_string(_px_semibold, Vector2(text_x, r.position.y + pad + 16), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
 		for p: int in range(3):
-			var px: float = text_x + float(p) * 11.0
-			var py: float = r.position.y + pad_y + 20
-			var filled: bool = p <= i
-			var pcol: Color = (GOLD if sel else ORANGE) if filled else Color(0.17, 0.11, 0.08, 0.25)
-			draw_rect(Rect2(px, py, 8, 8), pcol)
-			draw_rect(Rect2(px, py, 8, 8), INK, false, 1.5)
+			var px: float = text_x + float(p) * 13.0
+			var py: float = r.position.y + pad + 22
+			var pcol: Color = (GOLD if sel else ORANGE) if p <= i else Color(0.17, 0.11, 0.08, 0.25)
+			draw_rect(Rect2(px, py, 11, 11), pcol)
+			draw_rect(Rect2(px, py, 11, 11), INK, false, 1.5)
+		if sel:
+			_draw_outlined_text(_px_med, Vector2(text_x + 43.0, r.position.y + pad + 35), ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE, 2, 1)
+		else:
+			draw_string(_px_med, Vector2(text_x + 43.0, r.position.y + pad + 35), ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
 
 
 func _draw_arena() -> void:
@@ -533,17 +503,43 @@ func _draw_arena() -> void:
 	draw_string(_px_bold, Vector2(bet_pill.position.x, bet_pill.position.y + 19), bet_txt, HORIZONTAL_ALIGNMENT_CENTER, bet_pill.size.x, 18, GOLD_HI)
 
 
+func _draw_stage_pattern(r: Rect2, kind: int, col: Color) -> void:
+	if kind == 0:  # vertical stripes
+		var x: float = r.position.x + 8.0
+		while x + 10.0 <= r.end.x:
+			draw_rect(Rect2(x, r.position.y, 10, r.size.y), col)
+			x += 24.0
+	elif kind == 1:  # dots
+		var y: float = r.position.y + 10.0
+		var row: int = 0
+		while y < r.end.y - 6.0:
+			var x: float = r.position.x + 12.0 + (12.0 if row % 2 == 1 else 0.0)
+			while x < r.end.x - 6.0:
+				draw_rect(Rect2(x - 3, y - 3, 6, 6), col)
+				x += 24.0
+			y += 20.0
+			row += 1
+	elif kind == 2:  # diamonds
+		var y: float = r.position.y + 14.0
+		while y < r.end.y - 10.0:
+			var x: float = r.position.x + 16.0
+			while x < r.end.x - 10.0:
+				draw_colored_polygon(PackedVector2Array([Vector2(x, y - 8), Vector2(x + 8, y), Vector2(x, y + 8), Vector2(x - 8, y)]), col)
+				x += 32.0
+			y += 24.0
+
+
 func _draw_fighter_card(rect: Rect2, is_player: bool, preset: StringName, cname: String, rank_badge: String, bag_n: int) -> void:
-	_draw_depth_box(rect, CREAM, Color.WHITE, TAN_DARK, 4, 7)
+	var th: Dictionary = PLAYER_THEME if is_player else RIVAL_THEMES[clampi(_opp_idx, 0, 2)]
+	_draw_depth_box(rect, th["frame_fill"], Color.WHITE, th["frame"], 4, 7)
 	var stage_r: Rect2 = Rect2(rect.position.x + 4, rect.position.y + 4, rect.size.x - 8, 134)
-	var sky_c: Color = Color("c9ece6") if is_player else Color("ffdcbf")
-	var gnd_c: Color = Color("a9ddd5") if is_player else Color("f9c8a0")
-	draw_rect(Rect2(stage_r.position.x, stage_r.position.y, stage_r.size.x, 94), sky_c)
-	draw_rect(Rect2(stage_r.position.x, stage_r.position.y + 94, stage_r.size.x, 40), gnd_c)
+	var sky_r: Rect2 = Rect2(stage_r.position.x, stage_r.position.y, stage_r.size.x, 94)
+	draw_rect(sky_r, th["sky"])
+	_draw_stage_pattern(sky_r, int(th["pattern"]), th["pattern_col"])
+	draw_rect(Rect2(stage_r.position.x, stage_r.position.y + 94, stage_r.size.x, 40), th["ground"])
 	draw_line(Vector2(stage_r.position.x, stage_r.end.y), Vector2(stage_r.end.x, stage_r.end.y), INK, 3.0)
 
-	# Ground shadow & character sprite inside stage
-	var cx: float = stage_r.position.x + (stage_r.size.x * 0.5 if is_player else stage_r.size.x * 0.72)
+	var cx: float = stage_r.position.x + stage_r.size.x * 0.5
 	var feet_y: float = stage_r.position.y + 126.0
 	draw_circle(Vector2(cx, feet_y), 16.0, Color(0.17, 0.11, 0.08, 0.22))
 	var btex: Texture2D = _char_body_tex(preset)
@@ -551,40 +547,35 @@ func _draw_fighter_card(rect: Rect2, is_player: bool, preset: StringName, cname:
 	var bh: float = float(btex.get_height()) * 3.5
 	draw_texture_rect(btex, Rect2(cx - bw * 0.5, feet_y - bh, bw, bh), false)
 
-	# Overlapping P1 / CPU tag (Bold 24/1.5=16, white with 2px ink shadow)
 	var tag_txt: String = "P1" if is_player else "CPU"
 	var tag_w: float = maxf(44.0, _px_bold.get_string_size(tag_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0)
 	var tag_r: Rect2 = Rect2(rect.position.x + 12 if is_player else rect.end.x - tag_w - 12, rect.position.y - 10, tag_w, 24)
-	_draw_depth_box(tag_r, TEAL if is_player else ORANGE, TEAL_HI if is_player else ORANGE_HI, TEAL_SH if is_player else ORANGE_SH, 2, 3)
+	_draw_depth_box(tag_r, th["frame"], th["frame_hi"], th["frame_sh"], 2, 3)
 	_draw_outlined_text(_px_bold, Vector2(tag_r.position.x, tag_r.position.y + 17), tag_txt, HORIZONTAL_ALIGNMENT_CENTER, tag_r.size.x, 18, Color.WHITE, 2, 2)
 
-	# Name + optional Rank badge (Bold 22/1.5=15, padding 2/7, 2px border)
 	var name_y: float = stage_r.end.y + 32.0
-	var name_col: Color = TEAL_SH if is_player else ORANGE_SH
+	var name_col: Color = th["name"]
 	if rank_badge.is_empty():
-		draw_string(_px_bold, Vector2(rect.position.x, name_y), cname, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 24, name_col)
+		draw_string(_px_semibold, Vector2(rect.position.x, name_y), cname, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 28, name_col)
 	else:
-		var nw: float = _px_bold.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-		var rw: float = _px_bold.get_string_size(rank_badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 14.0
+		var nw: float = _px_semibold.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		var rw: float = _px_med.get_string_size(rank_badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 14.0
 		var bx: float = rect.position.x + (rect.size.x - (nw + 8.0 + rw)) * 0.5
-		draw_string(_px_bold, Vector2(bx, name_y), cname, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, name_col)
-		var br: Rect2 = Rect2(bx + nw + 8, name_y - 18, rw, 22)
+		draw_string(_px_semibold, Vector2(bx, name_y), cname, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, name_col)
+		var br: Rect2 = Rect2(bx + nw + 8, name_y - 20, rw, 24)
 		draw_rect(br, CREAM)
-		draw_rect(br, ORANGE_SH, false, 2.0)
-		draw_string(_px_bold, Vector2(br.position.x, br.position.y + 16), rank_badge, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 18, ORANGE_SH)
+		draw_rect(br, name_col, false, 2.0)
+		draw_string(_px_med, Vector2(br.position.x, br.position.y + 18), rank_badge, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 18, INK)
 
-	# Bag row (SemiBold 24/1.5=16, number Bold 30/1.5=20, dynamic HBox layout)
-	var bag_y: float = name_y + 28.0
-	var bag_lbl_w: float = _px_semibold.get_string_size("Bag", HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-	var bag_num_str: String = str(bag_n)
-	var bag_num_w: float = _px_bold.get_string_size(bag_num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	# Bag row: pog icons + "Pogs: N"
+	var bag_y: float = name_y + 30.0
+	var bag_str: String = "Pogs: %d" % bag_n
+	var bag_w: float = _px_semibold.get_string_size(bag_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	var icons_w: float = 44.0
-	var total_bag_w: float = icons_w + 6.0 + bag_lbl_w + 6.0 + bag_num_w
-	var start_px: float = rect.position.x + (rect.size.x - total_bag_w) * 0.5
+	var start_px: float = rect.position.x + (rect.size.x - (icons_w + 8.0 + bag_w)) * 0.5
 	for k: int in range(3):
-		draw_texture_rect(_pog_tex[k % _pog_tex.size()], Rect2(start_px + float(k) * 11.0, bag_y - 17, 22, 22), false)
-	draw_string(_px_semibold, Vector2(start_px + icons_w + 6.0, bag_y), "Bag", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
-	draw_string(_px_bold, Vector2(start_px + icons_w + 6.0 + bag_lbl_w + 6.0, bag_y), bag_num_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
+		draw_texture_rect(_pog_tex[k % _pog_tex.size()], Rect2(start_px + float(k) * 11.0, bag_y - 19, 22, 22), false)
+	draw_string(_px_semibold, Vector2(start_px + icons_w + 8.0, bag_y), bag_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
 
 
 func _draw_stake_panel() -> void:
