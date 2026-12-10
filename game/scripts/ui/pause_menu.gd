@@ -6,6 +6,9 @@ enum View { MAIN, SETTINGS, CONTROLS }
 
 const SLIDERS: Array = SettingsView.SLIDERS
 const PAUSE_DIR := "res://ui/kanto_ui_1080p/pause/"
+## Five menu buttons (117 px tall art) stacked from BTN_Y0 every BTN_STEP px, above the hint line.
+const BTN_Y0 := 287
+const BTN_STEP := 102
 const FONT_SEMIBOLD := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
 
 @onready var _dim: ColorRect = %Dim
@@ -20,6 +23,7 @@ var _cursor_pog: TextureRect
 var _cursor_base_y: float = 349.0
 var _bob_t: float = 0.0
 var _quit_dialog: KitDialog
+var _pending: StringName = &"quit"
 var _settings_view: SettingsView
 var _how_view: HowToPlayView
 var _tw: Tween
@@ -109,17 +113,19 @@ func _build_main() -> Control:
 	root.add_child(title)
 
 	var vbox := VBoxContainer.new()
-	vbox.position = Vector2(730, 319)
-	vbox.add_theme_constant_override("separation", 3)
+	vbox.position = Vector2(730, BTN_Y0)
+	vbox.add_theme_constant_override("separation", BTN_STEP - 117)
 	root.add_child(vbox)
 
-	_resume_btn = _make_pause_btn("resume", 319, close)
-	var settings := _make_pause_btn("settings", 439, func() -> void: _set_view(View.SETTINGS))
-	var controls := _make_pause_btn("controls", 559, func() -> void: _set_view(View.CONTROLS))
-	var quit := _make_pause_btn("quit", 679, func() -> void:
-		_quit_dialog.open_dialog("Quit?", "Leave the game? Unsaved progress will be lost.", "Quit", "Back"))
+	_resume_btn = _make_pause_btn("resume", BTN_Y0, close)
+	var settings := _make_pause_btn("settings", BTN_Y0 + BTN_STEP, func() -> void: _set_view(View.SETTINGS))
+	var controls := _make_pause_btn("controls", BTN_Y0 + BTN_STEP * 2, func() -> void: _set_view(View.CONTROLS))
+	var to_title := _make_pause_btn("title", BTN_Y0 + BTN_STEP * 3, func() -> void:
+		_ask(&"title", "Back to title?", "Leave this game and go to the title screen?", "Back to Title"))
+	var quit := _make_pause_btn("quitdesk", BTN_Y0 + BTN_STEP * 4, func() -> void:
+		_ask(&"quit", "Quit to desktop?", "Close the game? Unsaved progress will be lost.", "Quit"))
 
-	var items: Array[Control] = [_resume_btn, settings, controls, quit]
+	var items: Array[Control] = [_resume_btn, settings, controls, to_title, quit]
 	for b: Control in items:
 		vbox.add_child(b)
 	_wrap(items)
@@ -182,6 +188,11 @@ func _set_view(v: int, sound: bool = true) -> void:
 		target.grab_focus.call_deferred()
 	if v == View.SETTINGS and _settings_view != null:
 		_settings_view.sync_from_settings()
+
+
+func _ask(action: StringName, title: String, body: String, confirm_text: String) -> void:
+	_pending = action
+	_quit_dialog.open_dialog(title, body, confirm_text, "Back")
 
 
 func _on_quit_confirmed() -> void:
