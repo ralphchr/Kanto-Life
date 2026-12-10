@@ -1,7 +1,11 @@
 class_name KantoTheme
 extends RefCounted
 ## Shared look for every 2D UI in the game: chunky pixel panels (dark outline, bevel, block shadow),
-## Jersey 10 font, warm kanto colors.
+## warm kanto colors.
+## FONT POLICY (one place): the READABLE face (Atkinson Hyperlegible, font_read / font_read_bold) is for all body text,
+## dialogue, buttons, numbers (pesos, counts, clock), prompts and tooltips. The DISPLAY face (Pixelify Kanto, font_ui) is only
+## for big titles, banners and chip labels at 28 px and above (Splash, OnBar, screen titles). Scale: FS_TITLE 52, FS_BIG 40,
+## FS_BODY 30, FS_HINT 28. Never put font_ui on text below 28 px, and never load a font file in a screen: call these functions.
 ## Usage: KantoTheme.apply(some_control)  -> the control and all its children use this theme.
 ## Theme type variations: Banner / Inset / Dark (PanelContainer), TealButton (Button),
 ## Title / Heading / Hint / OnDark / OnBar (Label), KeyCap / KeyCapLabel.
@@ -190,8 +194,8 @@ static func build() -> Theme:
 	# ---- labels
 	t.set_color("font_color", "Label", INK)
 	t.set_font_size("font_size", "Label", FS_BODY)
-	_label_variation(t, "Title", font_ui(), FS_TITLE, INK)
-	_label_variation(t, "Heading", font_ui(), FS_BIG, INK)
+	_label_variation(t, "Title", font_read_bold(), FS_TITLE, INK)
+	_label_variation(t, "Heading", font_read_bold(), FS_BIG, INK)
 	_label_variation(t, "Hint", font_body(), FS_HINT, MUTE)
 	_label_variation(t, "OnDark", font_body(), FS_BODY, CREAM)
 	_label_variation(t, "OnBar", font_ui(), FS_TITLE, CREAM)
