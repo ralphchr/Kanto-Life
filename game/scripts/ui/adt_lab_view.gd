@@ -11,7 +11,9 @@ const BOARD_SIZE: Vector2 = Vector2(1170, 300)
 const CELL: float = 64.0
 const GAP: float = 12.0
 const FS_VALUE: int = 28
-const FS_LABEL: int = 20
+const FS_LABEL: int = 24
+## Control text: the readable font, not the pixel font (the pixel font stays on the big title only).
+const FS_UI: int = 26
 const INK: Color = Color("2b1d14")
 const PAPER: Color = Color("f6e7c8")
 const BOARD_BG: Color = Color("33231a")
@@ -87,23 +89,33 @@ func _ready() -> void:
 	_tabs.set_tabs(names, 0)
 	_tabs.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
 	_tabs.tab_changed.connect(_show_kind)
+	for tab: Node in _tabs.get_children():
+		_readable(tab as Button, 22)
+		(tab as Button).custom_minimum_size.x = 0
 	box.add_child(_tabs)
 
 	_info = Label.new()
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info.custom_minimum_size = Vector2(BOARD_SIZE.x, 56)
+	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_info.add_theme_font_override("font", KantoTheme.font_read())
+	_info.add_theme_font_size_override("font_size", FS_UI)
+	_info.custom_minimum_size = Vector2(BOARD_SIZE.x, 76) # room for two lines, so the panel never resizes
 	box.add_child(_info)
 
 	var board_panel: PanelContainer = PanelContainer.new()
 	board_panel.theme_type_variation = &"Dark"
 	_board = Control.new()
 	_board.custom_minimum_size = BOARD_SIZE
+	_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_board.resized.connect(_board.queue_redraw)
 	_board.draw.connect(_draw_board)
 	board_panel.add_child(_board)
 	box.add_child(board_panel)
 
 	var inputs: HBoxContainer = HBoxContainer.new()
 	inputs.add_theme_constant_override("separation", 10)
+	inputs.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(inputs)
 	_index_label = Label.new()
 	_index_label.text = "Index"
@@ -112,6 +124,9 @@ func _ready() -> void:
 	_value_box.value = 7
 	var value_label: Label = Label.new()
 	value_label.text = "Value"
+	for lbl: Label in [_index_label, value_label]:
+		lbl.add_theme_font_override("font", KantoTheme.font_read_bold())
+		lbl.add_theme_font_size_override("font_size", FS_UI)
 	for node: Control in [_index_label, _index_box, value_label, _value_box]:
 		inputs.add_child(node)
 	inputs.add_child(_button("Random value", func() -> void:
@@ -124,12 +139,16 @@ func _ready() -> void:
 	_op_row = HFlowContainer.new()
 	_op_row.add_theme_constant_override("h_separation", 8)
 	_op_row.add_theme_constant_override("v_separation", 8)
-	_op_row.custom_minimum_size = Vector2(BOARD_SIZE.x, 0)
+	_op_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	_op_row.custom_minimum_size = Vector2(BOARD_SIZE.x, 52)
 	box.add_child(_op_row)
 
 	_status = Label.new()
 	_status.theme_type_variation = &"Hint"
-	_status.custom_minimum_size = Vector2(BOARD_SIZE.x, 28)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size = Vector2(BOARD_SIZE.x, 76) # two lines reserved
 	box.add_child(_status)
 
 	_back_btn = _button("Back", func() -> void:
@@ -153,6 +172,9 @@ func _spin() -> SpinBox:
 	s.max_value = 99
 	s.step = 1
 	s.custom_minimum_size = Vector2(110, 44)
+	var edit: LineEdit = s.get_line_edit()
+	edit.add_theme_font_override("font", KantoTheme.font_read_bold())
+	edit.add_theme_font_size_override("font_size", FS_UI)
 	return s
 
 
@@ -160,10 +182,16 @@ func _button(text: String, on_press: Callable) -> Button:
 	var b: Button = Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(150, 46)
+	_readable(b, FS_UI)
 	b.pressed.connect(func() -> void:
 		sfx.emit(&"ui_click")
 		on_press.call())
 	return b
+
+
+func _readable(b: Button, size: int) -> void:
+	b.add_theme_font_override("font", KantoTheme.font_read_bold())
+	b.add_theme_font_size_override("font_size", size)
 
 
 func _show_kind(index: int) -> void:
@@ -219,7 +247,7 @@ func _say(text: String) -> void:
 func _draw_board() -> void:
 	var kind_id: String = KINDS[_kind_index]["id"]
 	var snap: Dictionary = _lab.snapshot(kind_id)
-	_board.draw_rect(Rect2(Vector2.ZERO, BOARD_SIZE), BOARD_BG)
+	_board.draw_rect(Rect2(Vector2.ZERO, _board.size), BOARD_BG)
 	match kind_id:
 		"bst", "avl":
 			_draw_tree(snap)
@@ -246,11 +274,11 @@ func _box(rect: Rect2, fill: Color, label: String) -> void:
 func _draw_row(kind_id: String, items: PackedInt32Array) -> void:
 	var n: int = items.size()
 	if n == 0:
-		_text(Vector2(0, BOARD_SIZE.y * 0.5), "empty", FS_VALUE, MUTED, BOARD_SIZE.x)
+		_text(Vector2(0, _board.size.y * 0.5), "empty", FS_VALUE, MUTED, _board.size.x)
 		return
 	var total: float = n * (CELL + GAP) - GAP
-	var x0: float = (BOARD_SIZE.x - total) * 0.5
-	var y0: float = (BOARD_SIZE.y - CELL) * 0.5
+	var x0: float = (_board.size.x - total) * 0.5
+	var y0: float = (_board.size.y - CELL) * 0.5
 	for i: int in range(n):
 		var x: float = x0 + i * (CELL + GAP)
 		var rect: Rect2 = Rect2(x, y0, CELL, CELL)
@@ -282,13 +310,13 @@ func _draw_row(kind_id: String, items: PackedInt32Array) -> void:
 		"dll":
 			_text(Vector2(first_x - 10.0, y0 - 14.0), "current", FS_LABEL, KantoTheme.GOLD, CELL + 20.0)
 			if n > 1:
-				_text(Vector2(0, y0 + CELL + 62.0), "the last one links back to the first", FS_LABEL, MUTED, BOARD_SIZE.x)
+				_text(Vector2(0, y0 + CELL + 62.0), "the last one links back to the first", FS_LABEL, MUTED, _board.size.x)
 
 
 func _draw_hash(snap: Dictionary) -> void:
 	var buckets: int = snap["buckets"]
 	var slots: PackedInt32Array = snap["slots"]
-	var cell_w: float = BOARD_SIZE.x / buckets
+	var cell_w: float = _board.size.x / buckets
 	var chain_len: PackedInt32Array = PackedInt32Array()
 	chain_len.resize(buckets)
 	for i: int in range(buckets):
@@ -301,9 +329,9 @@ func _draw_hash(snap: Dictionary) -> void:
 		chain_len[b] += 1
 		_box(Rect2(b * cell_w + 5, 52.0 + row * 48.0, cell_w - 10, 40), PAPER, str(slots[p + 1]))
 	if slots.is_empty():
-		_text(Vector2(0, BOARD_SIZE.y * 0.5 + 20.0), "empty: %d buckets, no pairs yet" % buckets, FS_VALUE, MUTED, BOARD_SIZE.x)
+		_text(Vector2(0, _board.size.y * 0.5 + 20.0), "empty: %d buckets, no pairs yet" % buckets, FS_VALUE, MUTED, _board.size.x)
 	elif _longest(chain_len) > 1:
-		_text(Vector2(0, BOARD_SIZE.y - 12.0), "keys in the same bucket share a chain", FS_LABEL, MUTED, BOARD_SIZE.x)
+		_text(Vector2(0, _board.size.y - 12.0), "keys in the same bucket share a chain", FS_LABEL, MUTED, _board.size.x)
 
 
 func _longest(lengths: PackedInt32Array) -> int:
@@ -318,11 +346,11 @@ func _draw_tree(snap: Dictionary) -> void:
 	var sorted: PackedInt32Array = snap["items"]
 	var n: int = sorted.size()
 	if n == 0:
-		_text(Vector2(0, BOARD_SIZE.y * 0.5), "empty", FS_VALUE, MUTED, BOARD_SIZE.x)
+		_text(Vector2(0, _board.size.y * 0.5), "empty", FS_VALUE, MUTED, _board.size.x)
 		return
 	var height: int = snap["height"]
-	var step_x: float = (BOARD_SIZE.x - 80.0) / maxf(n, 1.0)
-	var step_y: float = minf(66.0, (BOARD_SIZE.y - 90.0) / maxf(height - 1, 1.0))
+	var step_x: float = (_board.size.x - 80.0) / maxf(n, 1.0)
+	var step_y: float = minf(66.0, (_board.size.y - 90.0) / maxf(height - 1, 1.0))
 	var radius: float = minf(24.0, step_x * 0.48)
 	var spots: Dictionary = {}  # slot -> Vector2
 	for p: int in range(0, slots.size(), 2):
@@ -339,4 +367,4 @@ func _draw_tree(snap: Dictionary) -> void:
 		_board.draw_circle(at, radius, KantoTheme.GOLD if slots[p] == 1 else PAPER)
 		_board.draw_arc(at, radius, 0.0, TAU, 24, INK, 3.0)
 		_text(Vector2(at.x - radius, at.y + 8.0), str(slots[p + 1]), FS_LABEL + 2, INK, radius * 2.0, true)
-	_text(Vector2(16.0, 28.0), "height %d  |  %d keys" % [height, n], FS_LABEL, MUTED)
+	_text(Vector2(16.0, 24.0), "height %d  |  %d keys" % [height, n], FS_LABEL, MUTED)
