@@ -16,6 +16,12 @@ const COL_BLUE := Color("2b3a67")
 const COL_MUTED := Color("3a476e")
 
 var _back_btn: TextureButton = null
+## Animation: every direct child, its resting position, and the key caps that idle-bounce.
+var _items: Array[Control] = []
+var _rest: Array[Vector2] = []
+var _keys: Array[Control] = []
+var _tween: Tween = null
+var _closing: bool = false
 
 
 func _init() -> void:
@@ -116,9 +122,18 @@ func _ready() -> void:
 	_back_btn.focus_mode = Control.FOCUS_ALL
 	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_back_btn.pressed.connect(func() -> void:
+		if _closing:
+			return
 		sfx.emit(&"ui_close")
-		back_pressed.emit())
+		_play_close())
 	add_child(_back_btn)
+
+	for c: Node in get_children():
+		if c is Control:
+			_items.append(c as Control)
+			_rest.append((c as Control).position)
+	visibility_changed.connect(_on_visibility_changed)
+	_on_visibility_changed()
 
 
 func first_focus_control() -> Control:
@@ -131,6 +146,8 @@ func _add_tex(png_name: String, x: int, y: int) -> TextureRect:
 	tr.stretch_mode = TextureRect.STRETCH_KEEP
 	tr.position = Vector2(x, y)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if png_name.begins_with("key"):
+		_keys.append(tr)
 	add_child(tr)
 	return tr
 
@@ -161,3 +178,83 @@ func _make_desc(text: String, x: int, y: int, w: int, h: int, font: Font) -> Lab
 	lbl.size = Vector2(w, h)
 	lbl.add_theme_constant_override("line_spacing", -1)
 	return lbl
+
+
+## Motion is skipped (final state shown at once) when the player turned screen shake off.
+func _calm() -> bool:
+	return not UiSettings.screen_shake
+
+
+func _on_visibility_changed() -> void:
+	_snap_final()
+	if is_visible_in_tree():
+		_play_open()
+
+
+## Stops all motion and puts every piece in its resting, fully visible state.
+func _snap_final() -> void:
+	if _tween != null:
+		_tween.kill()
+		_tween = null
+	_closing = false
+	for i: int in _items.size():
+		_items[i].position = _rest[i]
+		_items[i].modulate.a = 1.0
+		_items[i].scale = Vector2.ONE
+
+
+## Paper unfolds, the title chip drops with a bounce, then the rest appears one after another.
+func _play_open() -> void:
+	if _calm() or _items.size() < 3:
+		return
+	_tween = create_tween().set_parallel(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	var page: Control = _items[0]
+	page.pivot_offset = Vector2(page.size.x * 0.5, 0.0)
+	page.position.y = _rest[0].y + 40.0
+	page.scale = Vector2(0.97, 0.9)
+	page.modulate.a = 0.0
+	_tween.tween_property(page, "position:y", _rest[0].y, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(page, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(page, "modulate:a", 1.0, 0.15)
+	var title: Control = _items[1]
+	title.position.y = _rest[1].y - 90.0
+	title.modulate.a = 0.0
+	_tween.tween_property(title, "position:y", _rest[1].y, 0.38).set_delay(0.08).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(title, "modulate:a", 1.0, 0.1).set_delay(0.08)
+	for i: int in range(2, _items.size()):
+		var delay: float = 0.14 + minf(float(i) * 0.004, 0.22)
+		_items[i].position.y = _rest[i].y + 14.0
+		_items[i].modulate.a = 0.0
+		_tween.tween_property(_items[i], "position:y", _rest[i].y, 0.18).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(_items[i], "modulate:a", 1.0, 0.14).set_delay(delay)
+	_tween.finished.connect(_start_key_idle)
+
+
+## Key caps hop a few pixels in turn, over and over, to say "press this".
+func _start_key_idle() -> void:
+	if _keys.is_empty() or not is_visible_in_tree():
+		return
+	_tween = create_tween().set_loops().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	for k: Control in _keys:
+		var y: float = k.position.y
+		_tween.tween_property(k, "position:y", y - 5.0, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(k, "position:y", y, 0.16).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		_tween.tween_interval(0.5)
+
+
+## Quick reverse: everything fades and the page sinks, then back_pressed lets the owner hide us.
+func _play_close() -> void:
+	if _calm():
+		back_pressed.emit()
+		return
+	if _tween != null:
+		_tween.kill()
+	_closing = true
+	_tween = create_tween().set_parallel(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	for i: int in _items.size():
+		if i == 0:
+			_tween.tween_property(_items[0], "position:y", _rest[0].y + 24.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		else:
+			_items[i].position = _rest[i]
+		_tween.tween_property(_items[i], "modulate:a", 0.0, 0.14)
+	_tween.chain().tween_callback(back_pressed.emit)
