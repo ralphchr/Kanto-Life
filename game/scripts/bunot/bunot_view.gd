@@ -581,7 +581,7 @@ func _prize_row(prize_id: StringName, prize_name: String, remaining: int) -> Con
 	h.add_child(name_label)
 	var count: Label = Label.new()
 	count.text = "x%d" % remaining
-	count.theme_type_variation = &"Title"
+	count.theme_type_variation = &"Heading"  # same size as the name so the row stays short
 	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(count)
 	if remaining <= 0:
