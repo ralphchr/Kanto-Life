@@ -84,7 +84,7 @@ func _draw() -> void:
 						draw_rect(Rect2(x0, f.position.y + 3, x1 - x0, f.size.y - 6), c.lightened(0.25))
 					x += 16.0
 	if text != "":
-		var f2: Font = KantoTheme.font()
+		var f2: Font = KantoTheme.font_read_bold()
 		var sz: int = KantoTheme.FS_HINT
 		var ts: Vector2 = f2.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz)
 		var p: Vector2 = Vector2((size.x - ts.x) * 0.5, (size.y + ts.y) * 0.5 - 6.0)

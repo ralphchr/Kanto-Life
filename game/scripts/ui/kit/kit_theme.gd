@@ -103,7 +103,7 @@ static func _button(t: Theme, vname: String, fill: Color, font: Color, pad: int,
 		t.set_color(state, vname, text)
 	t.set_color("font_disabled_color", vname, KantoTheme.MUTE)
 	t.set_font_size("font_size", vname, size)
-	t.set_font("font", vname, KantoTheme.font_ui())
+	t.set_font("font", vname, KantoTheme.font_read_bold())
 	if not light_fill:
 		t.set_color("font_outline_color", vname, INK)
 		t.set_constant("outline_size", vname, 3 if vname.begins_with("Big") else 2)
@@ -120,6 +120,6 @@ static func _panel(t: Theme, vname: String, box: StyleBox) -> void:
 static func _label(t: Theme, vname: String, size: int, color: Color) -> void:
 	t.add_type(vname)
 	t.set_type_variation(vname, "Label")
-	t.set_font("font", vname, KantoTheme.font())
+	t.set_font("font", vname, KantoTheme.font_read())
 	t.set_font_size("font_size", vname, size)
 	t.set_color("font_color", vname, color)

@@ -36,10 +36,8 @@ var _last_album_count: int = -1
 
 
 static func build_base_label_settings() -> LabelSettings:
-	var px_bold: FontFile = load("res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf") as FontFile
-
 	var ls: LabelSettings = LabelSettings.new()
-	ls.font = px_bold
+	ls.font = KantoTheme.font_read_bold()  # numbers and the clock use the readable face
 	ls.font_size = 54
 	ls.font_color = INK
 	ls.outline_size = OUTLINE_PX

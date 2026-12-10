@@ -44,7 +44,7 @@ static func _get_bubble_style() -> StyleBoxTexture:
 
 static func _get_bubble_font() -> Font:
 	if _cached_font == null:
-		_cached_font = load("res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf") as FontFile
+		_cached_font = KantoTheme.font_read_bold()
 	return _cached_font
 
 

@@ -311,7 +311,7 @@ static func _button_set(t: Theme, type: String, fill: Color, pad: int) -> void:
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		t.set_color(state, type, text)
 	t.set_color("font_disabled_color", type, MUTE)
-	t.set_font("font", type, font_ui())
+	t.set_font("font", type, font_read_bold())
 	t.set_font_size("font_size", type, FS_BODY)
 	if not light_fill:
 		t.set_color("font_outline_color", type, INK)
