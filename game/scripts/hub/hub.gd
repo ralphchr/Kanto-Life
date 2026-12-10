@@ -35,6 +35,13 @@ var _laundry: SwayingLaundry = null
 var _street_sounds: StreetSounds = null
 var _last_unlocked_pog_id: int = 0
 var _ending_played: bool = false
+var _hangout: Hangout = null  # set from the moment E is pressed at the bench until the player stands up
+
+## Hangout at the bench: game minutes pass this many times faster than normal (about 12 minutes per real second).
+const HANGOUT_TIME_SCALE: float = 9.0
+## Walkers, animals, vehicles and laundry move this many times faster while hanging out (HubTime.speed).
+const HANGOUT_WORLD_SPEED: float = 6.0
+const BENCH_SEAT: Vector3 = Vector3(9.55, 0.0, -2.58)
 
 
 func _ready() -> void:
@@ -81,7 +88,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _in_activity or _game_state == null or (_pause_menu != null and _pause_menu.visible):
 		return
-	_game_state.call("advance_time", delta)
+	if _hangout != null and (_active_overlay != null or _pause_menu.visible):
+		_stand_up()
+	_game_state.call("advance_time", delta * (HANGOUT_TIME_SCALE if _hangout_running() else 1.0))
 	var t: float = float(_game_state.call("get_time_of_day"))
 	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
 		_day_lighting.call("apply_time_of_day", t)
@@ -91,6 +100,11 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _hangout != null and event is InputEventKey and event.is_pressed() and not (event as InputEventKey).echo:
+		_stand_up()  # Escape still goes on to open the pause menu below; other keys only stand up
+		if not event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("ui_cancel") and _active_overlay != null:
 		for t: Node in get_tree().get_nodes_in_group(&"tutorial_overlay"):
 			if t is CanvasItem and (t as CanvasItem).is_visible_in_tree():
@@ -134,6 +148,9 @@ func _handle_spot(spot_id: StringName) -> void:
 	if spot_id == &"bahay":
 		_sleep()
 		return
+	if spot_id == &"bench":
+		_start_hangout()
+		return
 
 	if _game_state != null and not bool(_game_state.call("is_npc_available", String(spot_id))):
 		SoundBank.play_sfx(&"ui_error", self)
@@ -160,6 +177,46 @@ func _handle_spot(spot_id: StringName) -> void:
 		_open_pogs_match()
 		await fx.play_out(&"flash")
 		fx.queue_free()
+
+
+## The bench is open all day: sitting there does not depend on the kids' hours.
+func _spot_open(spot_id: StringName) -> bool:
+	return spot_id == &"bench" or _game_state == null or bool(_game_state.call("is_npc_available", String(spot_id)))
+
+
+func _hangout_running() -> bool:
+	return _hangout != null and _hangout.is_seated()
+
+
+func _start_hangout() -> void:
+	if _hangout != null:
+		return
+	SoundBank.play_sfx(&"ui_confirm", self)
+	_hangout = Hangout.new()
+	_hangout.position = BENCH_SEAT
+	add_child(_hangout)
+	_player.set_physics_process(false)
+	_prompt.hide()
+	_hud.call("hide_interact_prompt")
+	_hangout.seated.connect(_on_hangout_seated)
+	_hangout.begin(_player, get_node_or_null("Npcs"))
+
+
+func _on_hangout_seated() -> void:
+	HubTime.speed = HANGOUT_WORLD_SPEED
+	_prompt.add_theme_color_override("font_color", Color("3a2616"))  # dark text on the cream strip
+	_prompt.text = "Time passes... press E to stand up"
+	_prompt.show()
+
+
+func _stand_up() -> void:
+	if _hangout == null:
+		return
+	HubTime.speed = 1.0
+	_hangout.end()
+	_hangout = null
+	_prompt.hide()
+	_player.set_physics_process(true)
 
 
 func _sleep() -> void:
@@ -501,6 +558,7 @@ func _check_curfew() -> void:
 		return
 	if not bool(_game_state.call("consume_curfew_reached")):
 		return
+	_stand_up()  # the mom scene needs a standing player
 	_begin_activity()
 	var bahay_spot: Node3D = $Spots.get_node_or_null("Bahay") as Node3D
 	var bahay_pos: Vector3 = bahay_spot.global_position if bahay_spot != null else Vector3(-13.0, 0.0, -2.0)
@@ -541,9 +599,9 @@ func _refresh_hud() -> void:
 
 
 func _update_interact_prompt() -> void:
-	if _hud == null or _current_spot == null or _in_activity:
+	if _hud == null or _current_spot == null or _in_activity or _hangout != null:
 		return
-	if _game_state != null and not bool(_game_state.call("is_npc_available", String(_current_spot.spot_id))):
+	if not _spot_open(_current_spot.spot_id):
 		_hud.call("hide_interact_prompt")
 		return
 	var cam: Camera3D = get_viewport().get_camera_3d()
@@ -559,7 +617,7 @@ func _update_interact_prompt() -> void:
 func _on_spot_entered(spot: Spot) -> void:
 	_current_spot = spot
 	_update_interact_prompt()
-	if _game_state != null and not bool(_game_state.call("is_npc_available", String(spot.spot_id))):
+	if not _spot_open(spot.spot_id):
 		_hud.call("show_toast", String(_game_state.call("get_closed_hint", String(spot.spot_id))), "", &"normal")
 	SoundBank.play_sfx(&"ui_open", self).volume_db = -10.0
 

@@ -39,6 +39,7 @@ func set_raining(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	delta *= HubTime.speed
 	_time += delta
 	var freq: float = 4.2 if _raining else 1.8
 	var amp: float = 0.24 if _raining else 0.08
