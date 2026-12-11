@@ -14,7 +14,7 @@ const MAX_LINES: int = 30
 const SPECS: Array[Dictionary] = [
 	{
 		"adt": "vector", "title": "Your pog bag grows at the end",
-		"trigger": "When you win a pog in Pogs, or a Bunot-Bunot paper or blind pack pays out pogs, the game calls add_pog and your bag gets the new design number. (remove_pog, below it, takes a pog out by design number, but the game does not call it yet. When a match starts, the stake pogs are popped off the end of the bag instead.)",
+		"trigger": "When you win a pog in Pogs, or a Bunot-Bunot paper or blind pack pays out pogs, the game calls add_pog and the new design number goes on the end of your bag. When a match starts, your stake pogs are taken off the end again. (remove_pog, below it, is not used by the game yet.)",
 		"file": "src/rules/game_state.cpp", "anchor": "void GameState::add_pog(int design_id) {", "count": 17,
 		"focus": ["bag_.push_back", "bag_.remove_at", "bag_[i]"],
 		"why": "The bag only grows when you win pogs, and nobody knows how big it will get, so it needs an array that grows by itself. A Vector gives index access in O(1) and adding at the end is cheap. Taking one pog out from the middle (remove_at) shifts the rest left, which costs O(n), but a bag is small.",
@@ -45,7 +45,7 @@ const SPECS: Array[Dictionary] = [
 		"ops": [["push", "O(1) amortized"], ["pop", "O(1)"], ["empty", "O(1)"], ["size", "O(1)"], ["clear", "O(1)"]],
 	},
 	{
-		"adt": "deque", "title": "A customer who cuts the line (written and tested, not called by the game yet)",
+		"adt": "deque", "title": "Cutting the store line (not in play yet)",
 		"trigger": "The Sari-Sari Store draws its pila (waiting line) from this Deque every time the screen refreshes. The rule that adds customers, where a cutter goes to the front, and the rule that serves the first one are written and tested, but nothing in the game calls them yet, so the line on screen stays empty for now.",
 		"file": "src/rules/store_rules.cpp", "anchor": "void StoreRules::customer_arrives(int variant, bool cuts) {", "count": 23,
 		"focus": ["line_.push_front", "line_.push_back", "line_.pop_front", "line_.empty()"],
@@ -105,7 +105,7 @@ const SPECS: Array[Dictionary] = [
 		"trigger": "When you press the left or right arrow button on the Sari-Sari Store shelf, the shelf moves to the previous or next product. After the last product it wraps to the first one, and the other way round.",
 		"file": "src/rules/store_rules.cpp", "anchor": "StoreShelf::StoreShelf() {", "count": 8,
 		"focus": ["products_.insert_back", "products_.next()", "products_.prev()"],
-		"why": "A shelf has no start or end, you just keep scrolling. In a circular doubly linked list the last node links back to the first, and each node links both ways, so next and prev wrap around in O(1) with no special case for the ends.",
+		"why": "This shelf has no start or end: you just keep scrolling. In a circular doubly linked list the last node links back to the first, and each node links both ways, so next and prev wrap around in O(1) with no special case for the ends.",
 		"ops": [["insert_back", "O(1)"], ["next", "O(1)"], ["prev", "O(1)"], ["current", "O(1)"], ["at_offset", "O(|k| mod n)"]],
 	},
 	{

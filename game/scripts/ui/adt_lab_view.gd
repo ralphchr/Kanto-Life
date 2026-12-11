@@ -48,9 +48,9 @@ const CODE_TYPES: PackedStringArray = ["int", "bool", "double", "float", "char",
 const KINDS: Array[Dictionary] = [
 	{"id": "vector", "name": "Vector", "info": "A growing array. Index access is O(1), push_back is O(1) amortized, remove_at shifts the rest left in O(n).",
 		"ops": [["push_back", "push_back", "value"], ["pop_back", "pop_back", ""], ["remove_at", "remove_at (index)", "value"], ["clear", "clear", ""]]},
-	{"id": "stack", "name": "Stack", "info": "Last in, first out. push, pop and top are all O(1). The Pogs pile and the store cart undo use it.",
+	{"id": "stack", "name": "Stack", "info": "Last in, first out. push is O(1) amortized, pop and top are O(1). The Pogs pile and the store cart undo use it.",
 		"ops": [["push", "push", "value"], ["pop", "pop", ""], ["top", "top", ""], ["clear", "clear", ""]]},
-	{"id": "deque", "name": "Deque", "info": "Add or remove at both ends in O(1) amortized. The store pila uses it so a kid can singit at the front.",
+	{"id": "deque", "name": "Deque", "info": "Add or remove at both ends: pushes are O(1) amortized, pops are O(1). The store's pila is built on it so a line cutter (singit) can join at the front, but the game does not add customers yet.",
 		"ops": [["push_front", "push_front", "value"], ["push_back", "push_back", "value"], ["pop_front", "pop_front", ""], ["pop_back", "pop_back", ""]]},
 	{"id": "heap", "name": "Min-Heap", "info": "push and pop_min are O(log n), peek_min is O(1). The row shows the order pop_min() would hand values out. The event scheduler uses it.",
 		"ops": [["push", "push", "value"], ["pop_min", "pop_min", ""], ["peek_min", "peek_min", ""], ["clear", "clear", ""]]},
@@ -62,7 +62,7 @@ const KINDS: Array[Dictionary] = [
 		"ops": [["insert", "insert", "value"], ["contains", "contains", "value"], ["clear", "clear", ""]]},
 	{"id": "dll", "name": "Circular DLL", "info": "A ring of nodes linked both ways. next, prev, insert_back and remove_current are O(1). Store shelves use it.",
 		"ops": [["insert_back", "insert_back", "value"], ["next", "next", ""], ["prev", "prev", ""], ["remove_current", "remove_current", ""]]},
-	{"id": "array", "name": "Fixed Array", "info": "A block of 8 slots that never grows. get and set are O(1). Out-of-range indexes are refused, not crashed on. The Patintero court grid is built on it.",
+	{"id": "array", "name": "Fixed Array", "info": "A block of 8 slots that never grows. get and set are O(1). Out-of-range indexes are refused, not crashed on. The game uses it for the 30 Bunot-Bunot papers and the Patintero players.",
 		"ops": [["set", "set", "index+value"], ["get", "get", "index"], ["clear", "fill empty", ""]]},
 ]
 

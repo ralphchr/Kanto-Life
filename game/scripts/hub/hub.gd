@@ -102,6 +102,7 @@ func _process(delta: float) -> void:
 		if _hangout_running() or _last_lit_t < 0.0 or absf(t - _last_lit_t) >= 0.0005:
 			_last_lit_t = t
 			_day_lighting.call("apply_time_of_day", t)
+		_day_lighting.call("update_nearest_lamp_shadow")
 	var cur_min: int = int(_game_state.call("get_minute_of_day"))
 	var cur_day: int = int(_game_state.call("get_day"))
 	if cur_min != _last_hud_minute or cur_day != _last_hud_day:
