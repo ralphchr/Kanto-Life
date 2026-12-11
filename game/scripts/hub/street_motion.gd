@@ -9,6 +9,7 @@ const POTS_AT: Vector3 = Vector3(-10.0, 1.34, StreetKit.FACADE_Z + 0.32)
 const LEAF_COUNT: int = 12
 
 var _leaves: CPUParticles3D = null
+var _player_ref: Node3D = null
 
 
 func _ready() -> void:
@@ -19,9 +20,10 @@ func _ready() -> void:
 
 ## The leaf cloud follows the player along the street, so leaves are always in view.
 func _process(_delta: float) -> void:
-	var player: Node3D = get_tree().get_first_node_in_group(&"player") as Node3D
-	if player != null:
-		_leaves.global_position.x = player.global_position.x
+	if _player_ref == null:
+		_player_ref = get_tree().get_first_node_in_group(&"player") as Node3D
+	if _player_ref != null:
+		_leaves.global_position.x = _player_ref.global_position.x
 
 
 func _make_steam() -> CPUParticles3D:

@@ -36,6 +36,9 @@ var _street_sounds: StreetSounds = null
 var _last_unlocked_pog_id: int = 0
 var _ending_played: bool = false
 var _hangout: Hangout = null  # set from the moment E is pressed at the bench until the player stands up
+var _last_lit_t: float = -1.0
+var _last_hud_minute: int = -1
+var _last_hud_day: int = -1
 
 ## Hangout at the bench: game minutes pass this many times faster than normal (about 12 minutes per real second).
 const HANGOUT_TIME_SCALE: float = 9.0
@@ -85,6 +88,7 @@ func _ready() -> void:
 		_day_lighting.call("apply_time_of_day", float(_game_state.call("get_time_of_day")))
 	UiSettings.load_and_apply.call_deferred(false, get_tree())
 	_refresh_hud()
+	PerfOverlay.attach_if_requested(self)
 
 
 func _process(delta: float) -> void:
@@ -95,8 +99,15 @@ func _process(delta: float) -> void:
 	_game_state.call("advance_time", delta * (HANGOUT_TIME_SCALE if _hangout_running() else 1.0))
 	var t: float = float(_game_state.call("get_time_of_day"))
 	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
-		_day_lighting.call("apply_time_of_day", t)
-	_refresh_hud()
+		if _hangout_running() or _last_lit_t < 0.0 or absf(t - _last_lit_t) >= 0.0005:
+			_last_lit_t = t
+			_day_lighting.call("apply_time_of_day", t)
+	var cur_min: int = int(_game_state.call("get_minute_of_day"))
+	var cur_day: int = int(_game_state.call("get_day"))
+	if cur_min != _last_hud_minute or cur_day != _last_hud_day:
+		_last_hud_minute = cur_min
+		_last_hud_day = cur_day
+		_refresh_hud()
 	_update_interact_prompt()
 	_check_curfew()
 
@@ -241,6 +252,7 @@ func _sleep() -> void:
 
 func _begin_activity() -> void:
 	_in_activity = true
+	_set_street_active(false)
 	if _weather != null:
 		_weather.set_blocked(true)
 	if _street_sounds != null:
@@ -255,12 +267,27 @@ func _begin_activity() -> void:
 
 func _end_activity() -> void:
 	_in_activity = false
+	_set_street_active(true)
 	if _weather != null:
 		_weather.set_blocked(false)
 	if _street_sounds != null:
 		_street_sounds.set_blocked(false)
 	_player.set_physics_process(true)
 	_hud.call("set_hud_visible", true)
+
+
+func _set_street_active(active: bool) -> void:
+	for n: Node in [_strays, _laundry, get_node_or_null("StreetMotion")]:
+		if n != null:
+			n.set_process(active)
+	for grp: StringName in [&"ambient_life", &"xmas_street", &"sky_backdrop"]:
+		for n: Node in get_tree().get_nodes_in_group(grp):
+			n.set_process(active)
+	var street: Node = get_node_or_null("Street")
+	if street != null:
+		var carolers: Node = street.get_node_or_null("XmasCarolers")
+		if carolers != null:
+			carolers.set_process(active)
 
 
 ## Hub music and the quiet ambient loop for day or night.

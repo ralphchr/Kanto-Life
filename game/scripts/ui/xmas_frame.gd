@@ -58,12 +58,21 @@ func _ready() -> void:
 		add_child(_glow)
 
 
+const REDRAW_STEP: float = 1.0 / 12.0
+var _redraw_accum: float = 0.0
+
+
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
-		_time += delta
-		if _glow != null:
-			_glow.modulate = Color(1.0, 0.75, 0.5, night * (0.65 + 0.2 * sin(_time * 3.8)))
-		queue_redraw()
+	if not is_visible_in_tree():
+		return
+	_time += delta
+	_redraw_accum += delta
+	if _redraw_accum < REDRAW_STEP:
+		return
+	_redraw_accum = 0.0
+	if _glow != null:
+		_glow.modulate = Color(1.0, 0.75, 0.5, night * (0.65 + 0.2 * sin(_time * 3.8)))
+	queue_redraw()
 
 
 func _draw() -> void:
