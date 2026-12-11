@@ -234,6 +234,9 @@ func _omni(at: Vector3, color: Color, energy: float, range_m: float) -> void:
 	light.light_energy = 0.0
 	light.omni_range = range_m
 	light.shadow_enabled = false
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 26.0
+	light.distance_fade_length = 8.0
 	light.visible = false
 	add_child(light)
 	_omnis.append(light)

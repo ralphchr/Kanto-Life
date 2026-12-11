@@ -118,6 +118,9 @@ func lamp(at: Vector3, light_range: float = 4.5, energy: float = 1.6) -> void:
 	light.light_energy = energy
 	light.omni_range = light_range
 	light.position = at + Vector3(0.0, -0.1, 0.4)
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 26.0
+	light.distance_fade_length = 8.0
 	light.visible = false
 	_parent.add_child(light)
 	lamps.append(light)

@@ -22,7 +22,7 @@ static var screen_shake: bool = true
 static var fullscreen: bool = false
 static var vsync: bool = true
 static var shadows: bool = true
-static var graphics_quality: int = 2  # 0=Low, 1=Medium, 2=High
+static var graphics_quality: int = 1  # 0=Low, 1=Medium, 2=High (default_quality() picks on first launch)
 static var resolution: Vector2i = Vector2i(1920, 1080)
 static var _loaded: bool = false
 ## Which minigame tutorials the player has already seen (game id -> true), saved in the "tutorials_seen" section.
@@ -61,11 +61,23 @@ static func default_resolution() -> Vector2i:
 	return avail[avail.size() - 1]
 
 
+## Picks Medium on integrated/unknown GPUs and High on discrete GPUs.
+static func default_quality() -> int:
+	if DisplayServer.get_name() == "headless":
+		return 1
+	var adapter_type: int = RenderingServer.get_video_adapter_type()
+	var adapter_name: String = RenderingServer.get_video_adapter_name().to_lower()
+	if adapter_type == RenderingDevice.DEVICE_TYPE_DISCRETE_GPU and not adapter_name.is_empty():
+		return 2
+	return 1
+
+
 ## Reads the file (if any) once, then pushes volumes and graphics settings.
 static func load_and_apply(force: bool = false, tree: SceneTree = null) -> void:
 	if not _loaded or force:
 		_loaded = true
 		resolution = default_resolution()
+		graphics_quality = default_quality()
 		var cfg: ConfigFile = ConfigFile.new()
 		if cfg.load(path) == OK:
 			for k: StringName in KEYS:
@@ -136,21 +148,26 @@ static func apply_graphics(tree: SceneTree = null) -> void:
 		0:  # Low
 			vp.msaa_3d = Viewport.MSAA_DISABLED
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 			vp.scaling_3d_scale = 0.75
+			RenderingServer.directional_shadow_atlas_set_size(2048, true)
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 		1:  # Medium
 			vp.msaa_3d = Viewport.MSAA_2X
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 			vp.scaling_3d_scale = 1.0
-			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM)
+			RenderingServer.directional_shadow_atlas_set_size(2048, true)
+			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 		_:  # High
 			vp.msaa_3d = Viewport.MSAA_4X
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 			vp.scaling_3d_scale = 1.0
 			RenderingServer.directional_shadow_atlas_set_size(4096, true)
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	if fullscreen and scr_size.y > 0:
-		vp.scaling_3d_scale = clampf(float(resolution.y) / float(scr_size.y), 0.25, 1.0)
+		vp.scaling_3d_scale = minf(vp.scaling_3d_scale, clampf(float(resolution.y) / float(scr_size.y), 0.25, 1.0))
 	var cur: Node = st.current_scene
 	if cur != null:
 		var sun: DirectionalLight3D = cur.get_node_or_null("Sun") as DirectionalLight3D
@@ -159,6 +176,10 @@ static func apply_graphics(tree: SceneTree = null) -> void:
 		var we: WorldEnvironment = cur.get_node_or_null("WorldEnvironment") as WorldEnvironment
 		if we != null and we.environment != null:
 			we.environment.ssao_enabled = (graphics_quality >= 2)
+			we.environment.glow_enabled = true
+		var dl: Node = cur.get_node_or_null("DayLighting")
+		if dl != null and dl.has_method("refresh_quality"):
+			dl.call("refresh_quality")
 
 
 static func reset_defaults(tree: SceneTree = null) -> void:
@@ -168,7 +189,7 @@ static func reset_defaults(tree: SceneTree = null) -> void:
 	fullscreen = false
 	vsync = true
 	shadows = true
-	graphics_quality = 2
+	graphics_quality = default_quality()
 	resolution = default_resolution()
 	for k: StringName in KEYS:
 		apply_volume(k)

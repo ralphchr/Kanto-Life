@@ -57,6 +57,10 @@ func _poles_and_wires() -> void:
 		light.light_energy = 4.0
 		light.omni_range = 12.0
 		light.position = lamp_pole + Vector3(0.0, 4.2, 1.1)
+		light.distance_fade_enabled = true
+		light.distance_fade_begin = 28.0
+		light.distance_fade_shadow = 24.0
+		light.distance_fade_length = 8.0
 		light.visible = false
 		k.root.add_child(light)
 		k.lamps.append(light)
