@@ -204,7 +204,8 @@ func _light_lamp_shadows(on: bool) -> void:
 				best_dist = d
 				best = lamp
 		for lamp: OmniLight3D in _lamps:
-			lamp.shadow_enabled = (lamp == best)
+			if lamp.shadow_enabled != (lamp == best):  # runs every frame on Medium, so only touch a lamp when it changes
+				lamp.shadow_enabled = (lamp == best)
 		return
 	for lamp: OmniLight3D in _lamps:
 		lamp.shadow_enabled = true
