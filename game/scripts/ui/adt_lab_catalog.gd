@@ -6,7 +6,7 @@ const ENTRIES: Array[Dictionary] = [
 	{
 		"adt": "vector",
 		"title": "Your pog bag grows at the end",
-		"trigger": "When you win a pog in Pogs, or a Bunot-Bunot paper or blind pack pays out pogs, the game calls add_pog and your bag gets the new design number. (remove_pog, below it, takes a pog out by design number, but the game does not call it yet. When a match starts, the stake pogs are popped off the end of the bag instead.)",
+		"trigger": "When you win a pog in Pogs, or a Bunot-Bunot paper or blind pack pays out pogs, the game calls add_pog and the new design number goes on the end of your bag. When a match starts, your stake pogs are taken off the end again. (remove_pog, below it, is not used by the game yet.)",
 		"file": "src/rules/game_state.cpp",
 		"first_line": 250,
 		"last_line": 266,
@@ -53,7 +53,7 @@ const ENTRIES: Array[Dictionary] = [
 	},
 	{
 		"adt": "deque",
-		"title": "A customer who cuts the line (written and tested, not called by the game yet)",
+		"title": "Cutting the store line (not in play yet)",
 		"trigger": "The Sari-Sari Store draws its pila (waiting line) from this Deque every time the screen refreshes. The rule that adds customers, where a cutter goes to the front, and the rule that serves the first one are written and tested, but nothing in the game calls them yet, so the line on screen stays empty for now.",
 		"file": "src/rules/store_rules.cpp",
 		"first_line": 192,
@@ -144,7 +144,7 @@ const ENTRIES: Array[Dictionary] = [
 		"last_line": 33,
 		"focus_lines": [28, 30, 31],
 		"code": "StoreShelf::StoreShelf() {\n    for (int i = 0; i < kStoreProductCount; ++i)\n        products_.insert_back(static_cast<StoreProduct>(i));\n}\nvoid StoreShelf::shelf_next() { products_.next(); }\nvoid StoreShelf::shelf_prev() { products_.prev(); }\nStoreItem StoreShelf::current_item() const { return make_store_item(products_.current()); }\nStoreItem StoreShelf::item_at_offset(int offset) const { return make_store_item(products_.at_offset(offset)); }",
-		"why": "A shelf has no start or end, you just keep scrolling. In a circular doubly linked list the last node links back to the first, and each node links both ways, so next and prev wrap around in O(1) with no special case for the ends.",
+		"why": "This shelf has no start or end: you just keep scrolling. In a circular doubly linked list the last node links back to the first, and each node links both ways, so next and prev wrap around in O(1) with no special case for the ends.",
 		"ops": [["insert_back", "O(1)"], ["next", "O(1)"], ["prev", "O(1)"], ["current", "O(1)"], ["at_offset", "O(|k| mod n)"]],
 	},
 	{
