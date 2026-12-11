@@ -68,17 +68,25 @@ func set_hour(hour: float) -> void:
 	_sparkler.visible = hour >= SPARKLER_FROM and hour < SPARKLER_TO
 
 
+const ANIM_STEP: float = 1.0 / 25.0
+var _anim_accum: float = 0.0
+
+
 func _process(delta: float) -> void:
-	delta *= HubTime.speed
-	_clock += delta
+	_anim_accum += delta
+	if _anim_accum < ANIM_STEP:
+		return
+	var step: float = _anim_accum * HubTime.speed
+	_anim_accum = 0.0
+	_clock += step
 	if _carolers.visible:
-		_animate_carolers(delta)
+		_animate_carolers(step)
 	if _hanger.visible:
 		_hanger_kid.position.y = 0.62 + maxf(0.0, sin(_clock * 1.3)) * 0.05
 		_hanger_kid.position.x = sin(_clock * 0.9) * 0.05
 	if _sparkler.visible:
 		_animate_sparks()
-	_ambient_in -= delta
+	_ambient_in -= step
 	if _ambient_in <= 0.0 and _hour >= 17.5 and _hour < 22.5:
 		_ambient_in = 22.0 + float(randi() % 20)
 		_ambient_sound()

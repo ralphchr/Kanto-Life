@@ -113,14 +113,25 @@ func _set_rain(on: bool) -> void:
 		SoundBank.duck_music(0.0, 0.5)
 
 
+const ANIM_STEP: float = 1.0 / 25.0
+var _anim_accum: float = 0.0
+var _last_vis_rain: float = -1.0
+var _last_vis_overcast: float = -1.0
+
+
 func _process(delta: float) -> void:
 	if _blocked:
 		return
-	_time += delta
+	_anim_accum += delta
+	if _anim_accum < ANIM_STEP:
+		return
+	var step: float = _anim_accum
+	_anim_accum = 0.0
+	_time += step
 	_apply_rain_visuals()
 
 	if _rain_target:
-		_thunder_timer -= delta
+		_thunder_timer -= step
 		if _thunder_timer <= 0.0:
 			_thunder_timer = _rng.randf_range(10.0, 20.0)
 			_play_thunder()
@@ -130,30 +141,33 @@ func _process(delta: float) -> void:
 
 
 func _apply_rain_visuals() -> void:
-	if _day_lighting != null and _day_lighting.has_method("set_weather_tint"):
-		_day_lighting.call("set_weather_tint", maxf(_rain_amount, _overcast_amount * 0.65))
-
 	var active: bool = _rain_amount > 0.01
-	if _rain_particles != null:
-		_rain_particles.emitting = _rain_target
-		_rain_particles.visible = active
-	if _rain_mat != null:
-		_rain_mat.albedo_color = Color(0.76, 0.86, 0.98, 0.55 * _rain_amount)
-	if _puddle_mat != null:
-		_puddle_mat.albedo_color = Color(0.32, 0.44, 0.58, 0.34 * _rain_amount)
-	for p: MeshInstance3D in _puddles:
-		p.visible = active
-	if _ripples != null:
-		_ripples.visible = active
-		if active:
-			_update_ripples()
-	if _rain_audio != null:
-		if active:
-			_rain_audio.volume_db = lerpf(-34.0, -9.0, _rain_amount)
-		elif _rain_audio.playing:
-			_rain_audio.stop()
-	if _ambient_audio != null and _ambient_audio.has_method("set_rain_duck"):
-		_ambient_audio.call("set_rain_duck", _rain_amount)
+	var changed: bool = not is_equal_approx(_rain_amount, _last_vis_rain) or not is_equal_approx(_overcast_amount, _last_vis_overcast)
+	if changed:
+		_last_vis_rain = _rain_amount
+		_last_vis_overcast = _overcast_amount
+		if _day_lighting != null and _day_lighting.has_method("set_weather_tint"):
+			_day_lighting.call("set_weather_tint", maxf(_rain_amount, _overcast_amount * 0.65))
+		if _rain_particles != null:
+			_rain_particles.emitting = _rain_target
+			_rain_particles.visible = active
+		if _rain_mat != null:
+			_rain_mat.albedo_color = Color(0.76, 0.86, 0.98, 0.55 * _rain_amount)
+		if _puddle_mat != null:
+			_puddle_mat.albedo_color = Color(0.32, 0.44, 0.58, 0.34 * _rain_amount)
+		for p: MeshInstance3D in _puddles:
+			p.visible = active
+		if _ripples != null:
+			_ripples.visible = active
+		if _rain_audio != null:
+			if active:
+				_rain_audio.volume_db = lerpf(-34.0, -9.0, _rain_amount)
+			elif _rain_audio.playing:
+				_rain_audio.stop()
+		if _ambient_audio != null and _ambient_audio.has_method("set_rain_duck"):
+			_ambient_audio.call("set_rain_duck", _rain_amount)
+	if active and _ripples != null:
+		_update_ripples()
 
 
 func _update_ripples() -> void:

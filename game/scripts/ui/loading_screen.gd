@@ -210,17 +210,29 @@ func _position_walker() -> void:
 	_walker.position = Vector2(w * 0.18, h * 0.77 - 48.0)
 
 
+const REDRAW_STEP: float = 1.0 / 24.0
+var _redraw_accum: float = 0.0
+var _last_dots: int = -1
+
+
 func _process(delta: float) -> void:
+	if _root == null or not _root.visible:
+		return
 	_time += delta
-	_bg_draw.anim_time = _time
-	_bg_draw.queue_redraw()
 	_progress = move_toward(_progress, _target_progress, delta * 1.6)
 	_bar.value = _progress
 	_pct_lbl.text = "%d%%" % roundi(_progress * 100.0)
 	var dots: int = int(floorf(_time * 2.5)) % 3 + 1
-	_title_lbl.text = "Loading Kanto" + ".".repeat(dots)
-	_pog_icon.scale.x = cos(_time * 4.0)
-	_pog_icon.position.y = sin(_time * 6.0) * 3.0
+	if dots != _last_dots:
+		_last_dots = dots
+		_title_lbl.text = "Loading Kanto" + ".".repeat(dots)
+	_redraw_accum += delta
+	if _redraw_accum >= REDRAW_STEP:
+		_redraw_accum = 0.0
+		_bg_draw.anim_time = _time
+		_bg_draw.queue_redraw()
+		_pog_icon.scale.x = cos(_time * 4.0)
+		_pog_icon.position.y = sin(_time * 6.0) * 3.0
 
 
 func set_progress(p: float) -> void:

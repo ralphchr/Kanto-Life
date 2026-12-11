@@ -60,16 +60,24 @@ func set_night(night_on: bool) -> void:
 		_moths.visible = night_on
 
 
+const ANIM_STEP: float = 1.0 / 25.0
+var _anim_accum: float = 0.0
+
+
 func _process(delta: float) -> void:
-	delta *= HubTime.speed
-	_time += delta
+	_anim_accum += delta
+	if _anim_accum < ANIM_STEP:
+		return
+	var step: float = _anim_accum * HubTime.speed
+	_anim_accum = 0.0
+	_time += step
 	_update_aso()
 	_update_pusa()
 	_update_birds()
-	_update_clouds(delta)
+	_update_clouds(step)
 	if _is_night:
 		_update_moths()
-	_update_jeepney_fade(delta)
+	_update_jeepney_fade(step)
 
 
 func _update_aso() -> void:

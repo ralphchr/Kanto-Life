@@ -92,6 +92,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	KitTheme.apply(self)
 	UiSettings.load_and_apply(false, get_tree())
+	PerfOverlay.attach_if_requested(self)
 	clip_contents = true
 	_build_backdrop()
 	_build_menu()
