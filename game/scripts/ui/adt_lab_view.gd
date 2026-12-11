@@ -13,6 +13,7 @@ const LIST_W: float = 330.0
 const PAGE_W: float = 1280.0
 const BODY_H: float = 860.0
 const TAB_H: float = 60.0
+const TEXT_H: float = 340.0 # fits the longest trigger + why of the 14 catalog entries
 const STACK_H: float = BODY_H - TAB_H - 8.0
 const BOARD_SIZE: Vector2 = Vector2(PAGE_W - 60.0, 400) # the Dark panel around it adds padding
 const CELL: float = 64.0
@@ -23,12 +24,12 @@ const FS_LABEL: int = 26
 const FS_UI: int = 28
 const FS_BODY: int = 30
 const FS_TITLE: int = 38
+const FS_TITLE_SMALL: int = 32
 const FS_CODE: int = 24
 const INK: Color = Color("2b1d14")
 const PAPER: Color = Color("f6e7c8")
 const BOARD_BG: Color = Color("33231a")
 const MUTED: Color = Color("b9a98a")
-const NOTE: Color = Color("8a3b12")
 
 # Code colours: light on the dark board colour.
 const CODE_TEXT: Color = Color("f3e6c4")
@@ -42,8 +43,6 @@ const CODE_KEYWORDS: PackedStringArray = ["if", "else", "for", "while", "do", "r
 	"nullptr", "static", "break", "continue", "switch", "case", "struct", "class", "template", "typename", "namespace", "using"]
 const CODE_TYPES: PackedStringArray = ["int", "bool", "double", "float", "char", "void", "auto", "size_t", "unsigned", "long",
 	"Stack", "Deque", "MinHeap", "Heap", "HashTable", "Bst", "AvlTree", "CircularDll", "FixedArray", "Vector", "std", "string"]
-
-const BST_NOTE: String = "The game does not use a plain BST. It is shown so you can compare it with the AVL tree: same insert and contains, but keys that arrive in order turn it into a chain."
 
 ## id: the AdtLab kind. ops: [operation, button text, which input it reads (none, value, index)].
 const KINDS: Array[Dictionary] = [
@@ -84,7 +83,6 @@ var _file_lbl: Label
 var _prev_btn: Button
 var _next_btn: Button
 var _count_lbl: Label
-var _note_lbl: Label
 var _trigger_lbl: Label
 var _why_lbl: Label
 var _ops_flow: HFlowContainer
@@ -227,16 +225,13 @@ func _build_game_page() -> Control:
 	page.add_child(_build_file_row())
 
 	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(PAGE_W, 200)
+	scroll.custom_minimum_size = Vector2(PAGE_W, TEXT_H)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var text_col: VBoxContainer = VBoxContainer.new()
 	text_col.add_theme_constant_override("separation", 6)
-	_note_lbl = _wrapped(FS_BODY, true, PAGE_W - 30.0)
-	_note_lbl.add_theme_color_override("font_color", NOTE)
-	_note_lbl.text = BST_NOTE
 	_trigger_lbl = _wrapped(FS_BODY, true, PAGE_W - 30.0)
 	_why_lbl = _wrapped(FS_BODY, false, PAGE_W - 30.0)
-	for lbl: Label in [_note_lbl, _trigger_lbl, _why_lbl]:
+	for lbl: Label in [_trigger_lbl, _why_lbl]:
 		text_col.add_child(lbl)
 	scroll.add_child(text_col)
 	page.add_child(scroll)
@@ -244,7 +239,7 @@ func _build_game_page() -> Control:
 	_ops_flow = HFlowContainer.new()
 	_ops_flow.add_theme_constant_override("h_separation", 10)
 	_ops_flow.add_theme_constant_override("v_separation", 8)
-	_ops_flow.custom_minimum_size = Vector2(PAGE_W, 104) # two rows of chips reserved
+	_ops_flow.custom_minimum_size = Vector2(PAGE_W, 52) # one row of chips; measured: every entry fits one row
 	page.add_child(_ops_flow)
 
 	_code = _build_code_edit()
@@ -284,7 +279,7 @@ func _build_code_edit() -> CodeEdit:
 	c.highlight_current_line = false
 	c.minimap_draw = false
 	c.gutters_draw_line_numbers = false
-	c.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	c.wrap_mode = TextEdit.LINE_WRAPPING_NONE # long lines scroll sideways, so no statement breaks in two
 	c.custom_minimum_size = Vector2(PAGE_W, 200)
 	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# gutter 0 shows the real file line numbers (the catalog gives first_line)
@@ -503,12 +498,11 @@ func _step_entry(delta: int) -> void:
 func _show_entry() -> void:
 	var kind_id: String = KINDS[_kind_index]["id"]
 	var entries: Array[Dictionary] = _entries_for(kind_id)
-	_note_lbl.visible = kind_id == "bst"
 	_prev_btn.disabled = entries.size() < 2
 	_next_btn.disabled = entries.size() < 2
 	if entries.is_empty():
 		_count_lbl.text = "0 of 0"
-		_title_lbl.text = KINDS[_kind_index]["name"]
+		_set_title(KINDS[_kind_index]["name"])
 		_file_lbl.text = ""
 		_trigger_lbl.text = "No example for this structure yet."
 		_why_lbl.text = ""
@@ -517,12 +511,21 @@ func _show_entry() -> void:
 		return
 	var e: Dictionary = entries[_entry_index]
 	_count_lbl.text = "%d of %d" % [_entry_index + 1, entries.size()]
-	_title_lbl.text = e["title"]
+	_set_title(e["title"])
 	_file_lbl.text = "%s:%d-%d" % [e["file"], e["first_line"], e["last_line"]]
 	_trigger_lbl.text = e["trigger"]
 	_why_lbl.text = e["why"]
 	_set_ops(e["ops"])
 	_set_code(e["code"], e["first_line"], e["focus_lines"])
+
+
+## Big title; a long title gets the smaller size so it stays on one line.
+func _set_title(text: String) -> void:
+	_title_lbl.text = text
+	var size: int = FS_TITLE
+	if KantoTheme.font_read_bold().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > PAGE_W:
+		size = FS_TITLE_SMALL
+	_title_lbl.add_theme_font_size_override("font_size", size)
 
 
 ## One chip per operation: its name and its Big-O.
