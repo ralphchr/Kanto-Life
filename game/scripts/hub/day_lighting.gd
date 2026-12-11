@@ -34,8 +34,10 @@ const SHADOW_TINT: Color = Color(0.5, 0.52, 0.9)
 
 var _lamps: Array[OmniLight3D] = []
 var _lamps_ready: bool = false
+var _lamps_on: bool = false
 var _weather_tint: float = 0.0
 var _last_t: float = 0.375
+var _player: Node3D = null
 
 
 func set_weather_tint(amount: float) -> void:
@@ -129,7 +131,7 @@ func apply_time_of_day(t: float) -> void:
 		sun_light.rotation_degrees.x = pitch
 		sun_light.rotation_degrees.y = yaw
 		sun_light.shadow_opacity = shadow_amount
-		sun_light.shadow_enabled = shadow_amount > 0.01
+		sun_light.shadow_enabled = UiSettings.shadows and shadow_amount > 0.01
 
 	if world_env != null and world_env.environment != null:
 		var day_factor: float = 1.0 - smoothstep(17.5, 20.0, hour) if hour >= 12.0 else smoothstep(5.0, 6.5, hour)
@@ -161,8 +163,18 @@ func apply_time_of_day(t: float) -> void:
 			street_dressing.call("set_sunset_or_night", lamps_on)
 
 
-## The three poste lamps throw soft shadows of people and props once they are lit.
+func refresh_quality() -> void:
+	_light_lamp_shadows(_lamps_on)
+
+
+func update_nearest_lamp_shadow() -> void:
+	if _lamps_on and UiSettings.shadows and UiSettings.graphics_quality == 1:
+		_light_lamp_shadows(true)
+
+
+## High: all 3 poste lamps cast shadows. Medium: only the nearest lamp. Low: none.
 func _light_lamp_shadows(on: bool) -> void:
+	_lamps_on = on
 	if not _lamps_ready and street_dressing != null:
 		for child: Node in street_dressing.get_children():
 			var lamp: OmniLight3D = child as OmniLight3D
@@ -170,7 +182,29 @@ func _light_lamp_shadows(on: bool) -> void:
 				lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 				lamp.shadow_bias = 0.05
 				lamp.shadow_blur = 1.5
+				lamp.distance_fade_enabled = true
+				lamp.distance_fade_begin = 28.0
+				lamp.distance_fade_shadow = 24.0
+				lamp.distance_fade_length = 8.0
 				_lamps.append(lamp)
 		_lamps_ready = street_dressing.get_child_count() > 0
+	if _player == null and get_parent() != null:
+		_player = get_parent().get_node_or_null("Player") as Node3D
+	if not on or not UiSettings.shadows or UiSettings.graphics_quality <= 0:
+		for lamp: OmniLight3D in _lamps:
+			lamp.shadow_enabled = false
+		return
+	if UiSettings.graphics_quality == 1:
+		var px: float = _player.global_position.x if _player != null else 0.0
+		var best: OmniLight3D = null
+		var best_dist: float = INF
+		for lamp: OmniLight3D in _lamps:
+			var d: float = absf(lamp.global_position.x - px)
+			if d < best_dist:
+				best_dist = d
+				best = lamp
+		for lamp: OmniLight3D in _lamps:
+			lamp.shadow_enabled = (lamp == best)
+		return
 	for lamp: OmniLight3D in _lamps:
-		lamp.shadow_enabled = on
+		lamp.shadow_enabled = true
