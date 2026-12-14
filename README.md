@@ -19,6 +19,7 @@ It is December 18, 9:00 AM. You leave the house with ₱50 and 10 pogs. There ar
 - **Chalk court (Patintero):** play Attacker or Defender on a 7 × 13 grid. A round lasts 90 seconds.
 - **Aling Nena's Sari-Sari Store:** line up in the *pila* (kids may *singit* in front of you) and buy candy, ice candy, softdrinks, slammers and blind packs.
 - **Bunot-Bunot board:** pay ₱5 to pull a slot from 1 to 30. It is the only way to get the 2 legendary pogs.
+- **Tambayan bench:** sit down and watch the street pass in time-lapse; press any key to stand back up.
 - **Curfew:** at 10:00 PM Mom walks down the street and takes you home. The next morning starts fresh.
 
 <div align="center">
@@ -102,7 +103,8 @@ To see them run, type `A`, `D`, `T` in order on the title screen. That opens the
 |---|---|
 | `W A S D` or arrow keys | Walk, move through menus |
 | `E` | Talk, interact, enter an activity |
-| `Esc` | Close an overlay or pause |
+| `J` / `I` / `M` | Open Pog Album, Bag, or Street Map |
+| `Esc` | Close an overlay or open Pause Menu |
 
 ## Build and run
 
@@ -116,7 +118,7 @@ scons tests -j8             # builds the test runner
 ./bin/tests                 # runs the tests (Windows: .\bin\tests.exe)
 ```
 
-Then open `game/project.godot` in Godot and press Run. On Windows, close Godot before rebuilding, since it locks the DLL.
+Then open `game/project.godot` in Godot and press Run. On Windows, close Godot before rebuilding, since it locks the DLL. Launch with `-- perf` to show the developer frame-time overlay.
 
 ## Docs
 
