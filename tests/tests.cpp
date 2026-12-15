@@ -1333,6 +1333,20 @@ static void test_patintero_payout() {
           "Patintero fourth win pays nothing");
 }
 
+static void test_finalization_invariants() {
+    kanto::GameState gs;
+    CHECK(gs.pesos() == 50, "New game starts with P50");
+    CHECK(gs.bag().size() == 10, "New game starts with 10 pogs in bag");
+    CHECK(gs.album().count() == 6, "New game starts with 6 album designs");
+    CHECK(gs.minute_of_day() == 9 * 60, "New game starts at 9:00 AM");
+    CHECK(gs.day() == 1, "New game starts on day 1");
+
+    kanto::PogsMatchState reset_state{};
+    CHECK(reset_state.slam_count == 0, "Reset Pogs match has zero slams");
+    CHECK(reset_state.player_won_count == 0 && reset_state.opponent_won_count == 0,
+          "Reset Pogs match awards no pogs");
+}
+
 int main() {
     test_hash_table();
     test_heap();
@@ -1359,6 +1373,7 @@ int main() {
     test_rain_schedule();
     test_pogs_loot();
     test_bunot_rules();
+    test_finalization_invariants();
 
     std::printf("\nSummary: %d passed, %d failed\n",
                 g_tests_passed, g_tests_failed);
