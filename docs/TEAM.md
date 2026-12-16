@@ -24,10 +24,10 @@ You walk one street (the "kanto"). Four places on it open four activities:
 
 | Activity | The screen | The rules and the code behind it |
 |---|---|---|
-| **Pogs** | done | done (C++ rules, 3D stack, album). Ralph polishes it. |
-| **Patintero** | done (view only, no rules) | **Alyanna** |
-| **Sari-Sari Store** | done (view only, no rules) | **Kevin** writes the rules, then connects them (see tasks/kevin.md) |
-| **Bunot-Bunot** | done (view only, no rules) | **Yesha** |
+| **Pogs** | done | done (C++ rules, 3D stack, album) — **Ralph** |
+| **Patintero** | done | done (C++ rules, AI, court integration) — **Alyanna** |
+| **Sari-Sari Store** | done | done (C++ rules, shelf, pila queue, cart undo) — **Kevin** |
+| **Bunot-Bunot** | done | done (C++ rules, 30-slot board, prizes) — **Yesha** |
 
 All four share one wallet, one bag of pogs and one clock. That shared state is `GameState` (C++).
 The full game design is in [BRIEF.md](BRIEF.md). If a feature is not in the brief, it is not in the game.
@@ -42,11 +42,11 @@ Nobody may use the C++ standard containers for these jobs (see "Rules" below).
 | Vector | `src/adt/vector.h` | done | Ralph | the Pogs bag, histories |
 | Stack | `src/adt/stack.h` | done | Ralph | the Pogs pile (pop, roll, restack), the store cart undo |
 | BST, then AVL | `src/adt/bst.h`, `avl.h` | done | Ralph | the Pog album, sorted by design number |
-| Fixed Array and Grid | `src/adt/fixed_array.h` | **to do** | Alyanna | the Patintero court grid, the Bunot-Bunot board |
-| Hash Table | `src/adt/hash_table.h` | **to do** | Yesha | store catalog, inventory, Bunot-Bunot prizes |
-| Heap | `src/adt/heap.h` | **to do** | Yesha | the event scheduler (what happens at dawn, who joins the line) |
-| Deque | `src/adt/deque.h` | **to do** | Kevin | the store line (people join the back, a cutter goes to the front) |
-| Circular linked list | `src/adt/dll.h` | **to do** | Kevin | flipping through the store shelves left and right |
+| Fixed Array and Grid | `src/adt/fixed_array.h` | done | Alyanna | the Patintero court grid, the Bunot-Bunot board |
+| Hash Table | `src/adt/hash_table.h` | done | Yesha | store catalog, inventory, Bunot-Bunot prizes |
+| Heap | `src/adt/heap.h` | done | Yesha | the event scheduler (what happens at dawn, who joins the line) |
+| Deque | `src/adt/deque.h` | done | Kevin | the store line (people join the back, a cutter goes to the front) |
+| Circular linked list | `src/adt/dll.h` | done | Kevin | flipping through the store shelves left and right |
 
 ## Order of work
 
