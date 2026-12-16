@@ -175,7 +175,8 @@ static func apply_graphics(tree: SceneTree = null) -> void:
 			sun.shadow_enabled = shadows
 		var we: WorldEnvironment = cur.get_node_or_null("WorldEnvironment") as WorldEnvironment
 		if we != null and we.environment != null:
-			we.environment.ssao_enabled = (graphics_quality >= 2)
+			var supports_ssao: bool = RenderingServer.get_current_rendering_method() != "mobile"
+			we.environment.ssao_enabled = supports_ssao and (graphics_quality >= 2)
 			we.environment.glow_enabled = true
 		var dl: Node = cur.get_node_or_null("DayLighting")
 		if dl != null and dl.has_method("refresh_quality"):

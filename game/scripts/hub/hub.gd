@@ -152,7 +152,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				return
 	if not _in_activity and event.is_action_pressed("interact") and _current_spot != null:
-		print("Enter spot: %s" % _current_spot.spot_id)
 		activity_requested.emit(_current_spot.spot_id)
 		_handle_spot(_current_spot.spot_id)
 
