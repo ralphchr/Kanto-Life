@@ -1679,6 +1679,7 @@ func _play_won_reveals(p_won: PackedInt32Array) -> void:
 func _run_one_reveal(pog_id: int, is_new: bool, dup_count: int) -> void:
 	var info: Dictionary = _session.call("get_design_info", pog_id)
 	var rev: PogReveal = POG_REVEAL_SCENE.instantiate() as PogReveal
+	rev.z_index = 100  # above the "How to play" button (z 50)
 	add_child(rev)
 	rev.show_card(
 		pog_id,
