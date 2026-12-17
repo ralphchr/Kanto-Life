@@ -99,5 +99,31 @@ int main() {
         if (a) ++cut_count;
     }
     assert(cut_count > 0 && cut_count < 100);
+    // Pila clock: kids arrive and wait (never more than 3), get served, and buy from the shared stock.
+    GameState gs3;
+    StoreRules pila(gs3, 5u);
+    int stock_before = 0, cuts = 0, longest = 0;
+    for (int i = 0; i < kStoreProductCount; ++i) {
+        StoreItem it;
+        assert(pila.get_item(make_store_item(static_cast<StoreProduct>(i)).id, it));
+        stock_before += it.stock;
+    }
+    for (int i = 0; i < 1200; ++i) {  // 120 simulated seconds
+        const PilaEvents e = pila.step_pila(0.1);
+        if (e.cut) ++cuts;
+        if (pila.line_size() > longest) longest = pila.line_size();
+        assert(pila.line_size() <= 3);
+    }
+    int npc_sales = 0, stock_after = 0;
+    for (int i = 0; i < pila.history().size(); ++i)
+        if (pila.history()[i].npc) ++npc_sales;
+    for (int i = 0; i < kStoreProductCount; ++i) {
+        StoreItem it;
+        assert(pila.get_item(make_store_item(static_cast<StoreProduct>(i)).id, it));
+        stock_after += it.stock;
+    }
+    assert(npc_sales >= 10 && stock_before - stock_after == npc_sales);
+    assert(cuts > 0 && longest >= 2);
+    assert(!pila.step_pila(-1.0).changed);
     std::puts("STORE RULES TESTS PASSED");
 }

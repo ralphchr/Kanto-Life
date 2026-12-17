@@ -80,6 +80,12 @@ struct StoreTransaction {
     bool npc = false;
 };
 
+// What changed in the pila during one step_pila call (the screen redraws and shows a bubble).
+struct PilaEvents {
+    bool changed = false;  // someone arrived or was served
+    bool cut = false;      // the arriving kid singit to the front
+};
+
 // Temporary catalog storage is a fixed 7-element array until Yesha's
 // HashTable<std::string, StoreItem> is available. No STL containers are used.
 // This class is pure C++ and never includes Godot headers.
@@ -94,6 +100,9 @@ class StoreRules {
     Vector<int> last_pack_pogs_;
     std::mt19937 rng_;
     int last_restock_day_;
+    double arrival_timer_ = 0.0;
+    double next_arrival_s_ = 4.0;
+    double serve_timer_ = 0.0;
 
     int find_index(const std::string& id) const;
     int reserved_count(int index) const;
@@ -139,6 +148,9 @@ public:
     StoreCustomer customer_at(int index) const;
     // O(1): returns chronological purchase records.
     const Vector<StoreTransaction>& history() const;
+    // O(1) amortized: runs the pila clock. A kid arrives every 1.5-3.5 s while fewer than 3 wait (20% singit),
+    // and the front kid is served every 2 s, buying one in-stock item from the shared stock.
+    PilaEvents step_pila(double dt_seconds);
 };
 
 } // namespace kanto

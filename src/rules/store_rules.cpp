@@ -225,4 +225,41 @@ int StoreRules::line_size() const { return line_.size(); }
 StoreCustomer StoreRules::customer_at(int index) const { return line_.at(index); }
 const Vector<StoreTransaction>& StoreRules::history() const { return history_; }
 
+PilaEvents StoreRules::step_pila(double dt_seconds) {
+    PilaEvents events;
+    if (!(dt_seconds > 0.0)) return events;  // also rejects NaN
+    // Serve the front kid every 2 seconds.
+    if (line_.empty()) {
+        serve_timer_ = 0.0;
+    } else {
+        serve_timer_ += dt_seconds;
+        if (serve_timer_ >= 2.0) {
+            serve_timer_ -= 2.0;
+            int in_stock[5];  // Candy..BlindPack: the kids never buy the slammers
+            int count = 0;
+            for (int i = 0; i < 5; ++i)
+                if (catalog_[i].stock > 0) in_stock[count++] = i;
+            if (count > 0) {
+                std::uniform_int_distribution<int> pick(0, count - 1);
+                std::string reason;
+                serve_next_customer(catalog_[in_stock[pick(rng_)]].id, reason);
+            } else {
+                line_.pop_front();  // nothing left to buy: the kid goes home
+            }
+            events.changed = true;
+        }
+    }
+    // A new kid arrives every 1.5-3.5 seconds while fewer than 3 are waiting.
+    arrival_timer_ += dt_seconds;
+    if (arrival_timer_ >= next_arrival_s_) {
+        arrival_timer_ = 0.0;
+        next_arrival_s_ = std::uniform_real_distribution<double>(1.5, 3.5)(rng_);
+        if (line_.size() < 3) {
+            events.cut = customer_arrives(std::uniform_int_distribution<int>(0, 3)(rng_));
+            events.changed = true;
+        }
+    }
+    return events;
+}
+
 } // namespace kanto

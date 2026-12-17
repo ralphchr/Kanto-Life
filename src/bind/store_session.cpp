@@ -36,6 +36,7 @@ void StoreSession::_bind_methods() {
     ClassDB::bind_method(D_METHOD("undo_last"), &StoreSession::undo_last);
     ClassDB::bind_method(D_METHOD("checkout"), &StoreSession::checkout);
     ClassDB::bind_method(D_METHOD("get_last_pack_names"), &StoreSession::get_last_pack_names);
+    ClassDB::bind_method(D_METHOD("step_pila", "dt_seconds"), &StoreSession::step_pila);
     ClassDB::bind_method(D_METHOD("sync_day"), &StoreSession::sync_day);
 }
 void StoreSession::bind_game_state(const Ref<KantoGameState>& state) {
@@ -126,6 +127,14 @@ Array StoreSession::get_last_pack_names() const {
     const auto& ids = rules_->last_pack_pogs();
     for (int i = 0; i < ids.size(); ++i) names.append(as_godot(kanto::get_pog_design(ids[i]).name));
     return names;
+}
+Dictionary StoreSession::step_pila(double dt_seconds) {
+    Dictionary result;
+    kanto::PilaEvents events;
+    if (rules_) events = rules_->step_pila(dt_seconds);
+    result["changed"] = events.changed;
+    result["cut"] = events.cut;
+    return result;
 }
 void StoreSession::sync_day() { if (rules_) rules_->sync_day(); }
 } // namespace godot

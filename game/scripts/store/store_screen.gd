@@ -34,6 +34,17 @@ func _refresh_all() -> void:
     _view.set_cart(_session.call("get_cart_lines"), int(_session.call("get_cart_total")))
     _view.set_pila(_session.call("get_pila"))
 
+## The pila moves while you shop: kids arrive (some singit), get served, and buy from the same stock.
+func _process(delta: float) -> void:
+    if _session == null or _view == null:
+        return
+    var pila: Dictionary = _session.call("step_pila", delta)
+    if not bool(pila.get("changed", false)):
+        return
+    _refresh_all()
+    if bool(pila.get("cut", false)):
+        _view.show_bubble(0, "Singit ako ha!")
+
 func _on_prev() -> void:
     _session.call("shelf_prev")
     _refresh_all()

@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/ref.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <memory>
 #include "kanto_game_state.h"
@@ -30,6 +31,7 @@ public:
     bool undo_last();
     String checkout();
     Array get_last_pack_names() const;  // names of the pogs the last checkout's blind packs gave
+    Dictionary step_pila(double dt_seconds);  // {changed, cut}: the screen calls this every frame
     void sync_day();
 };
 } // namespace godot
