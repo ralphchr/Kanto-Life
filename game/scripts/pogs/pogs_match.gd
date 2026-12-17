@@ -295,11 +295,11 @@ func _build_ui() -> void:
 	root.add_child(_title_label)
 
 	# Step tracker
-	_step_bet = _img("step_bet_done.png", Vector2(580, 169))
+	_step_bet = _img("step_bet_done.png", Vector2(580, 149))
 	root.add_child(_step_bet)
 	var dash1 := Label.new()
 	dash1.text = "---"
-	dash1.position = Vector2(721, 190)
+	dash1.position = Vector2(721, 170)
 	dash1.size = Vector2(52, 32)
 	dash1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dash1.add_theme_font_override("font", KantoTheme.font_read_bold())
@@ -307,11 +307,11 @@ func _build_ui() -> void:
 	dash1.add_theme_color_override("font_color", PVB_BROWN_SUB)
 	root.add_child(dash1)
 
-	_step_rps = _img("step_rps_now.png", Vector2(773, 169))
+	_step_rps = _img("step_rps_now.png", Vector2(773, 149))
 	root.add_child(_step_rps)
 	var dash2 := Label.new()
 	dash2.text = "---"
-	dash2.position = Vector2(1136, 190)
+	dash2.position = Vector2(1136, 170)
 	dash2.size = Vector2(53, 32)
 	dash2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dash2.add_theme_font_override("font", KantoTheme.font_read_bold())
@@ -319,7 +319,7 @@ func _build_ui() -> void:
 	dash2.add_theme_color_override("font_color", PVB_BROWN_SUB)
 	root.add_child(dash2)
 
-	_step_slam = _img("step_slam_todo.png", Vector2(1189, 169))
+	_step_slam = _img("step_slam_todo.png", Vector2(1189, 149))
 	root.add_child(_step_slam)
 
 	# Left & Right Score Cards
@@ -966,8 +966,8 @@ func _build_slam(parent: Control) -> void:
 	_power_row.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_power_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slam_panel.add_child(_power_row)
-	_power_row.add_child(_img("label_power.png", Vector2(564, 844)))
-	_power_track = _make_track(Vector2(744, 858))
+	_power_row.add_child(_img("label_power.png", Vector2(564, 838)))
+	_power_track = _make_track(Vector2(744, 852))
 	_power_row.add_child(_power_track)
 	_sweet_spot_rect = _make_zone("zone_power.png")
 	_power_track.add_child(_sweet_spot_rect)
@@ -976,7 +976,7 @@ func _build_slam(parent: Control) -> void:
 	_power_track.add_child(_power_needle)
 	var power_hint := Label.new()
 	power_hint.text = "stop the needle inside the gold sweet spot"
-	power_hint.position = Vector2(744, 902)
+	power_hint.position = Vector2(744, 894)
 	power_hint.size = Vector2(705, 27)
 	power_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	power_hint.add_theme_font_override("font", KantoTheme.font_read())
@@ -985,7 +985,7 @@ func _build_slam(parent: Control) -> void:
 	_power_row.add_child(power_hint)
 
 	_slam_button = TextureButton.new()
-	_slam_button.position = Vector2(835, 931)
+	_slam_button.position = Vector2(835, 937)
 	_slam_button.size = Vector2(412, 111)
 	_slam_button.stretch_mode = TextureButton.STRETCH_KEEP
 	_slam_button.focus_mode = Control.FOCUS_ALL

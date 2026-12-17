@@ -37,16 +37,16 @@ static func open_for(host: Control, id: StringName) -> TutorialOverlay:
 
 ## Adds the "How to play" button to `host` (top right, `right_margin` px in from the edge) and opens the card
 ## the first time this game is opened. Does nothing for a game with no text.
-static func attach(host: Control, id: StringName, right_margin: float = 24.0, top_margin: float = 20.0) -> void:
+static func attach(host: Control, id: StringName, right_margin: float = 24.0, top_margin: float = 20.0, width: float = 310.0) -> void:
 	if not TutorialTexts.has_game(id):
 		return
 	var b: Button = Button.new()
 	b.text = TutorialTexts.button_text(id)
 	b.theme_type_variation = &"BigTeal"
 	b.add_theme_font_size_override("font_size", TEXT_SIZE)
-	b.custom_minimum_size = Vector2(310, 68)
+	b.custom_minimum_size = Vector2(width, 68)
 	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	b.offset_left = -right_margin - 310.0
+	b.offset_left = -right_margin - width
 	b.offset_right = -right_margin
 	b.offset_top = top_margin
 	b.offset_bottom = top_margin + 68.0
