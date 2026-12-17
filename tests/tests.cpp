@@ -189,7 +189,10 @@ static void test_event_scheduler() {
     CHECK(fired.size() == 1 && fired[0].number == 7 && state.drain_events().empty(),
           "GameState drains due events exactly once");
     state.opponent_bag(kanto::OpponentId::Buboy).clear();
+    CHECK(state.patintero_wins_left() == 3, "Patintero shows 3 paid wins left before any win");
     for (int i = 0; i < 3; ++i) state.record_patintero_win();
+    CHECK(state.patintero_wins_left() == 0 && !state.can_pay_patintero(),
+          "Patintero shows 0 paid wins left after 3 wins");
     state.schedule(kanto::EventKind::Dawn, 1.0);
     state.advance_time(2.0f);
     CHECK(state.day() == 2 && state.opponent_bag(kanto::OpponentId::Buboy).size() == 3 &&
@@ -670,6 +673,16 @@ static void test_pogs_loot() {
         }
     }
     CHECK(pack_ok, "roll_blind_pack always produces 3 valid pog ids");
+
+    bool no_legendary = true;
+    for (int i = 0; i < 5000; ++i) {
+        int pack[3]{};
+        kanto::roll_blind_pack(rng, pack);
+        for (int j = 0; j < 3; ++j) {
+            if (kanto::get_pog_design(pack[j]).rarity == kanto::PogRarity::Legendary) no_legendary = false;
+        }
+    }
+    CHECK(no_legendary, "roll_blind_pack never gives a legendary (Bunot-Bunot is the only source)");
 
     std::mt19937 rng_a(42);
     std::mt19937 rng_b(42);

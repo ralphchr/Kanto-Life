@@ -441,6 +441,10 @@ bool GameState::can_pay_patintero() const {
     return patintero_wins_today_ < 3;
 }
 
+int GameState::patintero_wins_left() const {
+    return patintero_wins_today_ < 3 ? 3 - patintero_wins_today_ : 0;
+}
+
 void GameState::record_patintero_win() {
     ++patintero_wins_today_;
 }

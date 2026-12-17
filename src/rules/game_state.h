@@ -98,6 +98,7 @@ public:
     Vector<Event> drain_events();
 
     bool can_pay_patintero() const;    // fewer than 3 paid wins today
+    int patintero_wins_left() const;   // paid wins still available today (3 at dawn, 0 when tired)
     void record_patintero_win();
 
     // O(1): shares the current Bunot board across screen visits.

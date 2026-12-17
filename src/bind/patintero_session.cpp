@@ -168,12 +168,7 @@ bool PatinteroSession::can_pay_today() const {
 
 int PatinteroSession::current_wins_left() const {
     if (game_state_.is_valid()) {
-        if (!game_state_->raw().can_pay_patintero()) {
-            return 0;
-        }
-        // Once Member A adds GameState::patintero_wins_left(), return that directly.
-        int est = 3 - integrated_session_paid_wins_;
-        return est > 0 ? est : 1;
+        return game_state_->raw().patintero_wins_left();
     }
     int left = 3 - fake_wins_today_;
     return left > 0 ? left : 0;
