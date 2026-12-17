@@ -23,6 +23,7 @@ func _ready() -> void:
 	dim.color = Color(0.08, 0.03, 0.1, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
+	PanelAnim.pop_in(self)
 
 	# Draw order: paper first, then the ribbon title, then the board, then the parol pins & tags
 	_add_picture(XmasUiArt.map_page(), 336, 135)
@@ -163,5 +164,8 @@ func _add_tex(path: String, x: int, y: int) -> TextureRect:
 
 
 func close() -> void:
+	if has_meta(&"closing"):
+		return
 	SoundBank.play_sfx(&"ui_close", self)
+	await PanelAnim.pop_out(self)
 	closed.emit()

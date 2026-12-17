@@ -48,6 +48,15 @@ func get_button(id: StringName) -> BaseButton:
 	return _buttons.get(id) as BaseButton
 
 
+## One scale tween per button: a new one replaces the running one, so quick hover/click changes never fight.
+func _scale_to(btn: Control, target: float, time: float, trans: Tween.TransitionType) -> void:
+	if btn.has_meta(&"scale_tween"):
+		(btn.get_meta(&"scale_tween") as Tween).kill()
+	var tw: Tween = btn.create_tween()
+	tw.tween_property(btn, "scale", Vector2(target, target), time).set_trans(trans).set_ease(Tween.EASE_OUT)
+	btn.set_meta(&"scale_tween", tw)
+
+
 func _add_btn(id: StringName, png_name: String, on_press: Callable) -> TextureButton:
 	var tex: Texture2D = load(ASSET_DIR + png_name) as Texture2D
 	var btn: TextureButton = TextureButton.new()
@@ -65,13 +74,14 @@ func _add_btn(id: StringName, png_name: String, on_press: Callable) -> TextureBu
 		btn.pivot_offset = btn.size * 0.5)
 	btn.mouse_entered.connect(func() -> void:
 		SoundBank.play_sfx(&"ui_hover", self)
-		btn.scale = Vector2(1.06, 1.06))
+		_scale_to(btn, 1.1, 0.1, Tween.TRANS_QUAD))
 	btn.mouse_exited.connect(func() -> void:
-		btn.scale = Vector2.ONE)
+		_scale_to(btn, 1.0, 0.12, Tween.TRANS_QUAD))
 	btn.button_down.connect(func() -> void:
-		btn.scale = Vector2(0.95, 0.95))
+		_scale_to(btn, 0.88, 0.06, Tween.TRANS_QUAD))
 	btn.button_up.connect(func() -> void:
-		btn.scale = Vector2(1.06, 1.06) if btn.is_hovered() else Vector2.ONE)
+		# springs past the hover size and settles
+		_scale_to(btn, 1.1 if btn.is_hovered() else 1.0, 0.28, Tween.TRANS_BACK))
 	btn.pressed.connect(func() -> void:
 		SoundBank.play_sfx(&"ui_click", self)
 		on_press.call())
