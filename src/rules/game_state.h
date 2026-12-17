@@ -55,6 +55,11 @@ public:
     void add_item(const std::string& item_id, int qty);
     bool use_item(const std::string& item_id);  // false if none
 
+    // Units the Sari-Sari Store sold today (to the player and to the pila), kept here so a saved game
+    // cannot refill the shelf. Cleared at dawn.
+    int store_sold_today(const std::string& item_id) const;
+    void add_store_sold(const std::string& item_id, int qty);
+
     // Playing bag & Pog album (AVL)
     Vector<int>& bag();
     const Vector<int>& bag() const;
@@ -115,6 +120,7 @@ private:
     BunotBoard bunot_board_;
     int pesos_ = 50;
     HashTable<std::string, int> items_;
+    HashTable<std::string, int> store_sold_;
     Vector<int> bag_;
     PogAlbum album_;
 

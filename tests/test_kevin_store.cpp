@@ -126,6 +126,24 @@ void test_store_rules() {
     assert(npc_sales >= 10 && stock_before - stock_after == npc_sales);
     assert(cuts > 0 && longest >= 2);
     assert(!pila.step_pila(-1.0).changed);
+
+    // Today's sales survive a save, so a loaded game cannot refill the shelf; dawn restocks.
+    GameState gs4;
+    gs4.earn(100);
+    {
+        StoreRules before_save(gs4, 9u);
+        std::string r;
+        assert(before_save.add_to_cart("candy", r) && before_save.add_to_cart("candy", r));
+        assert(before_save.checkout(r));
+    }
+    GameState loaded;
+    assert(loaded.import_state(gs4.export_state()));
+    StoreRules after_load(loaded, 9u);
+    StoreItem candy;
+    assert(after_load.get_item("candy", candy) && candy.stock == 28);
+    loaded.sleep_to_dawn();
+    after_load.sync_day();
+    assert(after_load.get_item("candy", candy) && candy.stock == 30);
     std::puts("STORE RULES TESTS PASSED");
 }
 

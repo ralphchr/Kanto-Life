@@ -239,6 +239,17 @@ bool GameState::use_item(const std::string& item_id) {
     return true;
 }
 
+int GameState::store_sold_today(const std::string& item_id) const {
+    int sold = 0;
+    store_sold_.get(item_id, sold);
+    return sold;
+}
+
+void GameState::add_store_sold(const std::string& item_id, int qty) {
+    if (qty <= 0) return;
+    store_sold_.put(item_id, store_sold_today(item_id) + qty);
+}
+
 Vector<int>& GameState::bag() {
     return bag_;
 }
@@ -424,6 +435,7 @@ void GameState::begin_day() {
     curfew_triggered_today_ = false;
     curfew_pending_ = false;
     patintero_wins_today_ = 0;
+    store_sold_.clear();  // the store restocks at dawn
 
     // NPC kids below their minimum stake get +3 commons at dawn (BRIEF §4).
     for (int idx = 0; idx < kOpponentCount; ++idx) {
@@ -466,6 +478,7 @@ SaveData GameState::export_state() const {
     data.bag = bag_;
     album_.in_order([&](int id) { data.album.push_back(id); });
     items_.for_each([&](const std::string& id, int qty) { data.items.push_back({id, qty}); });
+    store_sold_.for_each([&](const std::string& id, int qty) { data.store_sold.push_back({id, qty}); });
     for (int i = 0; i < kOpponentCount; ++i) data.opponent_bags[i] = opponent_bags_[i];
     data.betting_history = betting_history_;
     for (int i = 0; i < 2; ++i) data.buffs[i] = buffs_[i];
@@ -508,6 +521,11 @@ bool GameState::import_state(const SaveData& data) {
         const SavedItem& item = data.items[i];
         if (item.id.empty() || item.qty <= 0 || candidate.items_.contains(item.id)) return false;
         candidate.items_.put(item.id, item.qty);
+    }
+    for (int i = 0; i < data.store_sold.size(); ++i) {
+        const SavedItem& sold = data.store_sold[i];
+        if (sold.id.empty() || sold.qty <= 0 || candidate.store_sold_.contains(sold.id)) return false;
+        candidate.store_sold_.put(sold.id, sold.qty);
     }
     for (int i = 0; i < kOpponentCount; ++i) {
         candidate.opponent_bags_[i].clear();

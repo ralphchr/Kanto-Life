@@ -45,9 +45,9 @@ const SPECS: Array[Dictionary] = [
 		"ops": [["push", "O(1) amortized"], ["pop", "O(1)"], ["empty", "O(1)"], ["size", "O(1)"], ["clear", "O(1)"]],
 	},
 	{
-		"adt": "deque", "title": "Cutting the store line (not in play yet)",
-		"trigger": "The Sari-Sari Store draws its pila (waiting line) from this Deque every time the screen refreshes. The rule that adds customers, where a cutter goes to the front, and the rule that serves the first one are written and tested, but nothing in the game calls them yet, so the line on screen stays empty for now.",
-		"file": "src/rules/store_rules.cpp", "anchor": "void StoreRules::customer_arrives(int variant, bool cuts) {", "count": 23,
+		"adt": "deque", "title": "Cutting the store line",
+		"trigger": "While you shop in the Sari-Sari Store, a new kid joins the pila every few seconds and the kid at the front is served every 2 seconds. One arrival in five singit and jumps to the front of this Deque. A served kid buys from the same stock you are shopping from.",
+		"file": "src/rules/store_rules.cpp", "anchor": "void StoreRules::customer_arrives(int variant, bool cuts) {", "count": 24,
 		"focus": ["line_.push_front", "line_.push_back", "line_.pop_front", "line_.empty()"],
 		"why": "A normal customer joins at the back and the first customer is served from the front, like a queue. A line cutter (singit) has to join at the front, and a plain queue cannot do that. A Deque adds and removes at both ends in O(1).",
 		"ops": [["push_back", "O(1) amortized"], ["push_front", "O(1) amortized"], ["pop_front", "O(1)"], ["empty", "O(1)"]],

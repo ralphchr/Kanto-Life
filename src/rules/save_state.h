@@ -23,6 +23,7 @@ struct SaveData {
     Vector<int> bag;
     Vector<int> album;
     Vector<SavedItem> items;
+    Vector<SavedItem> store_sold;  // units sold today per store item id (older saves have none)
     Vector<int> opponent_bags[kOpponentCount];
     Vector<int> betting_history;
     bool buffs[2]{false, false};

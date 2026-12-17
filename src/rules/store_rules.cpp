@@ -62,6 +62,10 @@ StoreRules::StoreRules(GameState& state, unsigned seed)
         catalog_[i] = make_store_item(static_cast<StoreProduct>(i));
         sold_ever_[i] = catalog_[i].one_time && state_.item_count(catalog_[i].id) > 0;
         if (sold_ever_[i]) catalog_[i].stock = 0;
+        if (!catalog_[i].one_time) {  // a loaded game keeps today's sales, so the shelf is not refilled
+            const int left = catalog_[i].daily_stock - state_.store_sold_today(catalog_[i].id);
+            catalog_[i].stock = left > 0 ? left : 0;
+        }
     }
 }
 
@@ -153,6 +157,7 @@ bool StoreRules::checkout(std::string& reason) {
         if (amounts[i] == 0) continue;
         StoreItem& item = catalog_[i];
         item.stock -= amounts[i];
+        state_.add_store_sold(item.id, amounts[i]);
         if (item.one_time) sold_ever_[i] = true;
         if (i == static_cast<int>(StoreProduct::BlindPack)) {
             // A blind pack is opened on purchase: 3 pogs each, stamped in the album by add_pog.
@@ -216,6 +221,7 @@ bool StoreRules::serve_next_customer(const std::string& item_id, std::string& re
     // NPC can buy the last unit even if the player previously put it in a cart.
     line_.pop_front();
     --catalog_[idx].stock;
+    state_.add_store_sold(item_id, 1);
     if (catalog_[idx].one_time) sold_ever_[idx] = true;
     history_.push_back(StoreTransaction{item_id, 1, catalog_[idx].price, true});
     reason.clear();

@@ -266,6 +266,14 @@ Dictionary KantoGameState::export_save() const {
         items.push_back(item);
     }
     result["items"] = items;
+    Array store_sold;
+    for (int i = 0; i < data.store_sold.size(); ++i) {
+        Dictionary sold;
+        sold["id"] = String(data.store_sold[i].id.c_str());
+        sold["qty"] = data.store_sold[i].qty;
+        store_sold.push_back(sold);
+    }
+    result["store_sold"] = store_sold;
     Array opponents;
     for (int i = 0; i < kanto::kOpponentCount; ++i) opponents.push_back(save_ids(data.opponent_bags[i]));
     result["opponent_bags"] = opponents;
@@ -310,6 +318,20 @@ bool KantoGameState::import_save(const Dictionary& input) {
         const String id = entry["id"];
         item.id = id.utf8().get_data();
         data.items.push_back(item);
+    }
+    if (input.has("store_sold")) {  // absent in saves from before the store stock was saved
+        if (input["store_sold"].get_type() != Variant::ARRAY) return false;
+        const Array sold_list = input["store_sold"];
+        for (int i = 0; i < sold_list.size(); ++i) {
+            if (sold_list[i].get_type() != Variant::DICTIONARY) return false;
+            const Dictionary entry = sold_list[i];
+            kanto::SavedItem sold;
+            if (!entry.has("id") || entry["id"].get_type() != Variant::STRING ||
+                !read_int(entry.get("qty", Variant()), sold.qty)) return false;
+            const String id = entry["id"];
+            sold.id = id.utf8().get_data();
+            data.store_sold.push_back(sold);
+        }
     }
     const Array opponents = input["opponent_bags"];
     const Array buffs = input["buffs"];
