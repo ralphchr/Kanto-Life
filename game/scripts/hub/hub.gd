@@ -115,9 +115,11 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _hangout != null and event is InputEventKey and event.is_pressed() and not (event as InputEventKey).echo:
-		_stand_up()  # Escape still goes on to open the pause menu below; other keys only stand up
+		var wants_up: bool = event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel")
+		if wants_up:
+			_stand_up()  # Escape still goes on to open the pause menu below
 		if not event.is_action_pressed("ui_cancel"):
-			get_viewport().set_input_as_handled()
+			get_viewport().set_input_as_handled()  # other keys are ignored while seated
 			return
 	if event.is_action_pressed("ui_cancel") and _active_overlay != null:
 		for t: Node in get_tree().get_nodes_in_group(&"tutorial_overlay"):

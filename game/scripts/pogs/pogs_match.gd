@@ -825,7 +825,7 @@ func _build_rps(parent: Control) -> void:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var iw: float = float(tex.get_width()) if tex != null else 76.0
-		icon.position = Vector2((265.0 - iw) * 0.5, 26.0)
+		icon.position = Vector2((265.0 - iw) * 0.5, 14.0)
 		b.add_child(icon)
 
 		var keycap := _img(keys[i], Vector2(key_xs[i], -13))
@@ -833,7 +833,7 @@ func _build_rps(parent: Control) -> void:
 
 		var name_lbl := Label.new()
 		name_lbl.text = HAND_NAMES[i]
-		name_lbl.position = Vector2(0, 100)
+		name_lbl.position = Vector2(0, 90)
 		name_lbl.size = Vector2(265, 36)
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -844,8 +844,8 @@ func _build_rps(parent: Control) -> void:
 
 		var hint_lbl := Label.new()
 		hint_lbl.text = hints[i]
-		hint_lbl.position = Vector2(0, 141)
-		hint_lbl.size = Vector2(265, 26)
+		hint_lbl.position = Vector2(0, 126)
+		hint_lbl.size = Vector2(265, 40)
 		hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hint_lbl.add_theme_font_override("font", KantoTheme.font_read())
