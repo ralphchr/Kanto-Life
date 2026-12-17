@@ -370,7 +370,7 @@ func _build() -> void:
 	tag_label.text = "Line"
 	tag_label.theme_type_variation = &"OnDark"
 	tag.add_child(tag_label)
-	tag.position = Vector2(2, 0)
+	tag.position = Vector2(2, -74)
 	_pila.add_child(tag)
 
 	var shelf: PanelContainer = PanelContainer.new()
