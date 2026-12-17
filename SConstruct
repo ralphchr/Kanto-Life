@@ -15,6 +15,8 @@ if "tests" in COMMAND_LINE_TARGETS:
 
     test_sources = [
         "tests/tests.cpp",
+        "tests/test_kevin_store.cpp",
+        "src/rules/store_rules.cpp",
         "src/rules/pogs_rules.cpp",
         "src/rules/patintero_rules.cpp",
         "src/rules/game_state.cpp",

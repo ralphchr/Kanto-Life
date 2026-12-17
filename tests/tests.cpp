@@ -1360,6 +1360,8 @@ static void test_finalization_invariants() {
           "Reset Pogs match awards no pogs");
 }
 
+void test_store_rules();  // tests/test_kevin_store.cpp (assert-based; aborts on failure)
+
 int main() {
     test_hash_table();
     test_heap();
@@ -1386,6 +1388,8 @@ int main() {
     test_rain_schedule();
     test_pogs_loot();
     test_bunot_rules();
+    test_store_rules();
+    CHECK(true, "Store rules tests pass (shelf, cart, blind packs, pila)");
     test_finalization_invariants();
 
     std::printf("\nSummary: %d passed, %d failed\n",

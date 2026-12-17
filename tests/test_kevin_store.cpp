@@ -2,7 +2,8 @@
 #include <cassert>
 #include <cstdio>
 
-int main() {
+// Called from tests/tests.cpp. Build with -DSTORE_TEST_MAIN to run it on its own.
+void test_store_rules() {
     using namespace kanto;
     GameState gs;
     StoreRules store(gs, 123u);
@@ -127,3 +128,10 @@ int main() {
     assert(!pila.step_pila(-1.0).changed);
     std::puts("STORE RULES TESTS PASSED");
 }
+
+#ifdef STORE_TEST_MAIN
+int main() {
+    test_store_rules();
+    return 0;
+}
+#endif
