@@ -172,7 +172,8 @@ func play_out(kind: StringName) -> void:
 	_painter.kind = kind
 	_painter.center = iris_center
 	_painter.flash_step = -1
-	_banner.hide()
+	if _banner.visible:
+		await _hide_splash()
 	sfx.emit(&"transition_whoosh")
 	_painter.p = 1.0
 	await _run(1.0, 0.0, 0.14 if kind != &"fade" else 0.3)
@@ -206,6 +207,18 @@ func _run(from_p: float, to_p: float, time: float) -> void:
 		_painter.p = v
 		_painter.queue_redraw(), from_p, to_p, time).set_trans(Tween.TRANS_SINE if _painter.kind == &"fade" else Tween.TRANS_LINEAR)
 	await tw.finished
+
+
+## The ribbon leaves the way it came: it slides on to the right with an ease-in and fades, then resets.
+func _hide_splash() -> void:
+	var home: float = _banner.position.x
+	var tw: Tween = create_tween().set_parallel(true)
+	tw.tween_property(_banner, "position:x", home + 360.0, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(_banner, "modulate:a", 0.0, 0.2).set_delay(0.04)
+	await tw.finished
+	_banner.hide()
+	_banner.position.x = home
+	_banner.modulate.a = 1.0
 
 
 func _show_splash(text: String) -> void:
