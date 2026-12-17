@@ -77,9 +77,12 @@ int main() {
     assert(store.history()[n-1].id == "chichirya");
     assert(store.add_to_cart("blind_pack", why));
     int pesos = gs.pesos();
-    assert(!store.checkout(why) && why == "Blind pack rewards unavailable.");
-    assert(gs.pesos() == pesos);
-    assert(store.undo_last());
+    const int bag_before = gs.bag().size();
+    assert(store.checkout(why));
+    assert(gs.pesos() == pesos - 10);
+    assert(gs.bag().size() == bag_before + 3 && store.last_pack_pogs().size() == 3);
+    for (int i = 0; i < 3; ++i) assert(get_pog_design(store.last_pack_pogs()[i]).rarity != PogRarity::Legendary);
+    assert(gs.item_count("blind_pack") == 0);  // opened on purchase, not kept as an item
     gs.sleep_to_dawn();
     store.sync_day();
     assert(store.get_item("ice_candy", after) && after.stock == 6);

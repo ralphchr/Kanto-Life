@@ -23,15 +23,14 @@ inline int roll_design(PogRarity rarity, std::mt19937& rng) {
     return ids[dist(rng)];
 }
 
-// Fills out[3] with 3 random pog design ids: 70% common, 20% uncommon, 9% rare, 1% legendary.
+// Fills out[3] with 3 random pog design ids: 70% common, 20% uncommon, 10% rare.
+// Never legendary: Bunot-Bunot is the only source of the 2 legendaries (BRIEF section 5).
 inline void roll_blind_pack(std::mt19937& rng, int out[3]) {
     std::uniform_int_distribution<int> pct(0, 99);
     for (int i = 0; i < 3; ++i) {
         const int roll = pct(rng);
         PogRarity rarity = PogRarity::Common;
-        if (roll >= 99) {
-            rarity = PogRarity::Legendary;
-        } else if (roll >= 90) {
+        if (roll >= 90) {
             rarity = PogRarity::Rare;
         } else if (roll >= 70) {
             rarity = PogRarity::Uncommon;

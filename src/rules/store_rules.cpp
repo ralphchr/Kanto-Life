@@ -1,4 +1,5 @@
 #include "store_rules.h"
+#include "pogs_loot.h"
 
 namespace kanto {
 
@@ -140,11 +141,6 @@ bool StoreRules::checkout(std::string& reason) {
         if (amounts[i] > item.stock) { reason = "Sold out."; return false; }
         if (item.one_time && amounts[i] > 1) { reason = "Already in cart."; return false; }
     }
-    // Do not fabricate Pog IDs or silently charge for unimplemented loot.
-    if (amounts[static_cast<int>(StoreProduct::BlindPack)] > 0) {
-        reason = "Blind pack rewards unavailable.";
-        return false;
-    }
     if (state_.pesos() < cart_.cart_total()) {
         reason = "Not enough pesos."; return false;
     }
@@ -152,11 +148,24 @@ bool StoreRules::checkout(std::string& reason) {
     if (!state_.spend(cart_.cart_total())) {
         reason = "Not enough pesos."; return false;
     }
+    last_pack_pogs_.clear();
     for (int i = 0; i < kStoreProductCount; ++i) {
         if (amounts[i] == 0) continue;
         StoreItem& item = catalog_[i];
         item.stock -= amounts[i];
         if (item.one_time) sold_ever_[i] = true;
+        if (i == static_cast<int>(StoreProduct::BlindPack)) {
+            // A blind pack is opened on purchase: 3 pogs each, stamped in the album by add_pog.
+            for (int pack = 0; pack < amounts[i]; ++pack) {
+                int ids[3]{};
+                roll_blind_pack(rng_, ids);
+                for (int k = 0; k < 3; ++k) {
+                    state_.add_pog(ids[k]);
+                    last_pack_pogs_.push_back(ids[k]);
+                }
+            }
+            continue;
+        }
         state_.add_item(item.id, amounts[i]);
         if (i == static_cast<int>(StoreProduct::IceCandy))
             state_.set_buff(Buff::IceCandy, true);

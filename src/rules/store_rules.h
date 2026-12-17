@@ -91,6 +91,7 @@ class StoreRules {
     StoreCart cart_;
     Deque<StoreCustomer> line_;
     Vector<StoreTransaction> history_;
+    Vector<int> last_pack_pogs_;
     std::mt19937 rng_;
     int last_restock_day_;
 
@@ -118,8 +119,10 @@ public:
     int cart_size() const;
     // O(n): reads cart contents for display.
     Vector<StoreProduct> cart_items() const;
-    // O(n): validates all purchases, then applies them atomically for supported items.
+    // O(n): validates all purchases, then applies them atomically. Each blind pack adds 3 pogs to the bag.
     bool checkout(std::string& reason);
+    // O(1): the pog design ids opened by the last successful checkout (empty if it had no blind pack).
+    const Vector<int>& last_pack_pogs() const { return last_pack_pogs_; }
     // O(n): resets daily stock, keeping purchased one-time slammers unavailable.
     void restock();
     // O(n): restocks if GameState day advanced; call when reentering store.

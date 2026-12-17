@@ -59,6 +59,10 @@ func _on_buy() -> void:
     var error_text: String = str(_session.call("checkout"))
     if not error_text.is_empty():
         _view.show_error(error_text)
+    else:
+        var pack_names: Array = _session.call("get_last_pack_names")
+        if not pack_names.is_empty():
+            _view.show_error("Blind pack: " + ", ".join(pack_names) + "!")
     _refresh_all()
 
 func is_round_in_progress() -> bool:

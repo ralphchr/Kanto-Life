@@ -2,7 +2,9 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/char_string.hpp>
+#include <random>
 #include <string>
+#include "../rules/pogs_catalogue.h"
 
 namespace godot {
 namespace {
@@ -15,7 +17,7 @@ String item_hint(const std::string& id) {
     if (id == "candy") return "Sold by the piece.";
     if (id == "ice_candy") return "Patintero buff: run faster!";
     if (id == "softdrinks") return "Pogs buff: wider sweet spot.";
-    if (id == "blind_pack") return "Pog reward integration pending.";
+    if (id == "blind_pack") return "3 random pogs inside!";
     if (id == "slammer_bigat") return "Heavyweight slammer; one-time purchase.";
     if (id == "slammer_gilid") return "Wide-edge slammer; one-time purchase.";
     return "A salty snack.";
@@ -33,12 +35,13 @@ void StoreSession::_bind_methods() {
     ClassDB::bind_method(D_METHOD("add_to_cart", "item_id"), &StoreSession::add_to_cart);
     ClassDB::bind_method(D_METHOD("undo_last"), &StoreSession::undo_last);
     ClassDB::bind_method(D_METHOD("checkout"), &StoreSession::checkout);
+    ClassDB::bind_method(D_METHOD("get_last_pack_names"), &StoreSession::get_last_pack_names);
     ClassDB::bind_method(D_METHOD("sync_day"), &StoreSession::sync_day);
 }
 void StoreSession::bind_game_state(const Ref<KantoGameState>& state) {
     game_state_ = state;
     if (game_state_.is_valid()) {
-        rules_ = std::make_unique<kanto::StoreRules>(game_state_->raw());
+        rules_ = std::make_unique<kanto::StoreRules>(game_state_->raw(), std::random_device{}());  // fresh blind packs every game
     } else {
         rules_.reset();
     }
@@ -116,6 +119,13 @@ String StoreSession::checkout() {
     if (!rules_) return "Store is not initialized.";
     std::string reason;
     return rules_->checkout(reason) ? String() : as_godot(reason);
+}
+Array StoreSession::get_last_pack_names() const {
+    Array names;
+    if (!rules_) return names;
+    const auto& ids = rules_->last_pack_pogs();
+    for (int i = 0; i < ids.size(); ++i) names.append(as_godot(kanto::get_pog_design(ids[i]).name));
+    return names;
 }
 void StoreSession::sync_day() { if (rules_) rules_->sync_day(); }
 } // namespace godot

@@ -29,6 +29,7 @@ public:
     String add_to_cart(const String& id);
     bool undo_last();
     String checkout();
+    Array get_last_pack_names() const;  // names of the pogs the last checkout's blind packs gave
     void sync_day();
 };
 } // namespace godot
