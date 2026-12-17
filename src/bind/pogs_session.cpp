@@ -94,8 +94,8 @@ void PogsSession::setup_from_game_state(const Ref<KantoGameState>& p_game_state,
         gs.set_buff(kanto::Buff::Softdrinks, false);  // Consumed at match start (B-pogs.md).
     }
     state_.player_slammer = kanto::SlammerStats{
-        gs.item_count("bigat_slammer") > 0 ? 1 : 0,
-        gs.item_count("gilid_slammer") > 0 ? 1 : 0,
+        gs.item_count("slammer_bigat") > 0 ? 1 : 0,  // ids the store sells (store_rules.cpp)
+        gs.item_count("slammer_gilid") > 0 ? 1 : 0,
     };
     state_.opponent_slammer = opp.slammer;
 }
