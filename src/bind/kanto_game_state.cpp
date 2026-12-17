@@ -146,6 +146,7 @@ void KantoGameState::set_minute_of_day(int p_minute) {
 
 void KantoGameState::sleep_to_dawn() {
     state_.sleep_to_dawn();
+    state_.drain_events();  // nothing reads fired events, so they would pile up in every save
 }
 
 Dictionary KantoGameState::get_hud_summary() const {
