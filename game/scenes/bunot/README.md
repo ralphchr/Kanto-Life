@@ -20,9 +20,9 @@ choice still needs the hub connection described in `docs/tasks/ralph.md`.
 - `src/rules/bunot_rules.*`: validation, P5 ticket charge, shuffled papers,
   prize lookup through HashTable, reward delivery and board renewal.
 - `src/rules/bunot_board.h`: FixedArray board data owned by GameState.
-  Closing and reopening a screen shares the same board. Loading a saved game
-  restores the earned rewards and begins a fresh board; board data is not part
-  of the existing version-1 save format.
+  Closing and reopening a screen shares the same board. The board (paper
+  order, drawn papers and legendary order) is saved and restored on load;
+  saves from before this was added begin a fresh board.
 - Rewards use Ralph's shared `src/rules/pogs_loot.h` directly:
   `roll_blind_pack` for three-pog packs and `roll_design` for rare prizes.
   No temporary prize helpers are needed.
