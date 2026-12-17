@@ -47,9 +47,10 @@ BunotGame::BunotGame(GameState& state, unsigned seed)
             prizes_.put(number++, Prize{static_cast<PrizeKind>(kind)});
         }
     }
-    if (board_.board_number == 0) {
+    if (!board_.seeded) {  // once per game session; a loaded board keeps its layout but needs a fresh rng
+        board_.seeded = true;
         board_.rng.seed(seed);
-        new_board();
+        if (board_.board_number == 0) new_board();
     }
 }
 

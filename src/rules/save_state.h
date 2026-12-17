@@ -24,6 +24,10 @@ struct SaveData {
     Vector<int> album;
     Vector<SavedItem> items;
     Vector<SavedItem> store_sold;  // units sold today per store item id (older saves have none)
+    // Bunot-Bunot board: number 0 means "no board yet" (older saves, or the screen was never opened).
+    int bunot_board_number = 0;
+    Vector<int> bunot_numbers;  // the 30 papers, in slot order
+    Vector<int> bunot_removed;  // slot indexes already drawn
     Vector<int> opponent_bags[kOpponentCount];
     Vector<int> betting_history;
     bool buffs[2]{false, false};

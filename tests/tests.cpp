@@ -1362,6 +1362,35 @@ static void test_finalization_invariants() {
 
 void test_store_rules();  // tests/test_kevin_store.cpp (assert-based; aborts on failure)
 
+static void test_bunot_save() {
+    using namespace kanto;
+    GameState state;
+    state.earn(1000);
+    BunotGame game(state, 55u);
+    for (int slot : {3, 7, 29, 0}) game.draw(slot);
+    GameState loaded;
+    CHECK(loaded.import_state(state.export_state()), "A saved game with a half-drawn Bunot board loads");
+    BunotGame after(loaded, 99u);
+    bool same = after.board_number() == game.board_number();
+    for (int i = 0; i < BunotGame::kSlotCount; ++i) same = same && after.slot_removed(i) == game.slot_removed(i);
+    for (int k = 0; k < 6; ++k) same = same && after.prizes_left(static_cast<PrizeKind>(k)) == game.prizes_left(static_cast<PrizeKind>(k));
+    CHECK(same, "A loaded game keeps the Bunot board: same papers, same drawn slots");
+    CHECK(after.draw(3).error == DrawError::SlotAlreadyOpen && after.draw(5).ok,
+          "A loaded Bunot board keeps drawn papers closed and unopened ones playable");
+
+    SaveData bad = state.export_state();
+    bad.bunot_numbers[0] = bad.bunot_numbers[1];
+    GameState untouched;
+    CHECK(!untouched.import_state(bad) && untouched.pesos() == 50, "A Bunot board with repeated papers is rejected");
+    SaveData old_save = state.export_state();
+    old_save.bunot_board_number = 0;
+    old_save.bunot_numbers.clear();
+    old_save.bunot_removed.clear();
+    GameState fresh;
+    CHECK(fresh.import_state(old_save) && BunotGame(fresh, 1u).board_number() == 1,
+          "A save without a Bunot board loads and starts board 1");
+}
+
 int main() {
     test_hash_table();
     test_heap();
@@ -1388,6 +1417,7 @@ int main() {
     test_rain_schedule();
     test_pogs_loot();
     test_bunot_rules();
+    test_bunot_save();
     test_store_rules();
     CHECK(true, "Store rules tests pass (shelf, cart, blind packs, pila)");
     test_finalization_invariants();

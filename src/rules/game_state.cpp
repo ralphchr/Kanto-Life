@@ -479,6 +479,13 @@ SaveData GameState::export_state() const {
     album_.in_order([&](int id) { data.album.push_back(id); });
     items_.for_each([&](const std::string& id, int qty) { data.items.push_back({id, qty}); });
     store_sold_.for_each([&](const std::string& id, int qty) { data.store_sold.push_back({id, qty}); });
+    if (bunot_board_.board_number > 0) {
+        data.bunot_board_number = bunot_board_.board_number;
+        for (int i = 0; i < bunot_board_.numbers.size(); ++i) {
+            data.bunot_numbers.push_back(bunot_board_.numbers[i]);
+            if (bunot_board_.removed[i]) data.bunot_removed.push_back(i);
+        }
+    }
     for (int i = 0; i < kOpponentCount; ++i) data.opponent_bags[i] = opponent_bags_[i];
     data.betting_history = betting_history_;
     for (int i = 0; i < 2; ++i) data.buffs[i] = buffs_[i];
@@ -521,6 +528,28 @@ bool GameState::import_state(const SaveData& data) {
         const SavedItem& item = data.items[i];
         if (item.id.empty() || item.qty <= 0 || candidate.items_.contains(item.id)) return false;
         candidate.items_.put(item.id, item.qty);
+    }
+    if (data.bunot_board_number < 0 || (data.bunot_board_number == 0 &&
+            (data.bunot_numbers.size() > 0 || data.bunot_removed.size() > 0))) return false;
+    if (data.bunot_board_number > 0) {
+        BunotBoard& board = candidate.bunot_board_;
+        // The papers must be exactly 1..30, and at least one stays unopened (a full board is renewed at once).
+        if (data.bunot_numbers.size() != board.numbers.size() || data.bunot_removed.size() >= board.numbers.size()) return false;
+        board.removed.fill(false);
+        bool seen[31]{};
+        for (int i = 0; i < data.bunot_numbers.size(); ++i) {
+            const int n = data.bunot_numbers[i];
+            if (n < 1 || n > 30 || seen[n]) return false;
+            seen[n] = true;
+            board.numbers[i] = n;
+        }
+        for (int i = 0; i < data.bunot_removed.size(); ++i) {
+            const int slot = data.bunot_removed[i];
+            if (!board.removed.in_range(slot) || board.removed[slot]) return false;
+            board.removed[slot] = true;
+        }
+        board.board_number = data.bunot_board_number;
+        board.removed_count = data.bunot_removed.size();
     }
     for (int i = 0; i < data.store_sold.size(); ++i) {
         const SavedItem& sold = data.store_sold[i];

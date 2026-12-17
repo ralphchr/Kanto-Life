@@ -274,6 +274,11 @@ Dictionary KantoGameState::export_save() const {
         store_sold.push_back(sold);
     }
     result["store_sold"] = store_sold;
+    Dictionary bunot;
+    bunot["number"] = data.bunot_board_number;
+    bunot["numbers"] = save_ids(data.bunot_numbers);
+    bunot["removed"] = save_ids(data.bunot_removed);
+    result["bunot_board"] = bunot;
     Array opponents;
     for (int i = 0; i < kanto::kOpponentCount; ++i) opponents.push_back(save_ids(data.opponent_bags[i]));
     result["opponent_bags"] = opponents;
@@ -332,6 +337,13 @@ bool KantoGameState::import_save(const Dictionary& input) {
             sold.id = id.utf8().get_data();
             data.store_sold.push_back(sold);
         }
+    }
+    if (input.has("bunot_board")) {  // absent in saves from before the board was saved
+        if (input["bunot_board"].get_type() != Variant::DICTIONARY) return false;
+        const Dictionary bunot = input["bunot_board"];
+        if (!read_int(bunot.get("number", Variant()), data.bunot_board_number) ||
+            !read_ids(bunot.get("numbers", Variant()), data.bunot_numbers) ||
+            !read_ids(bunot.get("removed", Variant()), data.bunot_removed)) return false;
     }
     const Array opponents = input["opponent_bags"];
     const Array buffs = input["buffs"];
