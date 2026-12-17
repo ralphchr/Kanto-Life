@@ -23,6 +23,8 @@ void PogsSession::_bind_methods() {
                          &PogsSession::play_bato_bato_pik);
     ClassDB::bind_method(D_METHOD("get_sweet_spot_width"),
                          &PogsSession::get_sweet_spot_width);
+    ClassDB::bind_method(D_METHOD("get_player_slammer_kind"),
+                         &PogsSession::get_player_slammer_kind);
     ClassDB::bind_method(D_METHOD("player_slam", "aim_accuracy", "power_accuracy"),
                          &PogsSession::player_slam);
     ClassDB::bind_method(D_METHOD("opponent_slam"), &PogsSession::opponent_slam);
@@ -245,6 +247,12 @@ Dictionary PogsSession::play_bato_bato_pik(int p_player_hand) {
     d["player_hand"] = p_player_hand;
     d["opponent_hand"] = opp_hand_idx;
     return d;
+}
+
+String PogsSession::get_player_slammer_kind() const {
+    if (state_.player_slammer.bigat > 0) return "bigat";
+    if (state_.player_slammer.gilid > 0) return "gilid";
+    return "default";
 }
 
 double PogsSession::get_sweet_spot_width() const {

@@ -35,6 +35,7 @@ public:
     bool start_match(int p_n);
     Dictionary play_bato_bato_pik(int p_player_hand);
     double get_sweet_spot_width() const;
+    String get_player_slammer_kind() const;  // "bigat", "gilid" or "default": what the slam animation draws
     Dictionary player_slam(double p_aim_accuracy, double p_power_accuracy);
     Dictionary opponent_slam();
     PackedInt32Array get_stack_ids() const;

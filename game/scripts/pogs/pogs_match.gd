@@ -1569,7 +1569,7 @@ func _on_slam_button_pressed() -> void:
 		_phase = Phase.FLIP_ANIM
 		var stack_before: PackedInt32Array = _session.call("get_stack_ids")
 		var out: Dictionary = _session.call("player_slam", _locked_aim, power_acc)
-		_play_flip_animation(stack_before, out, _locked_aim, power_acc, &"default", true)
+		_play_flip_animation(stack_before, out, _locked_aim, power_acc, StringName(String(_session.call("get_player_slammer_kind"))), true)
 
 
 func _enter_opponent_turn() -> void:
