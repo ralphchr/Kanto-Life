@@ -1,6 +1,6 @@
 extends Control
 ## Main scene: title screen -> intro story -> hub. The title and story views stay view-only.
-## There is no save system yet, so Continue stays disabled.
+## Continue is enabled when user://save.json exists (SaveStore); the hub loads it.
 
 const ScreenFlow = preload("res://scripts/flow/screen_flow.gd")
 const TITLE_SCENE: PackedScene = preload("res://scenes/title/title.tscn")

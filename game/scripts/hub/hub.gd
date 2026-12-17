@@ -50,9 +50,10 @@ const BENCH_SEAT: Vector3 = Vector3(9.55, 0.0, -2.58)
 func _ready() -> void:
 	if ClassDB.class_exists(&"KantoGameState"):
 		_game_state = ClassDB.instantiate(&"KantoGameState")
+	var load_failed: bool = false
 	if _game_state != null and SaveStore.pending_load:
 		SaveStore.pending_load = false
-		SaveStore.load_into(_game_state)
+		load_failed = not SaveStore.load_into(_game_state)
 	if _game_state != null and int(_game_state.call("get_album_count")) >= 30:
 		_ending_played = true
 	if _game_state != null and ClassDB.class_exists(&"StoreSession"):
@@ -88,6 +89,8 @@ func _ready() -> void:
 		_day_lighting.call("apply_time_of_day", float(_game_state.call("get_time_of_day")))
 	UiSettings.load_and_apply.call_deferred(false, get_tree())
 	_refresh_hud()
+	if load_failed:
+		_hud.call_deferred("show_toast", "Your saved game could not be read, so this is a new game.", "", &"normal")  # the toast node is not in the tree yet
 	PerfOverlay.attach_if_requested(self)
 
 
