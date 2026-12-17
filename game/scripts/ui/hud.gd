@@ -37,7 +37,7 @@ var _last_album_count: int = -1
 
 static func build_base_label_settings() -> LabelSettings:
 	var ls: LabelSettings = LabelSettings.new()
-	ls.font = KantoTheme.font_read_bold()  # numbers and the clock use the readable face
+	ls.font = KantoTheme.font_ui()
 	ls.font_size = 54
 	ls.font_color = INK
 	ls.outline_size = OUTLINE_PX
