@@ -59,6 +59,7 @@ func _ready() -> void:
 	dim.color = Color(0.08, 0.03, 0.1, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
+	PanelAnim.pop_in(self)
 
 	# Draw order: page first, then title, then everything else
 	_add_tex(ALBUM_DIR + "album_page.png", 75, 48)
@@ -384,5 +385,8 @@ func _rarity_to_index(rarity: String) -> int:
 
 
 func close() -> void:
+	if has_meta(&"closing"):
+		return
 	SoundBank.play_sfx(&"ui_close", get_tree().root)
+	await PanelAnim.pop_out(self)
 	closed.emit()
