@@ -222,10 +222,10 @@ func _layout() -> void:
 	var s: float = maxf(size.x / ART_VIEW.x, size.y / ART_VIEW.y)
 	_stage.scale = Vector2(s, s)
 	_stage.position = ((size - ART_VIEW * s) * 0.5).round()
-	var w: float = minf(940.0, size.x - 80.0)
-	# room for 3 lines at the real width, so wrapped text never clips or inflates the box
-	_text.custom_minimum_size = Vector2(w - 48.0, _text.get_line_height() * 3.0)
-	_box.size = Vector2(w, 0.0)  # shrinks to the content height
+	var w: float = minf(780.0, size.x - 80.0)
+	# room for 2 lines at the real width, so wrapped text never clips or inflates the box
+	_text.custom_minimum_size = Vector2(w - 48.0, _text.get_line_height() * 2.0)
+	_box.size = Vector2(w, 0.0)  # shrinks to the fixed 2-line height, bottom edge stays put
 	_box.position = Vector2(roundf((size.x - w) * 0.5), size.y - _box.size.y - 12)
 	_speaker_tag.position = Vector2(8, -_speaker_tag.get_combined_minimum_size().y - 2.0)  # fully above the box
 
