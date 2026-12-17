@@ -11,6 +11,7 @@ const LINES: Array[String] = Dialogue.INTRO
 
 var _title: Control = null
 var _story: Control = null
+var _quit_dialog: KitDialog
 var _line: int = 0
 var _starting: bool = false
 var _leaving: bool = false
@@ -24,8 +25,13 @@ func _ready() -> void:
 	_title.connect("sfx", _on_title_sfx)
 	_title.connect("start_pressed", _on_start_pressed)
 	_title.connect("continue_pressed", _on_continue_pressed)
-	_title.connect("quit_pressed", func() -> void: get_tree().quit())
 	add_child(_title)
+	_quit_dialog = KitDialog.new()  # added after the title so it draws on top
+	_quit_dialog.sfx.connect(func(id: StringName) -> void: SoundBank.play_sfx(id, self))
+	_quit_dialog.confirmed.connect(func() -> void: get_tree().quit())
+	add_child(_quit_dialog)
+	_title.connect("quit_pressed", func() -> void:
+		_quit_dialog.open_dialog("Quit to desktop?", "Close the game?", "Quit", "Back"))
 	_title.call("set_can_continue", SaveStore.exists())
 	SoundBank.play_music(&"bgm_title", self)
 
