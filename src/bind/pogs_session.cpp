@@ -89,7 +89,8 @@ void PogsSession::setup_from_game_state(const Ref<KantoGameState>& p_game_state,
         state_.opponent_won[i] = previous.opponent_won[i];
     }
     state_.opponent_won_count = previous.opponent_won_count;
-    state_.softdrinks_buff = gs.buff_active(kanto::Buff::Softdrinks);
+    // The buff is taken out of the game state on the first setup, so switching rival must keep it.
+    state_.softdrinks_buff = previous.softdrinks_buff || gs.buff_active(kanto::Buff::Softdrinks);
     if (state_.softdrinks_buff) {
         gs.set_buff(kanto::Buff::Softdrinks, false);  // Consumed at match start (B-pogs.md).
     }

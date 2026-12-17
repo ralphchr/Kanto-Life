@@ -191,7 +191,7 @@ func _ready() -> void:
 		return
 	_session = ClassDB.instantiate(&"PogsSession")
 	if _game_state != null:
-		_session.call("setup_from_game_state", _game_state, 2026, _opponent_index)
+		_session.call("setup_from_game_state", _game_state, randi(), _opponent_index)
 		_opp_option.select(_opponent_index)
 		_enter_stake_phase()
 	else:
@@ -204,14 +204,14 @@ func set_game_state(gs: Object, opp_idx: int = 0) -> void:
 	_opponent_index = opp_idx
 	if _session != null:
 		_opp_option.select(opp_idx)
-		_session.call("setup_from_game_state", _game_state, 2026, _opponent_index)
+		_session.call("setup_from_game_state", _game_state, randi(), _opponent_index)
 		_enter_stake_phase()
 
 
 func _setup_standalone(opp_idx: int) -> void:
 	_opponent_index = opp_idx
 	if _game_state != null:
-		_session.call("setup_from_game_state", _game_state, 2026, _opponent_index)
+		_session.call("setup_from_game_state", _game_state, randi(), _opponent_index)
 	else:
 		_session.call("setup_fake_session", 2026, _opponent_index, false, false, false)
 	_enter_stake_phase()

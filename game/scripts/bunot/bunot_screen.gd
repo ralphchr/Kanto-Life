@@ -5,7 +5,8 @@ signal closed
 signal progress_changed(summary: Dictionary)
 signal draw_finished(result: Dictionary)
 
-@export var seed: int = 12345
+## 0 = a different board every game; set a number only for a repeatable test board.
+@export var seed: int = 0
 
 @onready var _view: Control = $BunotView
 var _game_state: Object
@@ -48,7 +49,7 @@ func _setup_session() -> void:
 		_view.call("show_error", "Bunot-Bunot extension unavailable.")
 		return
 	_session = ClassDB.instantiate(&"BunotSession") as RefCounted
-	_session.call("setup", _game_state, seed)
+	_session.call("setup", _game_state, seed if seed != 0 else randi())
 	_refresh_view()
 
 
