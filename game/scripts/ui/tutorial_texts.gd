@@ -35,6 +35,7 @@ const GAMES: Dictionary = {
 	},
 	&"store": {
 		"name": "Sari-Sari Store",
+		"button": "? How to use",
 		"steps": [
 			["Welcome", "Spend your pesos on snacks, blind packs of Pogs and special items. Ice candy helps in Patintero, and softdrinks help in Pogs."],
 			["Browse the shelf", "Click the left and right arrows to look through the shelves. Click an item to read about it, then click Add to basket."],
@@ -51,6 +52,10 @@ static func has_game(id: StringName) -> bool:
 
 static func game_name(id: StringName) -> String:
 	return String((GAMES[id] as Dictionary)["name"])
+
+
+static func button_text(id: StringName) -> String:
+	return String((GAMES[id] as Dictionary).get("button", "? How to play"))
 
 
 static func steps(id: StringName) -> Array:

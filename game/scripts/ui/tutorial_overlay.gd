@@ -41,7 +41,7 @@ static func attach(host: Control, id: StringName, right_margin: float = 24.0, to
 	if not TutorialTexts.has_game(id):
 		return
 	var b: Button = Button.new()
-	b.text = "? How to play"
+	b.text = TutorialTexts.button_text(id)
 	b.theme_type_variation = &"BigTeal"
 	b.add_theme_font_size_override("font_size", TEXT_SIZE)
 	b.custom_minimum_size = Vector2(310, 68)
