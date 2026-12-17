@@ -26,7 +26,7 @@ func _on_node_added(node: Node) -> void:
 	if node is BaseButton or node is Slider:
 		var ctrl := node as Control
 		if ctrl.mouse_default_cursor_shape == Control.CURSOR_ARROW:
-			ctrl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			ctrl.set_deferred("mouse_default_cursor_shape", Control.CURSOR_POINTING_HAND)
 
 
 func _pick_size() -> void:

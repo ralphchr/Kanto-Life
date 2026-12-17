@@ -537,7 +537,7 @@ func _on_slot_pressed(index: int) -> void:
 
 func _on_slot_hover(index: int, inside: bool) -> void:
 	_hide_hand()
-	if not inside or _busy or _slot_removed[index]:
+	if not inside or _busy or _slot_removed[index] or _hand == null:
 		return
 	_hand.visible = true
 	var home: Vector2 = _slot_center(index) + Vector2(-16, 24)
@@ -550,7 +550,8 @@ func _on_slot_hover(index: int, inside: bool) -> void:
 func _hide_hand() -> void:
 	if _hand_tween != null:
 		_hand_tween.kill()
-	_hand.visible = false
+	if _hand != null:
+		_hand.visible = false
 
 
 func _prize_row(prize_id: StringName, prize_name: String, remaining: int) -> Control:
