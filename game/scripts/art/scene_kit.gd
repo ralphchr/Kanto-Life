@@ -88,6 +88,7 @@ static func house(w: int, wall_h: int, o: Dictionary) -> Image:
 	var mortar: Color = wall.darkened(0.1)
 	for row: int in range(0, wall_h, 6):
 		img.fill_rect(Rect2i(m, wt + row, w, 1), mortar)
+		@warning_ignore("integer_division")
 		var off: int = 0 if (row / 6) % 2 == 0 else 6
 		for jx: int in range(off, w, 12):
 			img.fill_rect(Rect2i(m + jx, wt + row, 1, 6), mortar)
@@ -153,6 +154,7 @@ static func _openings(img: Image, m: int, wt: int, w: int, wall_h: int, base: in
 	var lit: bool = o.get("lit", true)
 	var door_c: Color = Color("6a4a30") if rng.randf() < 0.6 else Color("3f8a62")
 	var n_win: int = 2 if w >= 70 else 1
+	@warning_ignore("integer_division")
 	var door_x: int = m + w / 2 - 7 + rng.randi_range(-w / 6, w / 6)
 	# door
 	PixelPaint.rect(img, door_x - 1, base - 27, 16, 27, INK.lightened(0.1))
@@ -165,8 +167,10 @@ static func _openings(img: Image, m: int, wt: int, w: int, wall_h: int, base: in
 	# windows on either side of the door
 	var slots: Array[int] = []
 	if door_x - m > 22:
+		@warning_ignore("integer_division")
 		slots.append(m + (door_x - m) / 2 - 8)
 	if m + w - (door_x + 14) > 22:
+		@warning_ignore("integer_division")
 		slots.append(door_x + 14 + (m + w - door_x - 14) / 2 - 8)
 	for s: int in slots:
 		if slots.size() > n_win:
@@ -258,6 +262,7 @@ static func sari_sari(w: int, wall_h: int, o: Dictionary) -> Image:
 	var ax: int = m - 2
 	var ay: int = wt + 4
 	for sx: int in range(w + 4):
+		@warning_ignore("integer_division")
 		var c3: Color = Color("d9534f") if (sx / 6) % 2 == 0 else Color("fff3d6")
 		var drop: int = 9 + (1 if sx % 6 in [1, 2, 3, 4] else 0)
 		PixelPaint.rect(base_img, ax + sx, ay, 1, drop, c3)
@@ -275,6 +280,7 @@ static func sari_sari(w: int, wall_h: int, o: Dictionary) -> Image:
 	PixelPaint.stamp(base_img, sign_img, Vector2i(m + 3, wt - 8))
 	# glow spill on the ground + pool of light
 	if o.get("glow", true):
+		@warning_ignore("integer_division")
 		PixelPaint.glow(base_img, m + w / 2, base - 8, int(w * 0.8), Color("ffc860", 0.8), 0.55, 0.5)
 	return base_img
 
@@ -287,6 +293,7 @@ static func palm(tall: int, lean: int, c: Color, hi: Color = Color(0, 0, 0, 0), 
 	rng.seed = seed_value
 	var span: int = tall + 40
 	var img: Image = Image.create_empty(span, tall + 20, false, Image.FORMAT_RGBA8)
+	@warning_ignore("integer_division")
 	var base: Vector2i = Vector2i(span / 2 - lean / 2, tall + 18)
 	var top: Vector2i = base + Vector2i(lean, -tall)
 	var prev: Vector2i = base
@@ -294,6 +301,7 @@ static func palm(tall: int, lean: int, c: Color, hi: Color = Color(0, 0, 0, 0), 
 		var t: float = float(i) / tall
 		var p: Vector2i = Vector2i(roundi(base.x + lean * t * t), base.y - i)
 		var wdt: int = 3 if t < 0.35 else 2
+		@warning_ignore("integer_division")
 		PixelPaint.rect(img, p.x - wdt / 2, p.y, wdt, 1, c)
 		prev = p
 	for k: int in range(8):
@@ -320,20 +328,30 @@ static func tree(w: int, h: int, leaf: Color, trunk: Color, seed_value: int = 5,
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var img: Image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	@warning_ignore("integer_division")
 	var tx: int = w / 2
+	@warning_ignore("integer_division")
 	PixelPaint.rect(img, tx - 3, h * 45 / 100, 6, h - h * 45 / 100, trunk)
+	@warning_ignore("integer_division")
 	PixelPaint.rect(img, tx - 3, h * 45 / 100, 2, h - h * 45 / 100, trunk.darkened(0.2))
+	@warning_ignore("integer_division")
 	PixelPaint.line(img, Vector2i(tx, h * 60 / 100), Vector2i(tx - w / 4, h * 40 / 100), trunk, 2)
+	@warning_ignore("integer_division")
 	PixelPaint.line(img, Vector2i(tx, h * 60 / 100), Vector2i(tx + w / 4, h * 38 / 100), trunk, 2)
 	var blobs: int = 9
 	for i: int in range(blobs):
 		var a: float = float(i) / blobs * TAU
 		var bx: int = tx + int(cos(a) * w * 0.26) + rng.randi_range(-4, 4)
+		@warning_ignore("integer_division")
 		var by: int = h * 30 / 100 + int(sin(a) * h * 0.16) + rng.randi_range(-3, 3)
+		@warning_ignore("integer_division")
 		PixelPaint.disc(img, bx, by, rng.randi_range(w / 8, w / 5), leaf.darkened(0.12))
+	@warning_ignore("integer_division")
 	PixelPaint.disc(img, tx, h * 30 / 100, w / 4, leaf)
 	for i: int in range(40):
+		@warning_ignore("integer_division")
 		var bx2: int = rng.randi_range(w / 8, w * 7 / 8)
+		@warning_ignore("integer_division")
 		var by2: int = rng.randi_range(2, h * 55 / 100)
 		if img.get_pixel(bx2, by2).a > 0.0:
 			PixelPaint.rect(img, bx2, by2, 3, 2, leaf.lightened(0.2) if rng.randf() < 0.5 else leaf.darkened(0.3))
@@ -447,4 +465,5 @@ static func banderitas(img: Image, a: Vector2i, b: Vector2i, sag_px: int, seed_v
 			sway = clampi(sway, -2, 2)
 		PixelPaint.poly(img, PackedVector2Array([Vector2(p.x - size / 2.0, p.y + 1), Vector2(p.x + size / 2.0 + 0.5, p.y + 1),
 			Vector2(p.x + sway + 0.5, p.y + 1 + size * 1.2)]), c)
+		@warning_ignore("integer_division")
 		PixelPaint.rect(img, p.x - size / 2 + 1, p.y + 1, size - 1, 1, c.lightened(0.35))

@@ -138,6 +138,7 @@ static func apply_graphics(tree: SceneTree = null) -> void:
 			if DisplayServer.window_get_size() != resolution:
 				DisplayServer.window_set_size(resolution)
 			var scr_pos: Vector2i = DisplayServer.screen_get_position()
+			@warning_ignore("integer_division")
 			DisplayServer.window_set_position(scr_pos + (scr_size - resolution) / 2)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	var st: SceneTree = tree if tree != null else (Engine.get_main_loop() as SceneTree)

@@ -191,6 +191,7 @@ static func _front_legs(image: Image, look: CharacterLook, hip: int, walking: bo
 		var lx: int = 8 + leg * 5
 		var fy: int = foot_y - lifted
 		var leg_len: int = maxi(4, fy - hip)
+		@warning_ignore("integer_division")
 		var cloth_h: int = leg_len - 1 if look.bottom_style == 1 else maxi(4, leg_len / 2)
 		_fill(image, Rect2i(lx, hip, 3, leg_len), skin_r[2])
 		_fill(image, Rect2i(lx + 2, hip, 1, leg_len), skin_r[1])
@@ -210,6 +211,7 @@ static func _side_legs(image: Image, look: CharacterLook, hip: int, walking: boo
 	if walking and step % 2 == 0:
 		near_x = 8 if step == 0 else 12
 		far_x = 20 - near_x
+	@warning_ignore("integer_division")
 	var cloth_h: int = leg_len - 1 if look.bottom_style == 1 else maxi(4, leg_len / 2)
 	for pair: Array in [[far_x, true], [near_x, false]]:
 		var lx: int = int(pair[0])
@@ -308,6 +310,7 @@ static func _side_torso(image: Image, look: CharacterLook, top: int, length: int
 		swing = 2 if step == 0 else -2
 	var sleeveless: bool = look.outfit_style in [1, 3, 4]
 	if not sleeveless:
+		@warning_ignore("integer_division")
 		_fill(image, Rect2i(10 + swing / 2, top + slump + 1, 3, 5), shirt_r[1])
 		_fill(image, Rect2i(10 + swing, top + slump + 6, 2, length - 5), skin_r[2])
 	else:

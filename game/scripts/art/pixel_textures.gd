@@ -59,6 +59,7 @@ static func hollow_block() -> ImageTexture:
 	var image: Image = _speckled(BLOCK, 0.05, 51)
 	var mortar: Color = BLOCK.darkened(0.28)
 	for y: int in range(TILE):
+		@warning_ignore("integer_division")
 		var row: int = y / 4
 		for x: int in range(TILE):
 			if y % 4 == 3 or (x + row * 4) % 8 == 0:
@@ -202,9 +203,11 @@ static func sign_plate(text: String, back: Color, ink: Color, border: Color, sca
 	var image: Image = _blank(wide, high)
 	image.fill(border)
 	_rect(image, Rect2i(1, 1, wide - 2, high - 2), back)
+	@warning_ignore("integer_division")
 	var left: int = (wide - PixelFont.width(text) * scale) / 2
 	PixelFont.draw_scaled(image, text, Vector2i(left, 3), ink, scale)
 	if small != "":
+		@warning_ignore("integer_division")
 		var small_left: int = (wide - PixelFont.width(small)) / 2
 		PixelFont.draw(image, small, Vector2i(small_left, 3 + PixelFont.GLYPH_HEIGHT * scale + 2), ink)
 	return _finish(image)
@@ -214,6 +217,7 @@ static func sign_plate(text: String, back: Color, ink: Color, border: Color, sca
 static func awning_stripes(stripe: Color, cloth: Color) -> ImageTexture:
 	var image: Image = _blank(TILE, TILE)
 	for x: int in range(TILE):
+		@warning_ignore("integer_division")
 		_rect(image, Rect2i(x, 0, 1, TILE), stripe if (x / 4) % 2 == 0 else cloth)
 	_rect(image, Rect2i(0, 15, TILE, 1), INK.lightened(0.2))
 	return _finish(image)

@@ -168,7 +168,9 @@ static func _draw_softdrinks(img: Image) -> void:
 	# straw: red and white, bent
 	for i: int in range(22):
 		var y: int = 24 - i
+		@warning_ignore("integer_division")
 		var x: int = 17 + i / 9
+		@warning_ignore("integer_division")
 		var c: Color = Color("d9534f") if (i / 3) % 2 == 0 else Color.WHITE
 		_rect(img, x, y, 2, 1, c)
 	_rect(img, 19, 2, 7, 2, Color("d9534f"))
@@ -551,6 +553,7 @@ static func _build_shelf_bg() -> Image:
 	_tile_fill(img, wall_tile, Rect2i(0, 0, BG_W, BG_H))
 	for y: int in range(10, 300, 14):
 		_rect(img, 0, y, BG_W, 1, Color("2f8590"))
+		@warning_ignore("integer_division")
 		var off: int = 0 if (y / 14) % 2 == 0 else 14
 		for x: int in range(off, BG_W, 28):
 			_rect(img, x, y, 1, 14, Color("2f8590"))
@@ -831,8 +834,10 @@ static func _ledge(img: Image, rng: RandomNumberGenerator) -> void:
 
 
 static func _signboard(img: Image) -> void:
+	@warning_ignore("integer_division")
 	var cx: int = WINDOW.position.x + WINDOW.size.x / 2
 	var w: int = 244
+	@warning_ignore("integer_division")
 	var x0: int = cx - w / 2
 	var y0: int = 13
 	var h: int = 30
@@ -847,6 +852,7 @@ static func _signboard(img: Image) -> void:
 	_rect(img, x0 + 5, y0 + 5, w - 10, h - 10, Color("f6e7c8"))
 	var text: String = "SARI-SARI"
 	var scale: int = 4
+	@warning_ignore("integer_division")
 	var tx: int = cx - PixelFont.width(text) * scale / 2
 	PixelFont.draw_scaled(img, text, Vector2i(tx + 2, y0 + 6 + 2), Color("b9832a"), scale)
 	PixelFont.draw_scaled(img, text, Vector2i(tx, y0 + 6), Color("d23a2e"), scale)

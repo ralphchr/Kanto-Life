@@ -311,6 +311,7 @@ func update_summary(s: Dictionary) -> void:
 	var night: bool = bool(s.get("is_night", false))
 	var t: float = clampf(float(s.get("time_of_day", 0.0)), 0.0, 1.0)
 	var minutes: int = int(s.get("minute_of_day", 540))
+	@warning_ignore("integer_division")
 	var h24: int = minutes / 60
 	var minute: int = minutes % 60
 	var h12: int = (h24 - 1) % 12 + 1

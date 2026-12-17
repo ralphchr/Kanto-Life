@@ -347,6 +347,7 @@ static func active_rms(s: PackedFloat32Array, rate: float) -> float:
 	var wn: int = maxi(int(0.01 * rate), 1)
 	var wins: PackedFloat32Array = PackedFloat32Array()
 	var top: float = 0.0
+	@warning_ignore("integer_division")
 	for k: int in range(s.size() / wn):
 		var a: float = 0.0
 		for i: int in range(k * wn, k * wn + wn):

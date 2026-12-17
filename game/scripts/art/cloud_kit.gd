@@ -172,6 +172,7 @@ static func _shade(img: Image, puffs: Array[Vector4], base: int, tones: Array, r
 ## Thin streaks drifting off the lower edge, half transparent.
 static func _wisps(img: Image, rng: RandomNumberGenerator, base: int, width: int, tones: Array) -> void:
 	for i: int in range(rng.randi_range(2, 4)):
+		@warning_ignore("integer_division")
 		var len: int = rng.randi_range(6, maxi(8, width / 4))
 		var x0: int = rng.randi_range(0, maxi(0, width - len))
 		var y: int = clampi(base + rng.randi_range(1, 3), 0, img.get_height() - 1)
@@ -186,6 +187,7 @@ static func _cirrus(img: Image, rng: RandomNumberGenerator, tones: Array) -> voi
 	var w: int = img.get_width()
 	var h: int = img.get_height()
 	for i: int in range(rng.randi_range(3, 5)):
+		@warning_ignore("integer_division")
 		var len: int = rng.randi_range(w / 6, w / 3)
 		var x0: int = rng.randi_range(0, maxi(0, w - len))
 		var y0: float = rng.randf_range(4.0, h - 6.0)

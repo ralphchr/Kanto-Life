@@ -55,6 +55,7 @@ static func _make_clouds() -> Image:
 		var h: int = maxi(12, int(w * (0.16 if kind == CloudKit.Kind.STRATUS else 0.42)))
 		var cloud: Image = CloudKit.sprite(kind, w, h, 21 + index, CloudKit.Tone.SUNSET)
 		for wrap: int in [-SIZE.x, 0, SIZE.x]:
+			@warning_ignore("integer_division")
 			img.blend_rect(cloud, Rect2i(0, 0, w, h), Vector2i(c.x - w / 2 + wrap, c.y - h + 4))
 	return img
 
@@ -70,6 +71,7 @@ static func far() -> Image:
 	rng.seed = 8
 	for x: int in [30, 70, 216, 360, 392, 568, 624]:
 		var palm: Image = SceneKit.palm(rng.randi_range(56, 84), rng.randi_range(-12, 14), Color("4f8a6c"), Color("7fb87e"), x)
+		@warning_ignore("integer_division")
 		PixelPaint.stamp(img, palm, Vector2i(x - palm.get_width() / 2, 252 - palm.get_height()))
 	return img
 
@@ -82,6 +84,7 @@ static func street() -> Image:
 
 	for t: Array in [[6, 96, 112, 3], [352, 90, 108, 9], [616, 92, 104, 4]]:
 		var tree: Image = SceneKit.tree(t[1], t[2], Color("5c9a54"), Color("7a5236"), t[3], Color(Color("d4ec7a"), 0.9))
+		@warning_ignore("integer_division")
 		PixelPaint.stamp(img, tree, Vector2i(int(t[0]) - tree.get_width() / 2, GROUND - tree.get_height() - 4))
 
 	# the hollow-block wall closes the gaps, so nothing between the houses looks like it floats

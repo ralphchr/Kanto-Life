@@ -80,6 +80,7 @@ static func _line(img: Image, a: Vector2, b: Vector2, c: Color, thick: int) -> v
 	var steps: int = int(a.distance_to(b)) * 2 + 1
 	for i: int in range(steps + 1):
 		var p: Vector2 = a.lerp(b, float(i) / steps)
+		@warning_ignore("integer_division")
 		_fill_c(img, int(round(p.x)) - thick / 2, int(round(p.y)) - thick / 2, thick, c)
 
 
@@ -106,9 +107,11 @@ static func _bitmap(rows: Array, palette: Dictionary) -> Image:
 
 
 static func _text(img: Image, text: String, y: int, color: Color, scale: int, outline: Color = Color(0, 0, 0, 0), cx: int = -1) -> void:
+	@warning_ignore("integer_division")
 	var left: int = (img.get_width() - PixelFont.width(text) * scale) / 2 if cx < 0 else cx - PixelFont.width(text) * scale / 2
 	if outline.a > 0.0:
 		for o: Vector2i in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(0, 2), Vector2i(1, 2)]:
+			@warning_ignore("integer_division")
 			PixelFont.draw_scaled(img, text, Vector2i(left, y) + o * maxi(1, scale / 2), outline, scale)
 	PixelFont.draw_scaled(img, text, Vector2i(left, y), color, scale)
 
@@ -156,6 +159,7 @@ static func _asphalt(variant: int) -> Image:
 				_px(img, x + 1, y, ASPHALT.darkened(0.25))
 			if y == 15:
 				for k: int in range(1, 9):
+					@warning_ignore("integer_division")
 					_px(img, x + k, y + k / 3, dark)
 	elif variant == 2:
 		_fill(img, 6, 9, 17, 11, ASPHALT.darkened(0.1))
@@ -164,6 +168,7 @@ static func _asphalt(variant: int) -> Image:
 		_fill(img, 6, 9, 1, 11, ASPHALT.darkened(0.3))
 		_fill(img, 22, 9, 1, 11, ASPHALT.darkened(0.3))
 		for i: int in range(0, 8):
+			@warning_ignore("integer_division")
 			_px(img, 25 + i / 2, 24 + i, dark)
 	return img
 
@@ -294,6 +299,7 @@ static func _end_tile(variant: int, salt: int) -> Image:
 	var dark: Color = Color("3a3438")
 	for y: int in range(11, 21):
 		for x: int in range(TILE):
+			@warning_ignore("integer_division")
 			var white: bool = (x / 5 + (y - 11) / 5) % 2 == 0
 			if white:
 				_mrect(m, x, y, 1, 1)
@@ -803,6 +809,7 @@ static func tag_slap_frames() -> SpriteFrames:
 					continue
 				var a: Vector2 = center + Vector2.from_angle(ang) * inner
 				var b: Vector2 = center + Vector2.from_angle(ang) * r
+				@warning_ignore("integer_division")
 				var thick: int = 4 - f / 2 if long else 3 - f / 3
 				if pass_index == 0:
 					_line(img, a, b, INK, thick + 2)
@@ -877,9 +884,12 @@ static func finish_flash_frames(width: int = 224) -> SpriteFrames:
 	for f: int in range(4):
 		var img: Image = _img(width, TILE)
 		var h: int = heights[f]
+		@warning_ignore("integer_division")
 		var top: int = (TILE - h) / 2
 		_fill(img, 0, top, width, h, Color(GOLD, alphas[f] * 0.5))
+		@warning_ignore("integer_division")
 		_fill(img, 0, top + h / 4, width, h / 2, Color(Color("fff6d0"), alphas[f]))
+		@warning_ignore("integer_division")
 		for i: int in range(width / 28):
 			var sx: int = 10 + i * 28 + _hash(i, f, 3) % 10
 			var sy: int = 4 + _hash(i, f, 4) % 24

@@ -69,6 +69,7 @@ static func _intro_far() -> Image:
 	rng.seed = 18
 	for x: int in [22, 48, 232, 330, 356, 470, 598, 630]:
 		var pm: Image = SceneKit.palm(rng.randi_range(48, 74), rng.randi_range(-14, 14), Color("8a5a74"), Color("ffc890"), x)
+		@warning_ignore("integer_division")
 		PixelPaint.stamp(img, pm, Vector2i(x - pm.get_width() / 2, 226 - pm.get_height()))
 	var x2: int = -4
 	while x2 < SIZE.x:
@@ -92,6 +93,7 @@ static func _intro_street() -> Image:
 
 	for t: Array in [[10, 112, 138, 3], [330, 96, 124, 8], [640, 104, 130, 4]]:
 		var tr: Image = SceneKit.tree(t[1], t[2], Color("5e8a42"), Color("6a4430"), t[3], Color(Color("ffe080"), 0.85))
+		@warning_ignore("integer_division")
 		PixelPaint.stamp(img, tr, Vector2i(int(t[0]) - tr.get_width() / 2, b - tr.get_height() - 2))
 
 	# x, width, wall height, wall color, roof color, seed, tank, antenna, laundry
@@ -158,6 +160,7 @@ static func _ring(img: Image, x: int, base: int) -> void:
 	PixelPaint.rect(img, x - 3, base - 86, 8, 6, Color("f2e2c0"))
 	PixelPaint.rect(img, x - 6, base - 79, 14, 2, Color("e06a30"))
 	for k: int in range(0, 13, 3):
+		@warning_ignore("integer_division")
 		PixelPaint.line(img, Vector2i(x - 6 + k, base - 77), Vector2i(x - 3 + k * 2 / 3, base - 68), Color("fff3e0", 0.85))
 
 
@@ -223,6 +226,7 @@ static func _place(img: Image, spr: Image, feet: Vector2i, zoom: int, shade: Col
 		SceneKit.grade(s, shade)
 	if rimc.a > 0.0:
 		SceneKit.rim(s, rimc)
+	@warning_ignore("integer_division")
 	PixelPaint.stamp(img, s, feet - Vector2i(s.get_width() / 2, s.get_height()))
 
 
@@ -301,6 +305,7 @@ static func _intro_jeep(frame: int) -> Image:
 		var p: Vector2i = at + Vector2i(int(-4 - back * 62) + rng.randi_range(-4, 4), 50 - int(back * 8) + rng.randi_range(-5, 3))
 		var r: int = 3 + int(back * 6) + rng.randi_range(-1, 2)
 		PixelPaint.disc(img, p.x, p.y, r, Color("f4d0a8", 0.55 * (1.0 - back * 0.75)))
+		@warning_ignore("integer_division")
 		PixelPaint.disc(img, p.x + 1, p.y - 2, r / 2, Color("fff0d0", 0.5 * (1.0 - back * 0.75)))
 	return img
 
@@ -353,6 +358,7 @@ static func _bush(img: Image, cx: int, cy: int, half: int, seed_value: int) -> v
 	rng.seed = seed_value
 	for i: int in range(90):
 		var p: Vector2i = Vector2i(cx + rng.randi_range(-half, half), cy - rng.randi_range(0, 26))
+		@warning_ignore("integer_division")
 		p.y += absi(p.x - cx) / 3
 		PixelPaint.disc(img, p.x, p.y, rng.randi_range(3, 6), [Color("2e4a30"), Color("3f6a38"), Color("26382c")][rng.randi_range(0, 2)])
 	for i: int in range(6):
@@ -458,6 +464,7 @@ static func _night_town() -> Image:
 	rng.seed = 27
 	for x: int in [16, 150, 330, 470, 636]:
 		var pm: Image = SceneKit.palm(rng.randi_range(70, 100), rng.randi_range(-16, 16), Color("1a1038"), Color("6a4a90"), x)
+		@warning_ignore("integer_division")
 		PixelPaint.stamp(img, pm, Vector2i(x - pm.get_width() / 2, 224 - pm.get_height()))
 	var base: int = 236
 	var houses: Array = [[-10, 90, 62, 1, 0, 41], [96, 76, 50, 2, 4, 6], [186, 94, 70, 4, 3, 19], [296, 80, 54, 0, 1, 33],

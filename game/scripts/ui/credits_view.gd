@@ -79,6 +79,7 @@ func _ready() -> void:
 
 ## Adds a 78 px tall section chip centered on the page; returns the y where its text starts.
 func _chip(y: int, file: String, w: int) -> int:
+	@warning_ignore("integer_division")
 	_add_tex(CREDITS_DIR + file, CENTER_X - w / 2, y)
 	return y + 78 + CHIP_GAP
 

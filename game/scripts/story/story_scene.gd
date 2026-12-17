@@ -248,6 +248,7 @@ func _process(delta: float) -> void:
 			finish_caption()
 		else:
 			_text.visible_characters = int(_chars)
+			@warning_ignore("integer_division")
 			if int(_chars) / 3 != before / 3:
 				sfx.emit(&"story_text_blip")
 	if _hint_on:

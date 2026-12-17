@@ -172,5 +172,6 @@ static func _load_music(id: StringName) -> AudioStreamWAV:
 	if MusicSynth.is_loop(id) and stream.loop_mode == AudioStreamWAV.LOOP_DISABLED:
 		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		stream.loop_begin = 0
+		@warning_ignore("integer_division")
 		stream.loop_end = stream.data.size() / 2
 	return stream

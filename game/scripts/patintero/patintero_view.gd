@@ -237,6 +237,7 @@ func remove_player(id: int) -> void:
 
 ## Seconds left as M:SS. Red and bouncing in the last 10 seconds.
 func set_timer(seconds: int) -> void:
+	@warning_ignore("integer_division")
 	_timer_label.text = "%d:%02d" % [seconds / 60, seconds % 60]
 	var urgent: bool = seconds <= 10
 	_timer_label.add_theme_color_override("font_color", KantoTheme.BAD if urgent else KantoTheme.INK)

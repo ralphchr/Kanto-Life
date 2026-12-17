@@ -39,6 +39,7 @@ static func draw(image: Image, text: String, origin: Vector2i, color: Color) -> 
 		var wide := _glyph_width(character)
 		for bit: int in bits.length():
 			if bits[bit] == "1":
+				@warning_ignore("integer_division")
 				image.set_pixelv(origin + Vector2i(left + bit % wide, bit / wide), color)
 		left += wide + 1
 
@@ -51,6 +52,7 @@ static func draw_scaled(image: Image, text: String, origin: Vector2i, color: Col
 		var wide: int = _glyph_width(character)
 		for bit: int in bits.length():
 			if bits[bit] == "1":
+				@warning_ignore("integer_division")
 				var at: Vector2i = origin + Vector2i((left + bit % wide) * scale, (bit / wide) * scale)
 				image.fill_rect(Rect2i(at, Vector2i(scale, scale)), color)
 		left += wide + 1
@@ -58,10 +60,12 @@ static func draw_scaled(image: Image, text: String, origin: Vector2i, color: Col
 
 ## Paints a line centred across the image, with its top row at y.
 static func draw_centered(image: Image, text: String, y: int, color: Color) -> void:
+	@warning_ignore("integer_division")
 	draw(image, text, Vector2i((image.get_width() - width(text)) / 2, y), color)
 
 
 ## Unknown characters, like the space, are 3 wide.
 static func _glyph_width(character: String) -> int:
 	var bits: String = GLYPHS.get(character, "")
+	@warning_ignore("integer_division")
 	return 3 if bits.is_empty() else bits.length() / GLYPH_HEIGHT

@@ -175,6 +175,7 @@ func highlight_design(design_id: int) -> void:
 	if design_id <= 0:
 		return
 	_highlight_id = design_id
+	@warning_ignore("integer_division")
 	_page_index = clampi((design_id - 1) / PAGE_SIZE, 0, TOTAL_PAGES - 1)
 	if _album != null:
 		_render_page()
@@ -229,6 +230,7 @@ func _render_page() -> void:
 	var entries: Array = _album.call("get_page", _page_index, PAGE_SIZE)
 	for idx: int in range(entries.size()):
 		var col: int = idx % 3
+		@warning_ignore("integer_division")
 		var row: int = idx / 3
 		var slot := _build_slot(entries[idx] as Dictionary)
 		slot.position = Vector2(255 + col * 495, 243 + row * 327)

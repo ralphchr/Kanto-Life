@@ -72,6 +72,7 @@ static func glow(img: Image, cx: int, cy: int, radius: int, c: Color, strength: 
 static func disc(img: Image, cx: int, cy: int, r: int, c: Color) -> void:
 	for y: int in range(-r, r + 1):
 		for x: int in range(-r, r + 1):
+			@warning_ignore("integer_division")
 			if x * x + y * y <= r * r + r / 2:
 				px(img, cx + x, cy + y, c)
 
@@ -197,5 +198,6 @@ static func person(img: Image, look: CharacterLook, feet: Vector2i, zoom: int = 
 		spr.flip_x()
 	if shade.a > 0.0:
 		tint(spr, Rect2i(Vector2i.ZERO, spr.get_size()), shade)
+	@warning_ignore("integer_division")
 	stamp(img, spr, feet - Vector2i(spr.get_width() / 2, spr.get_height()))
 	return spr

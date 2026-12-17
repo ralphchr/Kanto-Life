@@ -61,6 +61,7 @@ static func board_background() -> ImageTexture:
 
 ## Top-left corner (art px, on board_background) of slot `index`'s 32x32 cell.
 static func slot_origin(index: int) -> Vector2i:
+	@warning_ignore("integer_division")
 	return GRID_ORIGIN + Vector2i((index % GRID_COLS) * GRID_PITCH.x, (index / GRID_COLS) * GRID_PITCH.y)
 
 
@@ -70,6 +71,7 @@ static func _draw_board() -> Image:
 	# store wall: teal painted planks
 	var wall: Color = Color("2c847f")
 	for x: int in range(BOARD_SIZE.x):
+		@warning_ignore("integer_division")
 		var plank: int = x / 20
 		var tone: Color = wall.darkened(0.06) if plank % 2 == 0 else wall
 		for y: int in range(BOARD_SIZE.y):
@@ -153,7 +155,9 @@ static func _draw_board() -> Image:
 		_rect(img, bx, strip.position.y + rng.randi_range(3, strip.size.y - 5), rng.randi_range(5, 12), 1, Color("e0c887"))
 	var title: String = "BUNOT-BUNOT"
 	var tw: int = PixelFont.width(title) * 4
+	@warning_ignore("integer_division")
 	var tx: int = strip.position.x + (strip.size.x - tw) / 2
+	@warning_ignore("integer_division")
 	var ty: int = strip.position.y + (strip.size.y - 20) / 2
 	PixelFont.draw_scaled(img, title, Vector2i(tx + 1, ty + 2), Color("7a1f18"), 4)
 	PixelFont.draw_scaled(img, title, Vector2i(tx, ty), Color("d9382c"), 4)
@@ -163,6 +167,7 @@ static func _draw_board() -> Image:
 		if img.get_pixel(sx, sy).is_equal_approx(Color("d9382c")):
 			img.set_pixel(sx, sy, Color("f8e9b8"))
 	for side: int in [-1, 1]:  # little coins either side of the title
+		@warning_ignore("integer_division")
 		var cx: int = strip.position.x + strip.size.x / 2 + side * (tw / 2 + 16)
 		_disc(img, cx, strip.position.y + 17, 6.0, 6.0, INK)
 		_disc(img, cx, strip.position.y + 17, 5.0, 5.0, GOLD)
@@ -172,6 +177,7 @@ static func _draw_board() -> Image:
 	var awning: Image = _canvas(640, 44)
 	for x: int in range(640):
 		var edge: int = 26 + int(sqrt(maxf(0.0, 64.0 - pow((x % 16) - 7.5, 2.0))))
+		@warning_ignore("integer_division")
 		var stripe: Color = Color("d9382c") if (x / 16) % 2 == 0 else Color("fff1d6")
 		for y: int in range(0, edge):
 			var c2: Color = stripe
@@ -315,7 +321,9 @@ static func unfold_frames(variant: int) -> Array[Texture2D]:
 
 ## A flat slip centred on c; `flap` is how much of each corner is still folded over.
 static func _slip(img: Image, c: Vector2i, w: int, h: int, flap: int, fill: Color, tint: Color) -> void:
+	@warning_ignore("integer_division")
 	var x0: int = c.x - w / 2
+	@warning_ignore("integer_division")
 	var y0: int = c.y - h / 2
 	_rect(img, x0, y0, w, h, fill)
 	_rect(img, x0, y0, w, 1, fill.lightened(0.3))
@@ -336,6 +344,7 @@ static func _slip(img: Image, c: Vector2i, w: int, h: int, flap: int, fill: Colo
 
 
 static func paper_unfolded(number: int) -> ImageTexture:
+	@warning_ignore("integer_division")
 	return _cached("open%d" % number, func() -> Image:
 		var img: Image = _canvas(48, 48)
 		_slip(img, Vector2i(24, 25), 42, 38, 0, CREAM, CREAM)
@@ -442,6 +451,7 @@ static func _icon_peso() -> Image:
 			if d > 10.5 and d < 11.8 and img.get_pixel(x, y).a > 0.0:
 				img.set_pixel(x, y, GOLD_DARK)
 	for i: int in range(6):  # glint arc, top-left
+		@warning_ignore("integer_division")
 		_px(img, 6 + i, 11 - i / 2 - i / 3, GOLD_LIGHT)
 	_px(img, 6, 12, GOLD_LIGHT)
 	_glyph(img, "5", Vector2i(12, 9), 2, Color("5e3a10"))
@@ -633,6 +643,7 @@ static func prize_row_bg(state: int) -> ImageTexture:
 
 ## 200x40 red ribbon reading NEW BOARD, with swallow tails.
 static func new_board_ribbon() -> ImageTexture:
+	@warning_ignore("integer_division")
 	return _cached("ribbon", func() -> Image:
 		var img: Image = _canvas(200, 40)
 		var red: Color = Color("d9382c")

@@ -722,7 +722,9 @@ func _draw_tree(snap: Dictionary) -> void:
 		var rank: int = sorted.find(slots[p + 1])
 		spots[slot] = Vector2(40.0 + step_x * (rank + 0.5), 52.0 + depth * step_y)
 	for slot: int in spots:
+		@warning_ignore("integer_division")
 		if slot > 1 and spots.has(slot / 2):
+			@warning_ignore("integer_division")
 			_board.draw_line(spots[slot], spots[slot / 2], MUTED, 3.0)
 	for p: int in range(0, slots.size(), 2):
 		var at: Vector2 = spots[slots[p]]

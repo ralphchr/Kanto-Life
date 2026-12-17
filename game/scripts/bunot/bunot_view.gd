@@ -158,6 +158,7 @@ func show_new_board() -> void:
 		slot.pivot_offset = SLOT_PX / 2.0
 		slot.scale = Vector2.ZERO
 		var t: Tween = create_tween()
+		@warning_ignore("integer_division")
 		t.tween_property(slot, "scale", Vector2.ONE, 0.18).set_delay(0.03 * float(i % 10) + 0.03 * float(i / 6)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_ribbon.visible = true
 	_ribbon.position = Vector2(-640, 300)
@@ -494,6 +495,7 @@ func _sound(id: StringName) -> void:
 # ---------------------------------------------------------------- slots and rows
 
 func _variant_for(index: int) -> int:
+	@warning_ignore("integer_division")
 	return (index + index / 6) % 4
 
 

@@ -308,6 +308,7 @@ func _fit_stage() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	for i: int in range(_clouds.size()):
+		@warning_ignore("integer_division")
 		var scroll: float = fmod(_time * CLOUD_SPEEDS[i / 2], ART_VIEW.x)
 		_clouds[i].position.x = roundf(scroll) - ART_VIEW.x * (i % 2)
 	_move_street(delta)

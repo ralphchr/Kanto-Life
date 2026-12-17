@@ -75,9 +75,11 @@ static func ribbon(width: int, height: int, color: Color = XmasArt.RED) -> Image
 	for side: int in range(2):
 		var x0: int = 0 if side == 0 else width - tail_w
 		_rect(image, x0, tail_top, tail_w, body_h, dark)
+		@warning_ignore("integer_division")
 		var notch: int = body_h / 3
 		for i: int in range(notch):
 			var nx: int = x0 + i if side == 0 else x0 + tail_w - 1 - i
+			@warning_ignore("integer_division")
 			_rect(image, nx, tail_top + body_h / 2 - (notch - i), 1, (notch - i) * 2, XmasArt.CLEAR)
 	var left: int = tail_w - 8
 	var inner_w: int = width - 2 * tail_w + 16
@@ -176,6 +178,7 @@ static func glow_texture(source: Texture2D, color: Color = XmasArt.GOLD) -> Text
 		return source
 	full.convert(Image.FORMAT_RGBA8)
 	var small: Image = full.duplicate()
+	@warning_ignore("integer_division")
 	small.resize(maxi(full.get_width() / 4, 1), maxi(full.get_height() / 4, 1), Image.INTERPOLATE_BILINEAR)
 	var spread: Image = XmasArt._blank(small.get_width(), small.get_height())
 	for y: int in range(small.get_height()):
@@ -243,6 +246,7 @@ static func _bulb_border(image: Image, rect: Rect2i, gap: int) -> void:
 			var sag: int = int(round(sin(float(sag_x) / float(gap) * PI) * 4.0))
 			_px(image, x + sag_x, rect.position.y - 1 + sag, wire)
 			_px(image, x + sag_x, rect.end.y - 1 + sag, wire)
+	@warning_ignore("integer_division")
 	for y: int in range(rect.position.y + gap, rect.end.y - gap / 2, gap):
 		for x: int in [rect.position.x, rect.end.x]:
 			_bulb(image, Vector2i(x, y), colors[index % 4])

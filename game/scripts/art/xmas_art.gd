@@ -57,6 +57,7 @@ static func parol_mesh(depth: float = 0.3) -> ArrayMesh:
 ## A soft round glow, dithered so it stays in the pixel-art look. White-ish core, color at the rim.
 static func halo(color: Color, size: int = 48) -> ImageTexture:
 	var image: Image = _blank(size, size)
+	@warning_ignore("integer_division")
 	PixelPaint.glow(image, size / 2, size / 2, size / 2 - 1, Color(color.r, color.g, color.b, 1.0), 1.0, 1.0, 5)
 	return ImageTexture.create_from_image(image)
 
@@ -144,6 +145,7 @@ static func banner() -> ImageTexture:
 		PixelPaint.px(image, x, 5, GOLD)
 		PixelPaint.px(image, x, 18, GOLD)
 	var text: String = "MERRY CHRISTMAS"
+	@warning_ignore("integer_division")
 	var left: int = (176 - PixelFont.width(text) * 2) / 2
 	PixelFont.draw_scaled(image, text, Vector2i(left + 1, 8), DEEP_GOLD, 2)
 	PixelFont.draw_scaled(image, text, Vector2i(left, 7), RED, 2)
