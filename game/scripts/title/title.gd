@@ -361,7 +361,7 @@ func _build_menu() -> void:
 	logo.material = _logo_mat
 	_menu.add_child(logo)
 
-	var pixel: Font = KantoTheme.font_read_bold()
+	var pixel: Font = KantoTheme.font_ui()
 
 	_tag = PanelContainer.new()
 	_tag.add_theme_stylebox_override("panel", KantoTheme.box(Color("23807c"), 3, 8))
