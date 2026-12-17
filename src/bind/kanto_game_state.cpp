@@ -35,6 +35,7 @@ void KantoGameState::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_minute_of_day", "minute"), &KantoGameState::set_minute_of_day);
     ClassDB::bind_method(D_METHOD("sleep_to_dawn"), &KantoGameState::sleep_to_dawn);
     ClassDB::bind_method(D_METHOD("get_hud_summary"), &KantoGameState::get_hud_summary);
+    ClassDB::bind_method(D_METHOD("get_items"), &KantoGameState::get_items);
 }
 
 kanto::GameState& KantoGameState::raw() {
@@ -162,6 +163,18 @@ Dictionary KantoGameState::get_hud_summary() const {
     d["overcast_amount"] = state_.overcast_amount();
     d["curfew_reached"] = state_.curfew_reached();
     return d;
+}
+
+Array KantoGameState::get_items() const {
+    Array result;
+    const kanto::SaveData data = state_.export_state();
+    for (int i = 0; i < data.items.size(); ++i) {
+        Dictionary item;
+        item["id"] = String(data.items[i].id.c_str());
+        item["qty"] = data.items[i].qty;
+        result.push_back(item);
+    }
+    return result;
 }
 
 namespace {

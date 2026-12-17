@@ -18,6 +18,7 @@ var _hint_lbl: Label = null
 var _grid: GridContainer = null
 var _back_btn: TextureButton = null
 var _slot_tex: Texture2D = null
+var _items: Array = []
 
 
 func _ready() -> void:
@@ -53,13 +54,13 @@ func _ready() -> void:
 	_add_tex(BAG_DIR + "label_items.png", 706, 520)
 
 	_grid = GridContainer.new()
-	_grid.columns = 5
+	_grid.columns = 6  # the store sells 6 kinds of carried item (blind packs open on purchase)
 	_grid.position = Vector2(711, 621)
-	_grid.size = Vector2(549, 93)
-	_grid.add_theme_constant_override("h_separation", 21)
+	_grid.size = Vector2(573, 93)
+	_grid.add_theme_constant_override("h_separation", 3)
 	_grid.add_theme_constant_override("v_separation", 21)
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for _i: int in range(5):
+	for _i: int in range(6):
 		var slot := TextureRect.new()
 		slot.texture = _slot_tex
 		slot.stretch_mode = TextureRect.STRETCH_KEEP
@@ -68,6 +69,7 @@ func _ready() -> void:
 	add_child(_grid)
 
 	_hint_lbl = _make_label("Items from the tindahan will show up here", 711, 747, 573, 36, f_semi, 28, COL_MUTED)
+	set_items(_items)
 
 	# Back button (rect 808, 816 -> texture at rect - (11, 12))
 	_back_btn = TextureButton.new()
@@ -94,29 +96,51 @@ func set_game_state(gs: Object) -> void:
 	var s: Dictionary = gs.call("get_hud_summary")
 	_pesos = int(s.get("pesos", 0))
 	_bag_count = int(s.get("bag_count", 0))
+	if gs.has_method("get_items"):
+		set_items(gs.call("get_items"))
 	if _pesos_val_lbl != null:
 		_pesos_val_lbl.text = str(_pesos)
 	if _pogs_val_lbl != null:
 		_pogs_val_lbl.text = str(_bag_count)
 
 
-func set_items(item_textures: Array[Texture2D]) -> void:
+## items: [{id, qty}] from KantoGameState.get_items(). Shown in store-shelf order, one slot per kind with its count.
+func set_items(items: Array) -> void:
+	_items = items
 	if _grid == null:
 		return
-	var has_items: bool = not item_textures.is_empty()
+	var counts: Dictionary = {}
+	for entry: Variant in items:
+		counts[StringName(String(entry["id"]))] = int(entry["qty"])
+	var shown: Array[StringName] = []
+	for id: StringName in StoreArt.ITEM_IDS:
+		if counts.has(id):
+			shown.append(id)
 	if _hint_lbl != null:
-		_hint_lbl.visible = not has_items
+		_hint_lbl.visible = shown.is_empty()
 	for i: int in range(_grid.get_child_count()):
 		var slot: TextureRect = _grid.get_child(i) as TextureRect
 		for c: Node in slot.get_children():
 			c.queue_free()
-		if i < item_textures.size() and item_textures[i] != null:
-			var icon := TextureRect.new()
-			icon.texture = item_textures[i]
-			icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-			icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			slot.add_child(icon)
+		if i >= shown.size():
+			continue
+		var icon := TextureRect.new()
+		icon.texture = StoreArt.item_icon_large(shown[i])
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(icon)
+		var qty := Label.new()
+		qty.text = "x%d" % int(counts[shown[i]])
+		qty.set_anchors_preset(Control.PRESET_FULL_RECT)
+		qty.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		qty.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		qty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		qty.add_theme_font_override("font", KantoTheme.font_read_bold())
+		qty.add_theme_font_size_override("font_size", 22)
+		qty.add_theme_color_override("font_color", COL_INK)
+		slot.add_child(qty)
 
 
 func _add_tex(path: String, x: int, y: int) -> TextureRect:
