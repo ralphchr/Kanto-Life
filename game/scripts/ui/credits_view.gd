@@ -77,6 +77,8 @@ func _ready() -> void:
 		sfx.emit(&"ui_close")
 		back_pressed.emit())
 	add_child(_back_btn)
+	PanelAnim.bind_press_feedback(_back_btn)
+	PanelAnim.pop_in(self)
 
 
 ## Adds a 78 px tall section chip centered on the page; returns the y where its text starts.

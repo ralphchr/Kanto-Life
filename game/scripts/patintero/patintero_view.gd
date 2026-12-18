@@ -9,8 +9,9 @@ signal again_pressed
 
 const Art := preload("res://scripts/art/patintero_art.gd")
 const TILE: int = 32
-const MOVE_TIME: float = 0.14  # a bit under one 150 ms rule tick, so held keys glide
-const PREVIEW_TIME: float = 0.06
+const MOVE_TIME: float = 0.20  # was 0.14; slightly under the 217 ms paced tick so held keys glide
+const PREVIEW_TIME: float = 0.08  # was 0.06
+const BANNER_IN_TIME: float = 0.34  # was 0.25
 const DIR_RIGHT: int = 1  # same numbers as patintero_screen.gd (screen directions)
 const DIR_LEFT: int = 2
 const DIR_UP: int = 3
@@ -273,6 +274,7 @@ func show_role_select() -> void:
 	_result_overlay.visible = false
 	_hud_leave.show()
 	_role_overlay.visible = true
+	PanelAnim.pop_in(_role_overlay)
 	_first_card.grab_focus()
 
 
@@ -281,15 +283,19 @@ func show_result(won: bool, reward_text: String) -> void:
 	_banner.texture = Art.result_banner(won)
 	_result_text.text = reward_text
 	_result_overlay.visible = true
+	PanelAnim.pop_in(_result_overlay)
 	_again_button.grab_focus()
 	var winner: StringName = &"attacker" if (won == _is_attacker) else &"defender"
 	for id: Variant in _sprites.keys():
 		var spr: AnimatedSprite2D = _sprites[id]
 		if spr.get_meta(&"team") == winner and _states.get(id) != &"tagged":
 			spr.play(&"cheer")
-	_banner.pivot_offset = _banner.size / 2.0
-	_banner.scale = Vector2(0.4, 0.4)
-	create_tween().tween_property(_banner, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if not PanelAnim.reduced_motion():
+		_banner.pivot_offset = _banner.size / 2.0
+		_banner.scale = Vector2(0.45, 0.45)
+		var btw: Tween = create_tween()
+		btw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		btw.tween_property(_banner, "scale", Vector2.ONE, BANNER_IN_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 # Optional extras for the backend (assets exist, so they get a one-line hook each).

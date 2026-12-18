@@ -66,6 +66,7 @@ func _ready() -> void:
 	resized.connect(_fit_stage)
 	_fit_stage()
 	set_slots([])
+	PanelAnim.pop_in(self)
 
 
 # ---------------------------------------------------------------- public display API

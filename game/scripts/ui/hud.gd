@@ -33,6 +33,8 @@ var _base_ls: LabelSettings = null
 var _fade_tween: Tween = null
 var _hud_wanted: bool = true
 var _last_album_count: int = -1
+var _last_pesos: int = -1
+var _last_pogs: int = -1
 
 
 static func build_base_label_settings() -> LabelSettings:
@@ -327,10 +329,21 @@ func update_summary(s: Dictionary) -> void:
 	if _xmas != null:
 		_xmas.night = 1.0 if night else (0.6 if minutes >= 17 * 60 + 30 else 0.0)
 
+	var pesos_n: int = int(s.get("pesos", 0))
 	if _coin_label != null:
-		_coin_label.text = str(int(s.get("pesos", 0)))
+		if _last_pesos < 0:
+			_coin_label.text = str(pesos_n)
+		elif pesos_n != _last_pesos:
+			PanelAnim.count_up(_coin_label, _last_pesos, pesos_n)
+	_last_pesos = pesos_n
+
+	var pogs_n: int = int(s.get("bag_count", 0))
 	if _pog_label != null:
-		_pog_label.text = str(int(s.get("bag_count", 0)))
+		if _last_pogs < 0:
+			_pog_label.text = str(pogs_n)
+		elif pogs_n != _last_pogs:
+			PanelAnim.count_up(_pog_label, _last_pogs, pogs_n)
+	_last_pogs = pogs_n
 
 	var album_n: int = int(s.get("album_count", 0))
 	if _album_label != null:

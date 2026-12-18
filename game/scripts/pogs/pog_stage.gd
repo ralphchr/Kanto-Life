@@ -20,11 +20,17 @@ const BAND_COLORS: Array[Color] = [
 	Color("d9453a"), Color("8a5ec4"), Color("4f8fe0"),
 ]
 
-const DROP_TIME: float = 0.22
-const STAGGER_TIME: float = 0.16
-const FLIGHT_TIME: float = 0.52
-const COLLECT_TIME: float = 0.26
-const HIT_STOP_TIME: float = 0.055
+const ANTICIPATION_TIME: float = 0.20
+const ANTICIPATION_LIFT: float = 0.14
+const DROP_TIME: float = 0.32
+const STAGGER_TIME: float = 0.22
+const FLIGHT_TIME: float = 0.78
+const POST_LAND_BEAT: float = 0.28
+const COLLECT_TIME: float = 0.40
+const COLLECT_STAGGER: float = 0.055
+const HIT_STOP_TIME: float = 0.11
+const FOV_RETURN_TIME: float = 0.38
+const FAST_FORWARD_SCALE: float = 2.4
 
 const NEAR_RING: Vector2 = Vector2(0.60, 0.88)
 const FAR_RING: Vector2 = Vector2(1.22, 1.48)
@@ -36,9 +42,9 @@ const EDGE_YAW: float = PI * 7.0 / 18.0
 const SHAKE_BASE: float = 0.006
 const SHAKE_PER_FLIP: float = 0.004
 const SHAKE_MAX: float = 0.032
-const SHAKE_TIME: float = 0.22
-const SQUASH_SCALE_Y: float = 0.82
-const SQUASH_TIME: float = 0.12
+const SHAKE_TIME: float = 0.28
+const SQUASH_SCALE_Y: float = 0.80
+const SQUASH_TIME: float = 0.18
 
 const POG_SHADER: Shader = preload("res://scripts/pogs/pog.gdshader")
 
@@ -115,7 +121,7 @@ func demo() -> void:
 
 func set_fast_forward(fast: bool) -> void:
 	_fast_forward = fast
-	var spd: float = 3.0 if fast else 1.0
+	var spd: float = FAST_FORWARD_SCALE if fast else 1.0
 	if _tween != null and _tween.is_valid():
 		_tween.set_speed_scale(spd)
 	if _fx_tween != null and _fx_tween.is_valid():
@@ -224,40 +230,45 @@ func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 	var landings: Array[int] = _assign_landings(stack_before, flipped_ids)
 	var ends: Array[Transform3D] = _plan_landings(landings)
 
+	var antic_pos: Vector3 = start_pos + Vector3(0.0, ANTICIPATION_LIFT, 0.0)
+	var impact_at: float = ANTICIPATION_TIME + DROP_TIME
 	_slammer.position = start_pos
 	_slammer.visible = true
 	hide_aim_guide()
-	if _camera != null:
+	if _camera != null and UiSettings.screen_shake:
 		_camera.fov = 30.0
 		var fov_tw := create_tween()
-		fov_tw.tween_property(_camera, ^"fov", 24.0, DROP_TIME * 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		fov_tw.tween_property(_camera, ^"fov", 30.0, 0.28).set_delay(0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		fov_tw.tween_property(_camera, ^"fov", 31.2, ANTICIPATION_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		fov_tw.tween_property(_camera, ^"fov", 24.5, DROP_TIME * 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		fov_tw.tween_property(_camera, ^"fov", 30.0, FOV_RETURN_TIME).set_delay(HIT_STOP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-	var spd: float = 3.0 if _fast_forward else 1.0
+	var spd: float = FAST_FORWARD_SCALE if _fast_forward else 1.0
 	_tween = create_tween().set_parallel(true)
 	_tween.set_speed_scale(spd)
 
+	_tween.tween_property(_slammer, ^"position", antic_pos, ANTICIPATION_TIME) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(_slammer, ^"position", hit, DROP_TIME) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_tween.tween_property(_slammer, ^"position", rebound_pos, FLIGHT_TIME * 0.65) \
-		.from(hit).set_delay(DROP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		.from(antic_pos).set_delay(ANTICIPATION_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_tween.tween_property(_slammer, ^"position", rebound_pos, FLIGHT_TIME * 0.68) \
+		.from(hit).set_delay(impact_at).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	var flipped_count: int = flipped_ids.size()
 	var heavy: bool = is_winning_slam or flipped_count >= 3
-	_tween.tween_callback(_play_slam_impact.bind(heavy)).set_delay(DROP_TIME)
+	_tween.tween_callback(_play_slam_impact.bind(heavy)).set_delay(impact_at)
 
 	var strength: float = _shake_strength(power_accuracy, flipped_count, is_winning_slam)
-	_tween.tween_callback(_on_hit.bind(hit, strength, flipped_count == 0, is_winning_slam)).set_delay(DROP_TIME)
+	_tween.tween_callback(_on_hit.bind(hit, strength, flipped_count == 0, is_winning_slam)).set_delay(impact_at)
 
 	if flipped_count > 0:
-		_tween.tween_callback(_play_sfx.bind(&"flip")).set_delay(DROP_TIME + STAGGER_TIME * 0.5)
+		_tween.tween_callback(_play_sfx.bind(&"flip")).set_delay(impact_at + STAGGER_TIME * 0.5)
 
 	var total_pogs: int = ends.size()
 	for i: int in range(total_pogs):
 		var pog: Node3D = _pogs_root.get_child(i) as Node3D
 		var land_kind: int = landings[i]
-		var arc: float = 0.10 if land_kind == Landing.FACE_DOWN else (0.16 if land_kind == Landing.KNOCKED_AWAY else 0.52)
-		var delay: float = DROP_TIME + (STAGGER_TIME * float(i) / float(maxi(1, total_pogs)))
+		var arc: float = 0.10 if land_kind == Landing.FACE_DOWN else (0.16 if land_kind == Landing.KNOCKED_AWAY else 0.56)
+		var delay: float = impact_at + (STAGGER_TIME * float(i) / float(maxi(1, total_pogs)))
 		_tween.tween_method(_fly.bind(pog, pog.transform, ends[i], arc), 0.0, 1.0, FLIGHT_TIME) \
 			.set_delay(delay)
 
@@ -272,19 +283,21 @@ func _on_flight_finished(landings: Array[int], by_player: bool) -> void:
 			won_nodes.append(_pogs_root.get_child(i) as Node3D)
 
 	if won_nodes.is_empty():
-		outcome_finished.emit()
+		await get_tree().create_timer(POST_LAND_BEAT).timeout
+		if is_instance_valid(self):
+			outcome_finished.emit()
 		return
 
 	_play_sfx(&"win_pog")
 	var target_z: float = 1.65 if by_player else -1.65
-	var spd: float = 3.0 if _fast_forward else 1.0
+	var spd: float = FAST_FORWARD_SCALE if _fast_forward else 1.0
 	_tween = create_tween().set_parallel(true)
 	_tween.set_speed_scale(spd)
 	for idx: int in range(won_nodes.size()):
 		var pog: Node3D = won_nodes[idx]
 		var dest: Vector3 = Vector3(lerpf(-0.4, 0.4, float(idx) / float(maxi(1, won_nodes.size() - 1))), 0.04, target_z)
 		_tween.tween_property(pog, ^"position", dest, COLLECT_TIME) \
-			.set_delay(0.03 * idx).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			.set_delay(POST_LAND_BEAT + COLLECT_STAGGER * idx).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_tween.finished.connect(func() -> void: outcome_finished.emit())
 
 

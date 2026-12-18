@@ -70,11 +70,15 @@ func open_dialog(title: String, text: String, ok_text: String = "OK", cancel_tex
 	_panel.modulate.a = 0.0
 	await get_tree().process_frame
 	_panel.pivot_offset = _panel.size * 0.5
-	_panel.scale = Vector2(0.86, 0.86)
+	var reduced: bool = PanelAnim.reduced_motion()
+	_panel.scale = Vector2.ONE if reduced else Vector2(0.86, 0.86)
 	var tw: Tween = create_tween().set_parallel(true)
-	tw.tween_property(_dim, "modulate:a", 1.0, 0.15)
-	tw.tween_property(_panel, "modulate:a", 1.0, 0.12)
-	tw.tween_property(_panel, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.set_ignore_time_scale(true)
+	tw.tween_property(_dim, "modulate:a", 1.0, 0.10 if reduced else 0.18)
+	tw.tween_property(_panel, "modulate:a", 1.0, 0.10 if reduced else 0.15)
+	if not reduced:
+		tw.tween_property(_panel, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_ok.grab_focus()
 
 
