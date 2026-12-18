@@ -9,6 +9,9 @@ extends Control
 const BULB_COLORS: Array[Color] = [XmasArt.RED, XmasArt.GOLD, XmasArt.BULB_GREEN, XmasArt.BULB_WHITE]
 const BULB_GAP: float = 64.0
 const WIRE: Color = Color("2b1d14")
+const FADE_IN_DELAY: float = 0.06
+const FADE_IN_TIME: float = 0.28
+const REDUCED_FADE_TIME: float = 0.10
 
 var page: Rect2 = Rect2()
 var trim: bool = true
@@ -18,6 +21,7 @@ var parol_center: Vector2 = Vector2(-1.0, -1.0)
 var night: float = 0.0
 var _time: float = 0.0
 var _glow: TextureRect = null
+var _fade_tween: Tween = null
 
 
 static func attach(host: Control, page_rect: Rect2, with_trim: bool = true) -> XmasFrame:
@@ -25,6 +29,7 @@ static func attach(host: Control, page_rect: Rect2, with_trim: bool = true) -> X
 	frame.page = page_rect
 	frame.trim = with_trim
 	frame.name = "XmasFrame"
+	frame.modulate.a = 0.0
 	host.add_child(frame)
 	return frame
 
@@ -56,6 +61,31 @@ func _ready() -> void:
 		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		_glow.material = add
 		add_child(_glow)
+	else:
+		visibility_changed.connect(_on_visibility_changed)
+		_play_fade_in()
+
+
+func _on_visibility_changed() -> void:
+	if is_visible_in_tree():
+		_play_fade_in()
+	else:
+		modulate.a = 0.0
+
+
+func _play_fade_in() -> void:
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	modulate.a = 0.0
+	if not is_inside_tree():
+		return
+	var reduced: bool = PanelAnim.reduced_motion()
+	var dur: float = REDUCED_FADE_TIME if reduced else FADE_IN_TIME
+	var delay: float = 0.0 if reduced else FADE_IN_DELAY
+	_fade_tween = create_tween()
+	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_fade_tween.set_ignore_time_scale(true)
+	_fade_tween.tween_property(self, "modulate:a", 1.0, dur).set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 const REDRAW_STEP: float = 1.0 / 12.0
@@ -92,9 +122,9 @@ func _is_hud() -> bool:
 
 
 func _draw_trim() -> void:
-	draw_rect(page.grow(-16.0), XmasArt.GOLD, false, 3.0)
-	draw_rect(page.grow(-21.0), XmasArt.RED, false, 2.0)
-	draw_rect(page.grow(-25.0), XmasArt.DEEP_GOLD, false, 1.0)
+	draw_rect(page.grow(-6.0), XmasArt.GOLD, false, 3.0)
+	draw_rect(page.grow(-10.0), XmasArt.RED, false, 2.0)
+	draw_rect(page.grow(-13.0), XmasArt.DEEP_GOLD, false, 1.0)
 
 
 ## Holly in the corners (the top-left picture, flipped). Pages hang it over the edge a little.

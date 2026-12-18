@@ -114,7 +114,7 @@ func _build_main() -> Control:
 	page.position = Vector2(619, 159)
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(page)
-	XmasFrame.attach(root, Rect2(620.0, 160.0, 680.0, 746.0))
+	XmasFrame.attach(root, Rect2(666.0, 204.0, 588.0, 696.0))
 
 	var title := TextureRect.new()
 	title.texture = load(PAUSE_DIR + "pause_title.png") as Texture2D

@@ -35,10 +35,10 @@ func _ready() -> void:
 	add_child(dim)
 	PanelAnim.pop_in(self)
 
-	# Draw order: page first, then title, then everything else
+	# Draw order: page first, then frame, then title, then everything else
 	_add_tex(BAG_DIR + "bag_page.png", 529, 126)
+	XmasFrame.attach(self, Rect2(576.0, 171.0, 768.0, 768.0))
 	_add_tex(BAG_DIR + "bag_title.png", 848, 106)
-	XmasFrame.attach(self, Rect2(529.0, 126.0, 860.0, 818.0))
 
 	# Pesos row
 	_add_tex(SHARED_DIR + "hud_icon_coin.png", 711, 297)

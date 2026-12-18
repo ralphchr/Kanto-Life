@@ -63,8 +63,8 @@ func _ready() -> void:
 	_font_bold = KantoTheme.font_read_bold()
 
 	_add_tex("settings_page.png", 294, 28)
+	XmasFrame.attach(self, Rect2(345.0, 81.0, 1230.0, 933.0))
 	_add_tex("settings_title.png", 773, 16)
-	XmasFrame.attach(self, Rect2(295.0, 29.0, 1331.0, 991.0))
 	_add_tex("label_audio.png", 472, 220)
 	_add_tex("label_display.png", 1090, 220)
 
