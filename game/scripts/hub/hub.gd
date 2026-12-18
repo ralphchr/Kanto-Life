@@ -404,6 +404,7 @@ func _open_store_choice() -> void:
 
 	_overlay_root.add_child(root)
 	_active_overlay = root
+	PanelAnim.pop_in(root)
 	shop_btn.grab_focus.call_deferred()
 
 

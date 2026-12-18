@@ -136,6 +136,7 @@ func _ready() -> void:
 	body.add_child(_build_list())
 	body.add_child(_build_right_side())
 	_select_kind(0)
+	PanelAnim.pop_in(self)
 
 
 ## The control that should hold keyboard focus when the lab opens.

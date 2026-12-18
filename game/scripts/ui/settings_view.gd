@@ -79,6 +79,7 @@ func _ready() -> void:
 
 	_wrap(_focus_items)
 	sync_from_settings()
+	PanelAnim.pop_in(self)
 
 
 func _add_tex(png_name: String, x: int, y: int) -> TextureRect:

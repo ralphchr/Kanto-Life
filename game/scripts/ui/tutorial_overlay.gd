@@ -71,6 +71,7 @@ func _ready() -> void:
 	UiSettings.mark_tutorial_seen(_id)
 	_build()
 	_show_step()
+	PanelAnim.pop_in(self)
 	SoundBank.play_sfx(&"ui_open", self)
 
 
@@ -161,10 +162,14 @@ func _close() -> void:
 	if _closed:
 		return
 	_closed = true
+	var tree: SceneTree = get_tree()
 	SoundBank.play_sfx(&"ui_close", self)
 	remove_from_group(GROUP)  # right away, so a check in the same frame sees it gone
-	get_tree().paused = _was_paused
-	queue_free()
+	await PanelAnim.pop_out(self)
+	if tree != null:
+		tree.paused = _was_paused
+	if is_instance_valid(self):
+		queue_free()
 
 
 func _input(event: InputEvent) -> void:
