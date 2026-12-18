@@ -1,8 +1,12 @@
 extends Control
 ## Sari-Sari Store screen: VISUAL ONLY. No prices, stock, cart or queue rules live here.
 ## The store backend pushes plain values in (set_* / show_*) and listens to the signals.
-## Items are shown as cards, up to CARD_SLOTS at a time; the backend decides which shelf is on show
-## and calls set_items() again after prev_pressed / next_pressed.
+## Layout (1920x1080):
+##   - Top bar: wallet pill, Sari-Sari Store title banner, Leave button (space left of Leave for "? How to use").
+##   - Center: large horizontal shelf of 4 prominent item cards with big icons, names, descriptions, and prices.
+##   - Bottom: Pila (waiting kids) on the left + wide Basket bar (items list, total, Add/Undo/Buy) on the right.
+##   - Footer: keyboard/gamepad hints strip.
+## Fonts: font_read / font_read_bold for body, numbers and buttons; font_ui only for the >= 28 px title banner.
 
 const Art := preload("res://scripts/art/store_art.gd")
 
@@ -15,33 +19,37 @@ signal buy_pressed
 signal leave_pressed
 
 const CARD_SLOTS: int = 4
+const CARD_HEIGHT: float = 430.0
+const ICON_BOX_SIZE: float = 132.0
+const NAME_HEIGHT: float = 74.0
+const DESC_HEIGHT: float = 60.0
 const BAD_TEXT: Color = Color("b32d27")
+const GOOD_TEXT: Color = Color("1f6f4a")
+const MUTE_TEXT: Color = Color("5a3d22")
 
 var _items: Array = []
 var _selected: StringName = &""
 var _cards: Dictionary = {}
+var _last_pesos: int = -1
+var _last_total: int = -1
+var _pending_select_edge: int = 0  # -1 = select last after prev, 1 = select first after next
 
 var _pesos_label: Label
 var _cards_row: HBoxContainer
 var _pila: Control
 var _pila_customers: Array[Node2D] = []
 var _bubbles: Dictionary = {}
-var _customer_scale: int = 4
+var _customer_scale: int = 5
 
-var _detail_icon: TextureRect
-var _detail_name: Label
-var _detail_price: Label
-var _detail_buff: Label
-var _detail_tingi: TextureRect
-var _detail_add: Button
-var _detail_box: VBoxContainer
-var _detail_empty: Label
-
+var _add_btn: Button
+var _undo_btn: Button
+var _buy_btn: Button
+var _leave_btn: Button
+var _prev_btn: Button
+var _next_btn: Button
 var _lines_box: VBoxContainer
 var _total_label: Label
 var _error_label: Label
-var _undo_btn: Button
-var _buy_btn: Button
 var _error_tween: Tween
 
 var _demo_page: int = 0
@@ -58,28 +66,44 @@ func _ready() -> void:
 	set_items([])
 	set_cart([], 0)
 	set_pila([])
+	PanelAnim.pop_in(self)
 
 
 # ================================================================ public display API
 
 func set_pesos(n: int) -> void:
-	_pesos_label.text = str(n)
+	if _pesos_label == null:
+		return
+	if _last_pesos < 0:
+		_pesos_label.text = str(n)
+	elif n != _last_pesos:
+		PanelAnim.count_up(_pesos_label, _last_pesos, n)
+	_last_pesos = n
 
 
 ## items: Array of Dictionary {id, name, price, stock, tingi, buff_text}.
 func set_items(items: Array) -> void:
 	_items = items.slice(0, CARD_SLOTS)
-	var keep: bool = false
-	for item: Dictionary in _items:
-		if StringName(str(item.get("id", ""))) == _selected:
-			keep = true
-	if not keep:
-		_selected = StringName(str(_items[0].get("id", ""))) if not _items.is_empty() else &""
+	if _pending_select_edge < 0 and not _items.is_empty():
+		_selected = StringName(str(_items[_items.size() - 1].get("id", "")))
+		_pending_select_edge = 0
+	elif _pending_select_edge > 0 and not _items.is_empty():
+		_selected = StringName(str(_items[0].get("id", "")))
+		_pending_select_edge = 0
+	else:
+		var keep: bool = false
+		for item: Dictionary in _items:
+			if StringName(str(item.get("id", ""))) == _selected:
+				keep = true
+		if not keep:
+			_selected = StringName(str(_items[0].get("id", ""))) if not _items.is_empty() else &""
+
 	for child: Node in _cards_row.get_children():
 		if child.has_meta("card"):
 			_cards_row.remove_child(child)
 			child.queue_free()
 	_cards.clear()
+
 	var at: int = 1
 	for item: Dictionary in _items:
 		var card: Button = _make_card(item)
@@ -87,6 +111,18 @@ func set_items(items: Array) -> void:
 		_cards_row.move_child(card, at)
 		at += 1
 		_cards[StringName(str(item.get("id", "")))] = card
+
+	# Fill trailing empty placeholders if fewer than CARD_SLOTS items so card widths stay fixed.
+	while at <= CARD_SLOTS:
+		var pad: Control = Control.new()
+		pad.set_meta("card", true)
+		pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pad.custom_minimum_size = Vector2(220, CARD_HEIGHT)
+		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cards_row.add_child(pad)
+		_cards_row.move_child(pad, at)
+		at += 1
+
 	_refresh_selection()
 
 
@@ -95,57 +131,87 @@ func set_cart(lines: Array, total: int) -> void:
 	for child: Node in _lines_box.get_children():
 		_lines_box.remove_child(child)
 		child.queue_free()
+
+	var f_reg: Font = KantoTheme.font_read()
+	var f_bold: Font = KantoTheme.font_read_bold()
+
 	if lines.is_empty():
 		var empty: VBoxContainer = VBoxContainer.new()
 		empty.alignment = BoxContainer.ALIGNMENT_CENTER
 		empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var rec: TextureRect = _tex_rect(Art.receipt_strip(2))
 		rec.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		rec.modulate = Color(1, 1, 1, 0.55)
 		empty.add_child(rec)
 		var hint: Label = Label.new()
-		hint.text = "Empty for now."
-		hint.theme_type_variation = &"Hint"
+		hint.text = "Basket is empty. Pick an item above."
+		hint.add_theme_font_override("font", f_reg)
+		hint.add_theme_font_size_override("font_size", 24)
+		hint.add_theme_color_override("font_color", MUTE_TEXT)
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.add_child(hint)
 		_lines_box.add_child(empty)
+
 	for line: Dictionary in lines:
 		var qty: int = int(line.get("qty", 1))
 		var each: int = int(line.get("price", 0))
 		var sub: int = int(line.get("subtotal", each * qty))
 		var row: HBoxContainer = HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
+		row.add_theme_constant_override("separation", 12)
+		row.custom_minimum_size.y = 38
+
 		var name_l: Label = Label.new()
 		name_l.text = str(line.get("name", "?"))
+		name_l.add_theme_font_override("font", f_bold)
+		name_l.add_theme_font_size_override("font_size", 25)
+		name_l.add_theme_color_override("font_color", KantoTheme.INK)
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_l.clip_text = true
 		name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(name_l)
+
 		var qty_l: Label = Label.new()
 		qty_l.text = "x%d" % qty
-		qty_l.theme_type_variation = &"Hint"
+		qty_l.add_theme_font_override("font", f_reg)
+		qty_l.add_theme_font_size_override("font_size", 24)
+		qty_l.add_theme_color_override("font_color", MUTE_TEXT)
+		qty_l.custom_minimum_size.x = 56
+		qty_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		qty_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(qty_l)
+
 		var price_l: Label = Label.new()
 		price_l.text = "₱%d" % sub
-		price_l.custom_minimum_size.x = 46
+		price_l.add_theme_font_override("font", f_bold)
+		price_l.add_theme_font_size_override("font_size", 26)
+		price_l.add_theme_color_override("font_color", KantoTheme.INK)
+		price_l.custom_minimum_size.x = 92
 		price_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		price_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		row.add_child(price_l)
+
 		_lines_box.add_child(row)
 		var dash: HSeparator = HSeparator.new()
 		dash.add_theme_constant_override("separation", 2)
 		dash.modulate = Color(1, 1, 1, 0.35)
 		_lines_box.add_child(dash)
-	_total_label.text = "₱%d" % total
+
+	if _last_total < 0:
+		_total_label.text = "₱%d" % total
+	elif total != _last_total:
+		PanelAnim.count_up(_total_label, _last_total, total, 0.25, "₱")
+	_last_total = total
 	_undo_btn.disabled = lines.is_empty()
 	_buy_btn.disabled = lines.is_empty()
 
 
-## customers: Array of int variants 0..3, or Dictionary {variant}. Index 0 is the front of the line (nearest the window).
+## customers: Array of int variants 0..3, or Dictionary {variant}. Index 0 is the front of the line.
 func set_pila(customers: Array) -> void:
 	for node: Node2D in _pila_customers:
 		node.queue_free()
 	_pila_customers.clear()
-	# untyped: a faded bubble is already freed, and a typed loop variable would error on it
 	for bubble: Variant in _bubbles.values():
 		if is_instance_valid(bubble):
 			(bubble as Control).queue_free()
@@ -170,6 +236,9 @@ func set_pila(customers: Array) -> void:
 		holder.set_meta("shadow", shadow)
 		_pila.add_child(holder)
 		_pila_customers.push_front(holder)
+	var eh: Node = _pila.get_node_or_null("EmptyHint")
+	if eh is CanvasItem:
+		(eh as CanvasItem).visible = _pila_customers.is_empty()
 	_place_pila()
 
 
@@ -179,7 +248,6 @@ func show_bubble(who_index: int, text: String) -> void:
 		return
 	if _bubbles.has(who_index) and is_instance_valid(_bubbles[who_index]):
 		(_bubbles[who_index] as Control).queue_free()
-	# a plain Control, not a container, so the tail can sit under the speaker even when the body is clamped
 	var box: Control = Control.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel: PanelContainer = PanelContainer.new()
@@ -187,6 +255,9 @@ func show_bubble(who_index: int, text: String) -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var label: Label = Label.new()
 	label.text = text
+	label.add_theme_font_override("font", KantoTheme.font_read_bold())
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", KantoTheme.INK)
 	panel.add_child(label)
 	box.add_child(panel)
 	var tail: TextureRect = _tex_rect(Art.bubble_tail())
@@ -209,15 +280,19 @@ func show_bubble(who_index: int, text: String) -> void:
 
 func show_error(text: String) -> void:
 	_error_label.text = text
+	var is_good: bool = text.begins_with("Blind pack:") or text.begins_with("Bought")
+	_error_label.add_theme_color_override("font_color", GOOD_TEXT if is_good else BAD_TEXT)
 	_error_label.modulate.a = 1.0
 	_error_label.show()
 	if _error_tween != null:
 		_error_tween.kill()
 	_error_tween = create_tween()
-	_error_tween.tween_property(_error_label, "position:x", 5.0, 0.04)
-	_error_tween.tween_property(_error_label, "position:x", -5.0, 0.06)
-	_error_tween.tween_property(_error_label, "position:x", 0.0, 0.04)
-	_error_tween.tween_interval(2.4)
+	_error_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	if not is_good and not PanelAnim.reduced_motion():
+		_error_tween.tween_property(_error_label, "position:x", 5.0, 0.04)
+		_error_tween.tween_property(_error_label, "position:x", -5.0, 0.06)
+		_error_tween.tween_property(_error_label, "position:x", 0.0, 0.04)
+	_error_tween.tween_interval(2.6)
 	_error_tween.tween_property(_error_label, "modulate:a", 0.0, 0.4)
 	_error_tween.tween_callback(_error_label.hide)
 
@@ -231,32 +306,137 @@ func show_sold_out(item_id: StringName) -> void:
 	var dim: Control = card.get_meta("dim")
 	dim.show()
 	stamp.show()
+	if PanelAnim.reduced_motion():
+		stamp.scale = Vector2.ONE
+		stamp.modulate.a = 1.0
+		return
 	stamp.pivot_offset = stamp.size * 0.5
-	stamp.scale = Vector2(1.6, 1.6)
+	stamp.scale = Vector2(1.5, 1.5)
 	stamp.modulate.a = 0.0
 	var tween: Tween = stamp.create_tween().set_parallel(true)
-	tween.tween_property(stamp, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(stamp, "modulate:a", 1.0, 0.1)
+	tween.tween_property(stamp, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(stamp, "modulate:a", 1.0, 0.12)
 
 
-## Fills the screen with fake sample data and lets the arrow, add, undo and buy buttons play with it.
-## Demo only: the real rules belong to the store backend.
+# ================================================================ keyboard & gamepad navigation
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	for t: Node in get_tree().get_nodes_in_group(&"tutorial_overlay"):
+		if t is CanvasItem and (t as CanvasItem).is_visible_in_tree():
+			return
+
+	if event is InputEventKey:
+		var k: InputEventKey = event as InputEventKey
+		if not k.pressed or k.echo:
+			return
+		match k.keycode:
+			KEY_LEFT, KEY_A:
+				_move_selection(-1)
+				get_viewport().set_input_as_handled()
+			KEY_RIGHT, KEY_D:
+				_move_selection(1)
+				get_viewport().set_input_as_handled()
+			KEY_Q:
+				_pending_select_edge = 1
+				prev_pressed.emit()
+				get_viewport().set_input_as_handled()
+			KEY_E:
+				_pending_select_edge = 1
+				next_pressed.emit()
+				get_viewport().set_input_as_handled()
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+				_emit_add_selected()
+				get_viewport().set_input_as_handled()
+			KEY_BACKSPACE, KEY_X, KEY_Z:
+				undo_pressed.emit()
+				get_viewport().set_input_as_handled()
+			KEY_P, KEY_B, KEY_F:
+				if not _buy_btn.disabled:
+					buy_pressed.emit()
+				get_viewport().set_input_as_handled()
+			KEY_ESCAPE:
+				leave_pressed.emit()
+				get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton:
+		var jb: InputEventJoypadButton = event as InputEventJoypadButton
+		if not jb.pressed:
+			return
+		match jb.button_index:
+			JOY_BUTTON_DPAD_LEFT:
+				_move_selection(-1)
+				get_viewport().set_input_as_handled()
+			JOY_BUTTON_DPAD_RIGHT:
+				_move_selection(1)
+				get_viewport().set_input_as_handled()
+			JOY_BUTTON_LEFT_SHOULDER:
+				_pending_select_edge = 1
+				prev_pressed.emit()
+				get_viewport().set_input_as_handled()
+			JOY_BUTTON_RIGHT_SHOULDER:
+				_pending_select_edge = 1
+				next_pressed.emit()
+				get_viewport().set_input_as_handled()
+			JOY_BUTTON_A:
+				_emit_add_selected()
+				get_viewport().set_input_as_handled()
+			JOY_BUTTON_X:
+				undo_pressed.emit()
+				get_viewport().set_input_as_handled()
+			JOY_BUTTON_Y:
+				if not _buy_btn.disabled:
+					buy_pressed.emit()
+				get_viewport().set_input_as_handled()
+			JOY_BUTTON_B:
+				leave_pressed.emit()
+				get_viewport().set_input_as_handled()
+
+
+func _move_selection(delta: int) -> void:
+	if _items.is_empty():
+		return
+	var idx: int = 0
+	for i: int in range(_items.size()):
+		if StringName(str(_items[i].get("id", ""))) == _selected:
+			idx = i
+			break
+	var next_idx: int = idx + delta
+	if next_idx < 0:
+		_pending_select_edge = -1
+		prev_pressed.emit()
+	elif next_idx >= _items.size():
+		_pending_select_edge = 1
+		next_pressed.emit()
+	else:
+		_selected = StringName(str(_items[next_idx].get("id", "")))
+		_refresh_selection()
+		item_selected.emit(_selected)
+
+
+func _emit_add_selected() -> void:
+	if _selected != &"":
+		add_pressed.emit(_selected)
+
+
+# ================================================================ demo
+
 func demo() -> void:
 	_demo_items = [
-		{"id": "candy", "name": "Candy", "price": 1, "stock": 30, "tingi": true, "buff_text": "Sold by the piece: buy even one."},
-		{"id": "chichirya", "name": "Chichirya", "price": 7, "stock": 10, "tingi": false, "buff_text": "Just a salty snack."},
-		{"id": "ice_candy", "name": "Ice Candy", "price": 5, "stock": 3, "tingi": false, "buff_text": "Patintero buff: run faster!"},
-		{"id": "softdrinks", "name": "Softdrinks", "price": 12, "stock": 6, "tingi": false, "buff_text": "Pogs buff: wider sweet spot next match."},
+		{"id": "candy", "name": "Candy", "price": 1, "stock": 30, "tingi": true, "buff_text": "Sold by the piece."},
+		{"id": "chichirya", "name": "Chichirya", "price": 7, "stock": 10, "tingi": false, "buff_text": "Crunchy salty snack."},
+		{"id": "ice_candy", "name": "Ice Candy", "price": 5, "stock": 3, "tingi": false, "buff_text": "Patintero: no line pause!"},
+		{"id": "softdrinks", "name": "Softdrinks", "price": 12, "stock": 6, "tingi": false, "buff_text": "Pogs: wider sweet spot."},
 		{"id": "blind_pack", "name": "Blind Pack", "price": 10, "stock": 5, "tingi": false, "buff_text": "3 random pogs inside!"},
-		{"id": "slammer_bigat", "name": "Bigat Slammer", "price": 25, "stock": 1, "tingi": false, "buff_text": "Heavyweight: stronger flip, smaller sweet spot."},
-		{"id": "slammer_gilid", "name": "Gilid Slammer", "price": 25, "stock": 0, "tingi": false, "buff_text": "Wide edge: bigger sweet spot, lighter flip."},
+		{"id": "slammer_bigat", "name": "Bigat Slammer", "price": 25, "stock": 1, "tingi": false, "buff_text": "Stronger flip, tighter zone."},
+		{"id": "slammer_gilid", "name": "Gilid Slammer", "price": 25, "stock": 0, "tingi": false, "buff_text": "Wider zone, lighter flip."},
 	]
 	set_pesos(87)
 	_demo_page = 0
 	_demo_lines = [
 		{"id": "candy", "name": "Candy", "qty": 3, "price": 1},
-		{"id": "ice_candy", "name": "Ice candy", "qty": 1, "price": 5},
-		{"id": "blind_pack", "name": "Blind pack", "qty": 2, "price": 10},
+		{"id": "ice_candy", "name": "Ice Candy", "qty": 1, "price": 5},
+		{"id": "blind_pack", "name": "Blind Pack", "qty": 2, "price": 10},
 	]
 	_demo_show()
 	set_pila([0, 2, 1])
@@ -288,7 +468,7 @@ func _demo_add(item_id: StringName) -> void:
 		if StringName(item["id"]) == item_id:
 			if int(item["stock"]) <= 0:
 				show_sold_out(item_id)
-				show_error("Sold out na ang " + str(item["name"]) + "!")
+				show_error(str(item["name"]) + " is sold out!")
 				return
 			_demo_lines.append({"id": item["id"], "name": item["name"], "qty": 1, "price": item["price"]})
 	_demo_cart()
@@ -304,216 +484,357 @@ func _demo_cart() -> void:
 # ================================================================ building the screen
 
 func _build() -> void:
+	var f_reg: Font = KantoTheme.font_read()
+	var f_bold: Font = KantoTheme.font_read_bold()
+	var f_title: Font = KantoTheme.font_ui()
+
+	# Backdrop: existing sari-sari window art + subtle scrim for crisp contrast
+	var scrim: ColorRect = ColorRect.new()
+	scrim.color = Color(0.08, 0.05, 0.03, 1.0)
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(scrim)
+
 	var bg: TextureRect = TextureRect.new()
 	bg.texture = Art.shelf_background()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.modulate = Color(0.62, 0.56, 0.52, 1.0)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
 	var margin: MarginContainer = MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 14)
 	add_child(margin)
-	var cols: HBoxContainer = HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 12)
-	cols.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(cols)
 
-	var left: VBoxContainer = VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cols.add_child(left)
-	var right: VBoxContainer = VBoxContainer.new()
-	right.custom_minimum_size.x = 300
-	right.add_theme_constant_override("separation", 8)
-	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cols.add_child(right)
+	var root_col: VBoxContainer = VBoxContainer.new()
+	root_col.add_theme_constant_override("separation", 16)
+	root_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(root_col)
 
-	# header: pesos
-	var header: HBoxContainer = HBoxContainer.new()
-	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_child(header)
-	var pesos: PanelContainer = PanelContainer.new()
-	var pesos_row: HBoxContainer = HBoxContainer.new()
-	pesos_row.add_theme_constant_override("separation", 8)
-	pesos_row.add_child(_tex_rect(Art.coin()))
+	# ---- 1. Top bar: Wallet | Title | (spacer for ? How to use) | Leave
+	var top_bar: HBoxContainer = HBoxContainer.new()
+	top_bar.custom_minimum_size.y = 76
+	top_bar.add_theme_constant_override("separation", 16)
+	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_col.add_child(top_bar)
+
+	var wallet_panel: PanelContainer = PanelContainer.new()
+	wallet_panel.custom_minimum_size = Vector2(210, 68)
+	wallet_panel.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.PAPER, 4, 5))
+	var wallet_row: HBoxContainer = HBoxContainer.new()
+	wallet_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	wallet_row.add_theme_constant_override("separation", 10)
+	var coin_ic: TextureRect = _tex_rect(Art.coin())
+	coin_ic.custom_minimum_size = Vector2(36, 36)
+	coin_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	coin_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	wallet_row.add_child(coin_ic)
 	_pesos_label = Label.new()
-	_pesos_label.theme_type_variation = &"Heading"
-	pesos_row.add_child(_pesos_label)
-	pesos.add_child(pesos_row)
-	header.add_child(pesos)
-	var spacer: Control = Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_child(spacer)
+	_pesos_label.add_theme_font_override("font", f_bold)
+	_pesos_label.add_theme_font_size_override("font_size", 36)
+	_pesos_label.add_theme_color_override("font_color", KantoTheme.INK)
+	_pesos_label.custom_minimum_size.x = 90
+	wallet_row.add_child(_pesos_label)
+	wallet_panel.add_child(wallet_row)
+	top_bar.add_child(wallet_panel)
 
-	# bottom: pila + shelf cards
-	var bottom: HBoxContainer = HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 8)
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_child(bottom)
-	_pila = Control.new()
-	_pila.custom_minimum_size = Vector2(274, 184)
-	_pila.z_index = 1
-	_pila.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bottom.add_child(_pila)
-	_pila.resized.connect(_place_pila)
-	var tag: HBoxContainer = HBoxContainer.new()
-	tag.add_theme_constant_override("separation", 6)
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_child(_tex_rect(Art.queue_arrow()))
-	var tag_label: Label = Label.new()
-	tag_label.text = "Line"
-	tag_label.theme_type_variation = &"OnDark"
-	tag.add_child(tag_label)
-	tag.position = Vector2(2, -74)
-	_pila.add_child(tag)
+	var left_balance: Control = Control.new()
+	left_balance.custom_minimum_size.x = 310
+	left_balance.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_child(left_balance)
 
+	var left_sp: Control = Control.new()
+	left_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_child(left_sp)
+
+	var title_panel: PanelContainer = PanelContainer.new()
+	title_panel.custom_minimum_size = Vector2(520, 72)
+	title_panel.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.ORANGE, 4, 6))
+	var title_lbl: Label = Label.new()
+	title_lbl.text = "Sari-Sari Store"
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var tls: LabelSettings = LabelSettings.new()
+	tls.font = f_title
+	tls.font_size = 42
+	tls.font_color = Color.WHITE
+	tls.outline_size = 4
+	tls.outline_color = KantoTheme.INK
+	tls.shadow_color = KantoTheme.INK
+	tls.shadow_offset = Vector2(0, 3)
+	tls.shadow_size = 4
+	title_lbl.label_settings = tls
+	title_panel.add_child(title_lbl)
+	top_bar.add_child(title_panel)
+
+	var right_sp: Control = Control.new()
+	right_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_child(right_sp)
+
+	# Leave space for "? How to use" (310 px wide, attached at top-right by store_screen.gd)
+	var help_gap: Control = Control.new()
+	help_gap.custom_minimum_size.x = 326
+	help_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_child(help_gap)
+
+	_leave_btn = Button.new()
+	_leave_btn.text = "Leave"
+	_leave_btn.icon = Art.leave_icon()
+	_leave_btn.expand_icon = false
+	_leave_btn.custom_minimum_size = Vector2(190, 68)
+	_leave_btn.add_theme_font_override("font", f_bold)
+	_leave_btn.add_theme_font_size_override("font_size", 28)
+	_leave_btn.focus_mode = Control.FOCUS_NONE
+	_leave_btn.pressed.connect(func() -> void: leave_pressed.emit())
+	PanelAnim.bind_press_feedback(_leave_btn)
+	top_bar.add_child(_leave_btn)
+
+	# ---- 2. Center: large, prominent shelf of 4 item cards
 	var shelf: PanelContainer = PanelContainer.new()
 	shelf.theme_type_variation = &"Dark"
 	shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(shelf)
+	shelf.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shelf.custom_minimum_size.y = CARD_HEIGHT + 36.0
+	var shelf_pad: MarginContainer = MarginContainer.new()
+	shelf_pad.add_theme_constant_override("margin_left", 14)
+	shelf_pad.add_theme_constant_override("margin_right", 14)
+	shelf_pad.add_theme_constant_override("margin_top", 14)
+	shelf_pad.add_theme_constant_override("margin_bottom", 14)
+	shelf.add_child(shelf_pad)
 	_cards_row = HBoxContainer.new()
-	_cards_row.add_theme_constant_override("separation", 6)
-	shelf.add_child(_cards_row)
-	var prev_btn: Button = _arrow_button("left", "Previous shelf")
-	prev_btn.pressed.connect(func() -> void: prev_pressed.emit())
-	_cards_row.add_child(prev_btn)
-	var next_btn: Button = _arrow_button("right", "Next shelf")
-	next_btn.pressed.connect(func() -> void: next_pressed.emit())
-	_cards_row.add_child(next_btn)
+	_cards_row.add_theme_constant_override("separation", 18)
+	_cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	shelf_pad.add_child(_cards_row)
 
-	# right column
-	var leave: Button = Button.new()
-	leave.text = "Leave"
-	leave.icon = Art.leave_icon()
-	leave.expand_icon = false
-	leave.pressed.connect(func() -> void: leave_pressed.emit())
-	right.add_child(leave)
-	right.add_child(_build_detail())
-	right.add_child(_build_cart())
+	_prev_btn = _arrow_button("left", "Previous shelf (Q)")
+	_prev_btn.pressed.connect(func() -> void:
+		_pending_select_edge = 1
+		prev_pressed.emit())
+	_cards_row.add_child(_prev_btn)
+
+	_next_btn = _arrow_button("right", "Next shelf (E)")
+	_next_btn.pressed.connect(func() -> void:
+		_pending_select_edge = 1
+		next_pressed.emit())
+	_cards_row.add_child(_next_btn)
+	root_col.add_child(shelf)
+
+	# ---- 3. Bottom: Pila (left) + wide Basket bar (right)
+	var bottom_row: HBoxContainer = HBoxContainer.new()
+	bottom_row.add_theme_constant_override("separation", 18)
+	bottom_row.custom_minimum_size.y = 330
+	bottom_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_col.add_child(bottom_row)
+
+	var pila_panel: PanelContainer = PanelContainer.new()
+	pila_panel.custom_minimum_size = Vector2(360, 330)
+	pila_panel.add_theme_stylebox_override("panel", KantoTheme.box(Color("3b2a1e"), 4, 5))
+	var pila_wrap: VBoxContainer = VBoxContainer.new()
+	pila_wrap.add_theme_constant_override("separation", 6)
+	pila_panel.add_child(pila_wrap)
+
+	var tag: HBoxContainer = HBoxContainer.new()
+	tag.add_theme_constant_override("separation", 8)
+	tag.add_child(_tex_rect(Art.queue_arrow()))
+	var tag_label: Label = Label.new()
+	tag_label.text = "Line"
+	tag_label.add_theme_font_override("font", f_bold)
+	tag_label.add_theme_font_size_override("font_size", 26)
+	tag_label.add_theme_color_override("font_color", KantoTheme.CREAM)
+	tag.add_child(tag_label)
+	pila_wrap.add_child(tag)
+
+	_pila = Control.new()
+	_pila.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_pila.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pila.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pila.resized.connect(_place_pila)
+	var pila_empty: Label = Label.new()
+	pila_empty.name = "EmptyHint"
+	pila_empty.text = "No one waiting."
+	pila_empty.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pila_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pila_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pila_empty.add_theme_font_override("font", f_reg)
+	pila_empty.add_theme_font_size_override("font_size", 22)
+	pila_empty.add_theme_color_override("font_color", Color(0.88, 0.80, 0.70, 0.55))
+	pila_empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pila.add_child(pila_empty)
+	pila_wrap.add_child(_pila)
+	bottom_row.add_child(pila_panel)
+
+	bottom_row.add_child(_build_cart(f_reg, f_bold))
+
+	# ---- 4. Key hints strip
+	var hint_panel: PanelContainer = PanelContainer.new()
+	hint_panel.custom_minimum_size.y = 40
+	var hsb: StyleBoxFlat = StyleBoxFlat.new()
+	hsb.bg_color = Color(0.11, 0.07, 0.05, 0.86)
+	hsb.set_corner_radius_all(8)
+	hsb.content_margin_left = 20
+	hsb.content_margin_right = 20
+	hsb.content_margin_top = 4
+	hsb.content_margin_bottom = 4
+	hint_panel.add_theme_stylebox_override("panel", hsb)
+	var hint_lbl: Label = Label.new()
+	hint_lbl.text = "← / →  Browse     Q / E  Next Shelf     Enter / Space  Add     Backspace / X  Undo     P / F  Pay     Esc  Leave"
+	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint_lbl.add_theme_font_override("font", f_reg)
+	hint_lbl.add_theme_font_size_override("font_size", 22)
+	hint_lbl.add_theme_color_override("font_color", KantoTheme.CREAM)
+	hint_panel.add_child(hint_lbl)
+	root_col.add_child(hint_panel)
 
 
-func _build_detail() -> PanelContainer:
+func _build_cart(f_reg: Font, f_bold: Font) -> PanelContainer:
 	var panel: PanelContainer = PanelContainer.new()
-	var stack: VBoxContainer = VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 6)
-	panel.add_child(stack)
-	_detail_empty = Label.new()
-	_detail_empty.text = "Pick an item to inspect."
-	_detail_empty.theme_type_variation = &"Hint"
-	_detail_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stack.add_child(_detail_empty)
-	_detail_box = VBoxContainer.new()
-	_detail_box.add_theme_constant_override("separation", 6)
-	stack.add_child(_detail_box)
-	var top: HBoxContainer = HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	_detail_box.add_child(top)
-	var frame: PanelContainer = PanelContainer.new()
-	frame.theme_type_variation = &"Inset"
-	_detail_icon = _tex_rect(null)
-	frame.add_child(_detail_icon)
-	top.add_child(frame)
-	var info: VBoxContainer = VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 2)
-	top.add_child(info)
-	_detail_name = Label.new()
-	_detail_name.theme_type_variation = &"Heading"
-	_detail_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(_detail_name)
-	var price_row: HBoxContainer = HBoxContainer.new()
-	price_row.add_theme_constant_override("separation", 6)
-	price_row.add_child(_tex_rect(Art.coin()))
-	_detail_price = Label.new()
-	_detail_price.theme_type_variation = &"Heading"
-	price_row.add_child(_detail_price)
-	_detail_tingi = _tex_rect(Art.tingi_tag())
-	price_row.add_child(_detail_tingi)
-	info.add_child(price_row)
-	_detail_buff = Label.new()
-	_detail_buff.theme_type_variation = &"Hint"
-	_detail_buff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_buff.custom_minimum_size.y = 46
-	_detail_box.add_child(_detail_buff)
-	_detail_add = Button.new()
-	_detail_add.text = "Add to basket"
-	_detail_add.theme_type_variation = &"TealButton"
-	_detail_add.icon = Art.cart_icon()
-	_detail_add.pressed.connect(func() -> void: add_pressed.emit(_selected))
-	_detail_box.add_child(_detail_add)
-	return panel
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size.y = 330
+	panel.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.PAPER, 4, 5))
 
+	var pad: MarginContainer = MarginContainer.new()
+	pad.add_theme_constant_override("margin_left", 16)
+	pad.add_theme_constant_override("margin_right", 16)
+	pad.add_theme_constant_override("margin_top", 12)
+	pad.add_theme_constant_override("margin_bottom", 12)
+	panel.add_child(pad)
 
-func _build_cart() -> PanelContainer:
-	var panel: PanelContainer = PanelContainer.new()
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var stack: VBoxContainer = VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 6)
-	panel.add_child(stack)
-	var title: HBoxContainer = HBoxContainer.new()
-	title.add_theme_constant_override("separation", 8)
-	title.add_child(_tex_rect(Art.cart_icon()))
+	var hbox: HBoxContainer = HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 20)
+	pad.add_child(hbox)
+
+	# Left: Basket header + scrollable receipt list + feedback toast
+	var left: VBoxContainer = VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 8)
+	hbox.add_child(left)
+
+	var header: HBoxContainer = HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	header.add_child(_tex_rect(Art.cart_icon()))
 	var title_label: Label = Label.new()
 	title_label.text = "Basket"
-	title_label.theme_type_variation = &"Heading"
-	title.add_child(title_label)
-	stack.add_child(title)
+	title_label.add_theme_font_override("font", f_bold)
+	title_label.add_theme_font_size_override("font_size", 30)
+	title_label.add_theme_color_override("font_color", KantoTheme.INK)
+	header.add_child(title_label)
+
+	var error_holder: Control = Control.new()
+	error_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	error_holder.custom_minimum_size.y = 34
+	header.add_child(error_holder)
+	_error_label = Label.new()
+	_error_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_error_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_error_label.add_theme_font_override("font", f_bold)
+	_error_label.add_theme_font_size_override("font_size", 24)
+	_error_label.clip_text = true
+	_error_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_error_label.hide()
+	error_holder.add_child(_error_label)
+	left.add_child(header)
+
 	var paper: PanelContainer = PanelContainer.new()
 	paper.theme_type_variation = &"Inset"
 	paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stack.add_child(paper)
+	left.add_child(paper)
+
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	paper.add_child(scroll)
+
 	_lines_box = VBoxContainer.new()
 	_lines_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lines_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_lines_box.add_theme_constant_override("separation", 2)
 	scroll.add_child(_lines_box)
+
+	# Right: Add selected + Total + Undo / Pay
+	var right: VBoxContainer = VBoxContainer.new()
+	right.custom_minimum_size.x = 430
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	right.add_theme_constant_override("separation", 14)
+	hbox.add_child(right)
+
+	_add_btn = Button.new()
+	_add_btn.text = "Add selected  [Enter]"
+	_add_btn.theme_type_variation = &"TealButton"
+	_add_btn.icon = Art.cart_icon()
+	_add_btn.custom_minimum_size.y = 70
+	_add_btn.add_theme_font_override("font", f_bold)
+	_add_btn.add_theme_font_size_override("font_size", 26)
+	_add_btn.focus_mode = Control.FOCUS_NONE
+	_add_btn.pressed.connect(_emit_add_selected)
+	PanelAnim.bind_press_feedback(_add_btn)
+	right.add_child(_add_btn)
+
+	var total_box: PanelContainer = PanelContainer.new()
+	total_box.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.PAPER_DARK, 3, 0))
+	total_box.custom_minimum_size.y = 76
 	var total_row: HBoxContainer = HBoxContainer.new()
-	total_row.add_theme_constant_override("separation", 8)
+	total_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	total_row.add_theme_constant_override("separation", 10)
 	var total_name: Label = Label.new()
 	total_name.text = "Total"
-	total_name.theme_type_variation = &"Heading"
+	total_name.add_theme_font_override("font", f_bold)
+	total_name.add_theme_font_size_override("font_size", 30)
+	total_name.add_theme_color_override("font_color", KantoTheme.INK)
 	total_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	total_row.add_child(total_name)
 	total_row.add_child(_tex_rect(Art.coin()))
 	_total_label = Label.new()
-	_total_label.theme_type_variation = &"Heading"
+	_total_label.add_theme_font_override("font", f_bold)
+	_total_label.add_theme_font_size_override("font_size", 40)
+	_total_label.add_theme_color_override("font_color", KantoTheme.INK)
+	_total_label.custom_minimum_size.x = 130
+	_total_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	total_row.add_child(_total_label)
-	stack.add_child(total_row)
-	var error_holder: Control = Control.new()
-	error_holder.custom_minimum_size.y = 26
-	stack.add_child(error_holder)
-	_error_label = Label.new()
-	_error_label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_error_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_error_label.add_theme_color_override("font_color", BAD_TEXT)
-	_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_error_label.hide()
-	error_holder.add_child(_error_label)
+	var tpad: MarginContainer = MarginContainer.new()
+	tpad.add_theme_constant_override("margin_left", 16)
+	tpad.add_theme_constant_override("margin_right", 16)
+	tpad.add_child(total_row)
+	total_box.add_child(tpad)
+	right.add_child(total_box)
+
 	var buttons: HBoxContainer = HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 8)
-	stack.add_child(buttons)
+	buttons.add_theme_constant_override("separation", 12)
+	right.add_child(buttons)
+
 	_undo_btn = Button.new()
-	_undo_btn.text = "Undo"
+	_undo_btn.text = "Undo [X]"
 	_undo_btn.icon = Art.undo_icon()
+	_undo_btn.custom_minimum_size = Vector2(165, 70)
+	_undo_btn.add_theme_font_override("font", f_bold)
+	_undo_btn.add_theme_font_size_override("font_size", 25)
+	_undo_btn.focus_mode = Control.FOCUS_NONE
 	_undo_btn.pressed.connect(func() -> void: undo_pressed.emit())
+	PanelAnim.bind_press_feedback(_undo_btn)
 	buttons.add_child(_undo_btn)
+
 	_buy_btn = Button.new()
-	_buy_btn.text = "Buy"
+	_buy_btn.text = "Pay  [P]"
 	_buy_btn.theme_type_variation = &"TealButton"
 	_buy_btn.icon = Art.coin()
 	_buy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_buy_btn.custom_minimum_size.y = 70
+	_buy_btn.add_theme_font_override("font", f_bold)
+	_buy_btn.add_theme_font_size_override("font_size", 28)
+	_buy_btn.focus_mode = Control.FOCUS_NONE
 	_buy_btn.pressed.connect(func() -> void: buy_pressed.emit())
+	PanelAnim.bind_press_feedback(_buy_btn)
 	buttons.add_child(_buy_btn)
+
 	return panel
 
 
@@ -522,82 +843,164 @@ func _arrow_button(icon_name: String, tip: String) -> Button:
 	b.icon = PixelIcons.icon_24(icon_name)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size.x = 38
+	b.custom_minimum_size.x = 64
 	b.tooltip_text = tip
+	b.focus_mode = Control.FOCUS_NONE
+	PanelAnim.bind_press_feedback(b)
 	return b
 
 
 func _make_card(item: Dictionary) -> Button:
+	var f_reg: Font = KantoTheme.font_read()
+	var f_bold: Font = KantoTheme.font_read_bold()
 	var id: StringName = StringName(str(item.get("id", "")))
 	var stock: int = int(item.get("stock", 0))
+	var price: int = int(item.get("price", 0))
+
 	var card: Button = Button.new()
 	card.set_meta("card", true)
-	card.custom_minimum_size = Vector2(108, 170)
+	card.custom_minimum_size = Vector2(220, CARD_HEIGHT)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.focus_mode = Control.FOCUS_NONE
 	card.pressed.connect(_on_card_pressed.bind(id))
+	PanelAnim.bind_press_feedback(card)
+
 	var inner: MarginContainer = MarginContainer.new()
 	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.add_theme_constant_override("margin_left", 8)
-	inner.add_theme_constant_override("margin_top", 8)
-	inner.add_theme_constant_override("margin_right", 10)
-	inner.add_theme_constant_override("margin_bottom", 10)
+	inner.add_theme_constant_override("margin_left", 16)
+	inner.add_theme_constant_override("margin_top", 44)
+	inner.add_theme_constant_override("margin_right", 16)
+	inner.add_theme_constant_override("margin_bottom", 18)
 	card.add_child(inner)
+
 	var stack: VBoxContainer = VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 2)
+	stack.add_theme_constant_override("separation", 10)
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(stack)
+
 	var icon_center: CenterContainer = CenterContainer.new()
-	icon_center.custom_minimum_size.y = 78
+	icon_center.custom_minimum_size = Vector2(ICON_BOX_SIZE, ICON_BOX_SIZE)
 	icon_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon: TextureRect = _tex_rect(Art.item_icon_large(id))
+	var icon: TextureRect = TextureRect.new()
+	icon.texture = Art.item_icon_large(id)
+	icon.custom_minimum_size = Vector2(ICON_BOX_SIZE, ICON_BOX_SIZE)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if stock <= 0:
-		icon.modulate = Color(0.62, 0.6, 0.68)
+		icon.modulate = Color(0.58, 0.56, 0.64)
 	icon_center.add_child(icon)
 	stack.add_child(icon_center)
+
 	var name_label: Label = Label.new()
 	name_label.text = str(item.get("name", id))
+	name_label.add_theme_font_override("font", f_bold)
+	name_label.add_theme_font_size_override("font_size", 28)
+	name_label.add_theme_color_override("font_color", KantoTheme.INK)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_label.custom_minimum_size.y = 46
-	name_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.max_lines_visible = 2
+	name_label.custom_minimum_size.y = NAME_HEIGHT
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(name_label)
-	var price_center: CenterContainer = CenterContainer.new()
-	price_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	price_center.add_child(_tex_rect(Art.price_tag(int(item.get("price", 0)))))
-	stack.add_child(price_center)
-	# corner overlays
+
+	var desc_label: Label = Label.new()
+	desc_label.text = str(item.get("buff_text", ""))
+	desc_label.add_theme_font_override("font", f_reg)
+	desc_label.add_theme_font_size_override("font_size", 21)
+	desc_label.add_theme_color_override("font_color", MUTE_TEXT)
+	desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_label.clip_text = true
+	desc_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	desc_label.custom_minimum_size.y = DESC_HEIGHT
+	desc_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(desc_label)
+
+	var price_pill: PanelContainer = PanelContainer.new()
+	price_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	price_pill.custom_minimum_size = Vector2(140, 50)
+	price_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var psb: StyleBoxFlat = StyleBoxFlat.new()
+	psb.bg_color = KantoTheme.INK
+	psb.set_corner_radius_all(8)
+	psb.content_margin_left = 14
+	psb.content_margin_right = 14
+	price_pill.add_theme_stylebox_override("panel", psb)
+	var price_lbl: Label = Label.new()
+	price_lbl.text = "₱%d" % price
+	price_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	price_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	price_lbl.add_theme_font_override("font", f_bold)
+	price_lbl.add_theme_font_size_override("font_size", 32)
+	price_lbl.add_theme_color_override("font_color", Color("ffe592"))
+	price_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	price_pill.add_child(price_lbl)
+	stack.add_child(price_pill)
+
+	# Corner overlays: TINGI tag + stock count pill
 	var overlay: Control = Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(overlay)
-	var badge: TextureRect = _tex_rect(Art.stock_badge(stock))
-	overlay.add_child(badge)
-	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 7)
+
+	var stock_pill: PanelContainer = PanelContainer.new()
+	var ssb: StyleBoxFlat = StyleBoxFlat.new()
+	ssb.bg_color = Color("4caf6a") if stock > 3 else (Color("e8873a") if stock > 0 else Color("7a6d66"))
+	ssb.set_corner_radius_all(6)
+	ssb.border_color = KantoTheme.INK
+	ssb.set_border_width_all(2)
+	ssb.content_margin_left = 10
+	ssb.content_margin_right = 10
+	ssb.content_margin_top = 2
+	ssb.content_margin_bottom = 2
+	stock_pill.add_theme_stylebox_override("panel", ssb)
+	stock_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var stock_lbl: Label = Label.new()
+	stock_lbl.text = "x%d" % stock if stock > 0 else "OUT"
+	stock_lbl.add_theme_font_override("font", f_bold)
+	stock_lbl.add_theme_font_size_override("font_size", 22)
+	stock_lbl.add_theme_color_override("font_color", Color.WHITE)
+	stock_pill.add_child(stock_lbl)
+	overlay.add_child(stock_pill)
+	stock_pill.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
+	stock_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+
 	if bool(item.get("tingi", false)):
 		var tingi: TextureRect = _tex_rect(Art.tingi_tag())
 		overlay.add_child(tingi)
-		tingi.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 7)
+		tingi.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+
 	var dim: ColorRect = ColorRect.new()
 	dim.color = Color(0.17, 0.11, 0.08, 0.42)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.set_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
+	dim.set_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dim.visible = stock <= 0
 	overlay.add_child(dim)
+
 	var stamp: TextureRect = _tex_rect(Art.sold_out_stamp())
 	stamp.visible = stock <= 0
 	overlay.add_child(stamp)
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
-	stamp.position.y -= 14
+	stamp.position.y -= 18
 	card.set_meta("dim", dim)
 	card.set_meta("stamp", stamp)
 	return card
 
 
 func _on_card_pressed(id: StringName) -> void:
+	if _selected == id:
+		add_pressed.emit(id)
+		return
 	_selected = id
 	_refresh_selection()
 	item_selected.emit(id)
@@ -606,36 +1009,48 @@ func _on_card_pressed(id: StringName) -> void:
 func _refresh_selection() -> void:
 	for id: StringName in _cards.keys():
 		var card: Button = _cards[id]
-		var fill: Color = KantoTheme.GOLD.lightened(0.5) if id == _selected else KantoTheme.PAPER
-		card.add_theme_stylebox_override("normal", KantoTheme.box(fill, 3, 4))
-		card.add_theme_stylebox_override("hover", KantoTheme.box(fill.lightened(0.25), 3, 4))
-		card.add_theme_stylebox_override("pressed", KantoTheme.box(fill.darkened(0.1), 3, 4))
-	var shown: Dictionary = {}
+		var is_sel: bool = (id == _selected)
+		if is_sel:
+			var normal: StyleBoxFlat = StyleBoxFlat.new()
+			normal.bg_color = Color("fff3c4")
+			normal.border_color = KantoTheme.TEAL
+			normal.set_border_width_all(6)
+			normal.set_corner_radius_all(8)
+			normal.shadow_color = KantoTheme.INK
+			normal.shadow_offset = Vector2(0, 5)
+			normal.shadow_size = 2
+			var hover: StyleBoxFlat = normal.duplicate() as StyleBoxFlat
+			hover.bg_color = Color("fff8dc")
+			var pressed: StyleBoxFlat = normal.duplicate() as StyleBoxFlat
+			pressed.bg_color = Color("f6e39c")
+			card.add_theme_stylebox_override("normal", normal)
+			card.add_theme_stylebox_override("hover", hover)
+			card.add_theme_stylebox_override("pressed", pressed)
+		else:
+			card.add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.PAPER, 3, 4))
+			card.add_theme_stylebox_override("hover", KantoTheme.box(KantoTheme.PAPER.lightened(0.18), 3, 4))
+			card.add_theme_stylebox_override("pressed", KantoTheme.box(KantoTheme.PAPER.darkened(0.08), 3, 4))
+		card.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var can_add: bool = false
 	for item: Dictionary in _items:
 		if StringName(str(item.get("id", ""))) == _selected:
-			shown = item
-	_detail_box.visible = not shown.is_empty()
-	_detail_empty.visible = shown.is_empty()
-	if shown.is_empty():
-		return
-	_detail_icon.texture = Art.item_icon_large(_selected)
-	_detail_name.text = str(shown.get("name", ""))
-	_detail_price.text = "%d" % int(shown.get("price", 0))
-	_detail_buff.text = str(shown.get("buff_text", ""))
-	_detail_tingi.visible = bool(shown.get("tingi", false))
+			can_add = int(item.get("stock", 0)) > 0
+			break
+	if _add_btn != null:
+		_add_btn.disabled = not can_add
 
 
 # ================================================================ layout and small helpers
 
 func _apply_layout() -> void:
-	var wide: bool = size.x >= 1240.0
-	_customer_scale = 5 if wide else 4
-	_pila.custom_minimum_size = Vector2(274 if wide else 212, 184)
+	_customer_scale = 5 if size.x >= 1240.0 else 4
 	_place_pila.call_deferred()
 
 
 func _place_pila() -> void:
-	var slot: float = 13.0 * _customer_scale
+	if _pila == null:
+		return
+	var slot: float = 16.0 * _customer_scale
 	for i: int in range(_pila_customers.size()):
 		var holder: Node2D = _pila_customers[i]
 		var sprite: AnimatedSprite2D = holder.get_meta("sprite")
@@ -644,7 +1059,7 @@ func _place_pila() -> void:
 		sprite.scale = Vector2(_customer_scale, _customer_scale)
 		sprite.position = Vector2(-tex.get_width() * _customer_scale * 0.5, -tex.get_height() * _customer_scale)
 		shadow.scale = Vector2(_customer_scale, _customer_scale) * 0.5
-		holder.position = Vector2(_pila.size.x - slot * (i + 1) + slot * 0.5 - 4.0, _pila.size.y - 6.0)
+		holder.position = Vector2(_pila.size.x - slot * (i + 1) + slot * 0.5 - 12.0, _pila.size.y - 14.0)
 
 
 func _tex_rect(tex: Texture2D) -> TextureRect:
