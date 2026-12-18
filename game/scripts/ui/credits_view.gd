@@ -13,8 +13,8 @@ const COL_BLUE := Color("2b3a67")
 const COL_ORANGE := Color("c25e2a")
 
 const CENTER_X := 960
-const TITLE_Y := 52
-const SECTION_GAP := 24
+const TITLE_Y := 48
+const SECTION_GAP := 16
 const CHIP_GAP := 0
 
 var _back_btn: TextureButton = null
@@ -43,8 +43,10 @@ func _ready() -> void:
 	y += 39 + SECTION_GAP
 
 	y = _chip(y, "label_code_art_sound.png", 400)
-	_make_wrapped("Made with all our creativity, our nostalgia, and the wish to be kids again, just one more Christmas break on the kanto.", CENTER_X - 405, y, 810, 66, f_atk, 27, COL_BLUE)
-	y += 66 + SECTION_GAP
+	_make_wrapped("Made with all our creativity, our nostalgia, and the wish to be kids again, just one more Christmas break on the kanto.", CENTER_X - 405, y, 810, 62, f_atk, 26, COL_BLUE)
+	y += 62 + 8
+	_make_wrapped("Original Music (27 playlist tracks + 2 stingers): synthesized by RCB Collectibles under CC0 1.0 Universal. Full track list in docs/assets/music_credits.md.", CENTER_X - 405, y, 810, 56, f_atk, 23, COL_INK)
+	y += 56 + SECTION_GAP
 
 	y = _chip(y, "label_fonts.png", 158)
 	_make_wrapped("Jersey 10, Bungee, Atkinson Hyperlegible, and Pixelify Kanto (modified from Pixelify Sans). All under the SIL Open Font License.", CENTER_X - 405, y, 810, 66, f_atk, 27, COL_BLUE)
