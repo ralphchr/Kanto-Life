@@ -322,8 +322,7 @@ func close() -> void:
 	if not reduced:
 		_tw.tween_property(active_v, "scale", Vector2(PanelAnim.OUT_SCALE, PanelAnim.OUT_SCALE), out_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_tw.chain().tween_callback(func() -> void:
-		z_index = 200
-	remove_meta(&"closing")
+		remove_meta(&"closing")
 		hide()
 		get_tree().paused = false
 		active_v.scale = Vector2.ONE)
