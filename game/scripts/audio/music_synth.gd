@@ -17,12 +17,13 @@ const REVERB_LEVEL: float = 1.1  # puts the room about 13 dB under the dry sound
 
 static func ids() -> Array[StringName]:
 	var all: Array[StringName] = LOOPS.duplicate()
+	all.append_array(MusicScoreExtra.IDS)
 	all.append_array(STINGERS)
 	return all
 
 
 static func is_loop(id: StringName) -> bool:
-	return LOOPS.has(id)
+	return LOOPS.has(id) or MusicScoreExtra.IDS.has(id)
 
 
 ## Tempo, key, bars and form of a piece: {bpm, bars, key, form, swing, tail, loop}. Empty for an unknown id.

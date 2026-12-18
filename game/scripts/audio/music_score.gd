@@ -36,7 +36,7 @@ static func meta(id: StringName) -> Dictionary:
 			return {"bpm": 112.0, "bars": 5, "swing": 0.5, "tail": 1.6, "loop": false, "key": "C major", "form": "rising motif (1-4), resolve (5)"}
 		&"bgm_story_ending":
 			return {"bpm": 120.0, "bars": 6, "swing": 0.5, "tail": 2.4, "loop": false, "key": "C major", "form": "build (1-2), band (3-4), finale (5-6), fireworks tail"}
-	return {}
+	return MusicScoreExtra.meta(id)
 
 
 static func events(id: StringName, rng: RandomNumberGenerator) -> Array:
@@ -59,6 +59,8 @@ static func events(id: StringName, rng: RandomNumberGenerator) -> Array:
 			_intro()
 		&"bgm_story_ending":
 			_ending(rng)
+		_:
+			MusicScoreExtra.build(id)
 	_festive(id)
 	return _ev
 
