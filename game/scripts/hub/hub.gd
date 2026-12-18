@@ -112,6 +112,7 @@ func _process(delta: float) -> void:
 		_last_hud_minute = cur_min
 		_last_hud_day = cur_day
 		_refresh_hud()
+		_play_hub_music()
 	_update_interact_prompt()
 	_check_curfew()
 
@@ -344,8 +345,10 @@ func demo_set_state(t: float, rain_on: bool = false) -> void:
 
 
 func _play_hub_music() -> void:
-	# Fades from whatever is playing (day, night, Pogs) and just starts if nothing is.
-	SoundBank.crossfade_music(&"bgm_hub_night" if _is_night else &"bgm_hub_day", self)
+	# Crossfades smoothly when the time-of-day band changes or when returning from an activity.
+	var t: float = float(_game_state.call("get_time_of_day")) if _game_state != null else (0.9 if _is_night else 0.375)
+	var ctx: StringName = MusicPlayer.hub_context_for_time(t)
+	MusicPlayer.play_context(ctx, self)
 
 
 func _open_store_choice() -> void:
@@ -411,6 +414,7 @@ func _open_store() -> void:
 	store_ui.connect("closed", _close_overlay)
 	_overlay_root.add_child(store_ui)
 	_active_overlay = store_ui
+	MusicPlayer.play_context(&"store", self)
 
 
 func _open_bunot() -> void:
@@ -422,6 +426,7 @@ func _open_bunot() -> void:
 	bunot_ui.connect("closed", _close_overlay)
 	_overlay_root.add_child(bunot_ui)
 	_active_overlay = bunot_ui
+	MusicPlayer.play_context(&"bunot", self)
 
 
 func _open_patintero() -> void:
