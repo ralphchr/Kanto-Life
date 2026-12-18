@@ -9,6 +9,12 @@ enum Phase { STAKE, BATO_BATO_PIK, REVEAL, PLAYER_AIM, PLAYER_POWER, FLIP_ANIM, 
 const OPPONENT_NAMES: Array[String] = ["Buboy", "Tisoy", "Ineng"]
 const HAND_NAMES: Array[String] = ["Rock", "Scissors", "Paper"]
 const AIM_ZONE: float = 0.2  # width of the green good zone (fraction of the bar)
+const AIM_SPEED: float = 1.55  # was 2.2
+const POWER_SPEED: float = 1.85  # was 2.6
+const RPS_RESULT_TIME: float = 2.10  # was 1.8
+const OPPONENT_AIM_DELAY: float = 1.45  # was 1.1
+const POST_SLAM_BEAT: float = 1.45  # was 1.0
+const REVEAL_START_DELAY: float = 0.85  # was 0.65
 const POG_STAGE_SCENE: PackedScene = preload("res://scenes/pogs/pog_stage.tscn")
 const POG_REVEAL_SCENE: PackedScene = preload("res://scenes/pogs/pog_reveal.tscn")
 
@@ -1449,7 +1455,7 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 	_rr_chosen_idx = p_idx
 	_set_hands_enabled(false)
 	_show_round_result_plate(p_idx, o_idx, outcome)
-	await get_tree().create_timer(1.8).timeout
+	await get_tree().create_timer(RPS_RESULT_TIME).timeout
 	if not is_inside_tree():
 		return
 	if _round_plate != null:
@@ -1521,12 +1527,12 @@ func _process(delta: float) -> void:
 			var dots: String = ".".repeat(_buboy_dots)
 			_buboy_status_label.text = ("%s is picking%s" if _phase == Phase.BATO_BATO_PIK else "%s is aiming%s") % [_opp_name(), dots]
 	if _phase == Phase.PLAYER_AIM:
-		_aim_t += delta * 2.2
+		_aim_t += delta * AIM_SPEED
 		var n: float = _norm(_aim_t)
 		_aim_cursor.position.x = n * maxf(1.0, _aim_track.size.x - _aim_cursor.size.x)
 		_stage.update_aim_guide(n, 0.5, absf(n - 0.5) <= AIM_ZONE * 0.5)
 	elif _phase == Phase.PLAYER_POWER:
-		_power_t += delta * 2.6
+		_power_t += delta * POWER_SPEED
 		_power_needle.position.x = _norm(_power_t) * maxf(1.0, _power_track.size.x - _power_needle.size.x)
 
 
@@ -1575,7 +1581,7 @@ func _on_slam_button_pressed() -> void:
 func _enter_opponent_turn() -> void:
 	_phase = Phase.OPPONENT_TURN
 	_stage.hide_aim_guide()
-	_hint_label.text = "Si %s ang magpapabagsak..." % _opp_name()
+	_hint_label.text = "%s is about to slam..." % _opp_name()
 	_aim_value.text = "wait for %s..." % _opp_name()
 	_aim_row.modulate.a = 0.45
 	_power_row.modulate.a = 0.45
@@ -1587,7 +1593,7 @@ func _enter_opponent_turn() -> void:
 		_buboy_status_label.text = "%s is aiming..." % _opp_name()
 	_show_only_panel(_slam_panel)
 	_layout_bars()
-	await get_tree().create_timer(1.1).timeout
+	await get_tree().create_timer(OPPONENT_AIM_DELAY).timeout
 	if not is_inside_tree():
 		return
 	var stack_before: PackedInt32Array = _session.call("get_stack_ids")
@@ -1622,7 +1628,7 @@ func _play_flip_animation(stack_before: PackedInt32Array, outcome: Dictionary,
 			_hint_label.text = "%s flipped %d pog(s)! %s" % [actor, flipped.size(), next_turn_text]
 		else:
 			_hint_label.text = "No flips! %s" % next_turn_text
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(POST_SLAM_BEAT).timeout
 	if not is_inside_tree():
 		return
 	if is_over:
@@ -1648,7 +1654,7 @@ func _play_won_reveals(p_won: PackedInt32Array) -> void:
 	if _revealing or not is_inside_tree():
 		return
 	_revealing = true
-	await get_tree().create_timer(0.65).timeout
+	await get_tree().create_timer(REVEAL_START_DELAY).timeout
 	if not is_inside_tree():
 		_revealing = false
 		return

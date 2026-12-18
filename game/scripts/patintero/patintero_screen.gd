@@ -11,6 +11,11 @@ const DIR_LEFT: int = 2
 const DIR_UP: int = 3
 const DIR_DOWN: int = 4
 
+## Presentation pacing (does not change C++ Patintero rules or scoring).
+const TICK_PACE_MULTIPLIER: float = 1.45  # 150 ms * 1.45 = 217.5 ms per step
+const START_TELEGRAPH_TIME: float = 0.45  # brief readable beat after whistle before first tick
+const TAG_HIT_PAUSE_TIME: float = 0.28    # readable catch freeze when an attacker is tagged
+
 @onready var _view: Control = $PatinteroView
 @onready var _tick_timer: Timer = $TickTimer
 
@@ -103,7 +108,7 @@ func _configure_court() -> void:
 		int(cfg["center_min_row"]),
 		int(cfg["center_max_row"]),
 	)
-	_tick_timer.wait_time = float(cfg.get("tick_ms", 150)) / 1000.0
+	_tick_timer.wait_time = (float(cfg.get("tick_ms", 150)) / 1000.0) * TICK_PACE_MULTIPLIER
 
 
 func _refresh_reward_hud() -> void:
@@ -149,7 +154,9 @@ func _start_match(is_attacker: bool, defender_index: int) -> void:
 	SoundBank.play_sfx(&"pat_whistle_start", self)
 
 	_playing = true
-	_tick_timer.start()
+	await get_tree().create_timer(START_TELEGRAPH_TIME).timeout
+	if is_inside_tree() and _playing and is_instance_valid(_tick_timer):
+		_tick_timer.start()
 
 
 func _on_tick_timeout() -> void:
@@ -225,6 +232,8 @@ func _apply_snapshot(snap: Dictionary, play_fx: bool) -> void:
 
 		if tags.size() > 0:
 			SoundBank.play_sfx(&"pat_tag", self)
+			if not bool(snap.get("is_over", false)):
+				_pause_for_tag()
 		if bool(ev.get("any_reached_top", false)):
 			_view.call("show_finish_flash", 0)
 			SoundBank.play_sfx(&"pat_cross_line", self)
@@ -243,6 +252,15 @@ func _apply_snapshot(snap: Dictionary, play_fx: bool) -> void:
 		SoundBank.play_sfx(&"pat_whistle_end", self)
 		SoundBank.play_sfx(&"pat_win" if won else &"pat_lose", self)
 		_view.call("show_result", won, String(snap.get("reward_text", "")))
+
+
+func _pause_for_tag() -> void:
+	if not is_instance_valid(_tick_timer) or _tick_timer.is_stopped():
+		return
+	_tick_timer.paused = true
+	await get_tree().create_timer(TAG_HIT_PAUSE_TIME).timeout
+	if is_inside_tree() and is_instance_valid(_tick_timer) and _playing:
+		_tick_timer.paused = false
 
 
 func _on_again_pressed() -> void:
