@@ -101,7 +101,7 @@ func _play(id: StringName, music: bool) -> void:
 	var started: int = Time.get_ticks_msec()
 	if music:
 		_sfx.stop()
-		SoundBank.play_music(id, self)
+		MusicPlayer.play_track(id, self, MusicSynth.is_loop(id), 0.0)
 	else:
 		SoundBank.stop_music()
 		_sfx.stream = SfxSynth.make(id)

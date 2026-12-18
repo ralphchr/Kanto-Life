@@ -33,7 +33,7 @@ var _error_overlay: Control = null
 
 func _ready() -> void:
 	KantoTheme.apply(self)
-	SoundBank.play_music(&"bgm_minigame", self)
+	SoundBank.crossfade_music(&"patintero", self)
 
 	_view.connect("role_chosen", _on_role_chosen)
 	_view.connect("leave_pressed", _on_leave_pressed)

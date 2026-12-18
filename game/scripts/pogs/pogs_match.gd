@@ -184,7 +184,7 @@ func _ready() -> void:
 	KantoTheme.apply(self)
 	_sfx_player = AudioStreamPlayer.new()
 	add_child(_sfx_player)
-	SoundBank.play_music(&"bgm_pogs", self)
+	SoundBank.crossfade_music(&"pogs", self)
 	_build_ui()
 	if not ClassDB.class_exists(&"PogsSession"):
 		_hint_label.text = "PogsSession C++ class not registered. Build GDExtension first."
