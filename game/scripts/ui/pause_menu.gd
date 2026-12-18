@@ -30,6 +30,7 @@ var _resume_btn: TextureButton
 var _street_btn: TextureButton
 var _activity_active: bool = false
 var _activity_in_progress: bool = false
+var _close_on_back: bool = false
 var _cursor_pog: TextureRect
 var _cursor_base_y: float = 349.0
 var _bob_t: float = 0.0
@@ -202,7 +203,7 @@ func _layout_main_buttons() -> void:
 func _build_settings() -> Control:
 	_settings_view = SettingsView.new()
 	_settings_view.sfx.connect(_sfx)
-	_settings_view.back_pressed.connect(func() -> void: _set_view(View.MAIN))
+	_settings_view.back_pressed.connect(_go_back)
 	_first_focus.append(_settings_view.first_focus_control())
 	return _settings_view
 
@@ -210,22 +211,46 @@ func _build_settings() -> Control:
 func _build_controls() -> Control:
 	_how_view = HowToPlayView.new()
 	_how_view.sfx.connect(_sfx)
-	_how_view.back_pressed.connect(func() -> void: _set_view(View.MAIN))
+	_how_view.back_pressed.connect(_go_back)
 	_first_focus.append(_how_view.first_focus_control())
 	return _how_view
+
+
+func _first_focus_for(v: int) -> Control:
+	if v == View.MAIN:
+		return _resume_btn
+	if v == View.SETTINGS and _settings_view != null:
+		return _settings_view.first_focus_control()
+	if v == View.CONTROLS and _how_view != null:
+		return _how_view.first_focus_control()
+	return _first_focus[v] if v >= 0 and v < _first_focus.size() else null
+
+
+func _go_back() -> void:
+	if _close_on_back or _view == View.MAIN:
+		close()
+	else:
+		_set_view(View.MAIN)
 
 
 func _set_view(v: int, sound: bool = true) -> void:
 	var from: int = _view
 	_view = v
+	if visible and _tw != null and _tw.is_valid():
+		_tw.kill()
+		if _dim != null:
+			_dim.modulate.a = 1.0
 	for i: int in range(_views.size()):
 		_views[i].visible = i == v
+		if i == v:
+			_views[i].modulate.a = 1.0
+			_views[i].scale = Vector2.ONE
 	if sound and v != View.MAIN:
 		_sfx(&"ui_page")
 	elif sound:
 		_sfx(&"ui_cancel")
 	if visible:
-		var target: Control = _main_items[from] if v == View.MAIN and from != View.MAIN else _first_focus[v]
+		var target: Control = _main_items[from] if v == View.MAIN and from != View.MAIN else _first_focus_for(v)
 		if target != null and target.focus_mode != Control.FOCUS_NONE:
 			target.grab_focus.call_deferred()
 	if v == View.SETTINGS and _settings_view != null:
@@ -275,6 +300,12 @@ func open(initial_view: int = View.MAIN, activity_active: bool = false, round_in
 	remove_meta(&"closing")
 	_activity_active = activity_active
 	_activity_in_progress = round_in_progress
+	_close_on_back = initial_view != View.MAIN
+	if _tw != null:
+		_tw.kill()
+	for v: Control in _views:
+		v.modulate.a = 1.0
+		v.scale = Vector2.ONE
 	_layout_main_buttons()
 	_set_view(initial_view, false)
 	show()
@@ -295,7 +326,9 @@ func open(initial_view: int = View.MAIN, activity_active: bool = false, round_in
 	_tw.tween_property(active_v, "modulate:a", 1.0, PanelAnim.REDUCED_TIME if reduced else 0.12)
 	if not reduced:
 		_tw.tween_property(active_v, "scale", Vector2.ONE, PanelAnim.IN_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	(_resume_btn if initial_view == View.MAIN else _first_focus[initial_view]).grab_focus()
+	var focus_target: Control = _first_focus_for(initial_view)
+	if focus_target != null and focus_target.focus_mode != Control.FOCUS_NONE:
+		focus_target.grab_focus()
 
 
 func open_settings() -> void:
@@ -325,13 +358,11 @@ func close() -> void:
 		remove_meta(&"closing")
 		hide()
 		get_tree().paused = false
+		active_v.modulate.a = 1.0
 		active_v.scale = Vector2.ONE)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and not _quit_dialog.visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if _view != View.MAIN:
-			_set_view(View.MAIN)
-		else:
-			close()
+		_go_back()
