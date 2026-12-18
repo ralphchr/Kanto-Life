@@ -45,8 +45,8 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	_font_bold = KantoTheme.font_read_bold()
-	_font_semibold = KantoTheme.font_read_bold()
+	_font_bold = KantoTheme.font_ui()
+	_font_semibold = KantoTheme.font_ui_semibold()
 	_dot_on_tex = load(ALBUM_DIR + "page_dot_on.png") as Texture2D
 	_dot_off_tex = load(ALBUM_DIR + "page_dot_off.png") as Texture2D
 	_slot_frame_tex = load(ALBUM_DIR + "slot_frame.png") as Texture2D

@@ -121,10 +121,10 @@ func get_leave_button() -> Button:
 
 func _load_fonts() -> void:
 	_px_title = KantoTheme.font_ui()
-	_px_bold = KantoTheme.font_read_bold()
-	_px_semibold = KantoTheme.font_read_bold()
-	_px_reg = KantoTheme.font_read()
-	_px_med = KantoTheme.font_read_bold()
+	_px_bold = KantoTheme.font_ui()
+	_px_semibold = KantoTheme.font_ui_semibold()
+	_px_reg = KantoTheme.font_ui_regular()
+	_px_med = KantoTheme.font_ui_semibold()
 
 
 func _build_pog_textures() -> void:

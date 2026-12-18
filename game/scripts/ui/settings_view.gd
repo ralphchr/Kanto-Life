@@ -59,8 +59,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_font_semibold = KantoTheme.font_read_bold()
-	_font_bold = KantoTheme.font_read_bold()
+	_font_semibold = KantoTheme.font_ui_semibold()
+	_font_bold = KantoTheme.font_ui()
 
 	_add_tex("settings_page.png", 294, 28)
 	XmasFrame.attach(self, Rect2(345.0, 81.0, 1230.0, 933.0))

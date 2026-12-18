@@ -308,7 +308,7 @@ func _build_ui() -> void:
 	dash1.position = Vector2(721, 170)
 	dash1.size = Vector2(52, 32)
 	dash1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dash1.add_theme_font_override("font", KantoTheme.font_read_bold())
+	dash1.add_theme_font_override("font", KantoTheme.font_ui())
 	dash1.add_theme_font_size_override("font_size", 30)
 	dash1.add_theme_color_override("font_color", PVB_BROWN_SUB)
 	root.add_child(dash1)
@@ -320,7 +320,7 @@ func _build_ui() -> void:
 	dash2.position = Vector2(1136, 170)
 	dash2.size = Vector2(53, 32)
 	dash2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dash2.add_theme_font_override("font", KantoTheme.font_read_bold())
+	dash2.add_theme_font_override("font", KantoTheme.font_ui())
 	dash2.add_theme_font_size_override("font_size", 30)
 	dash2.add_theme_color_override("font_color", PVB_BROWN_SUB)
 	root.add_child(dash2)
@@ -375,7 +375,7 @@ func _build_ui() -> void:
 	_stack_label.text = "6 face-down"
 	_stack_label.position = Vector2(67, 11)
 	_stack_label.size = Vector2(190, 34)
-	_stack_label.add_theme_font_override("font", KantoTheme.font_read_bold())
+	_stack_label.add_theme_font_override("font", KantoTheme.font_ui())
 	_stack_label.add_theme_font_size_override("font_size", 30)
 	_stack_label.add_theme_color_override("font_color", PVB_INK)
 	stack_chip.add_child(_stack_label)
@@ -396,7 +396,7 @@ func _build_ui() -> void:
 	_buboy_status_label.text = "Buboy is picking..."
 	_buboy_status_label.position = Vector2(20, 10)
 	_buboy_status_label.size = Vector2(276, 36)
-	_buboy_status_label.add_theme_font_override("font", KantoTheme.font_read_bold())
+	_buboy_status_label.add_theme_font_override("font", KantoTheme.font_ui())
 	_buboy_status_label.add_theme_font_size_override("font_size", 30)
 	_buboy_status_label.add_theme_color_override("font_color", PVB_INK)
 	buboy_chip.add_child(_buboy_status_label)
@@ -413,7 +413,7 @@ func _build_ui() -> void:
 	_hint_label = Label.new()
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hint_label.add_theme_font_override("font", KantoTheme.font_read_bold())
+	_hint_label.add_theme_font_override("font", KantoTheme.font_ui())
 	_hint_label.add_theme_font_size_override("font_size", 36)
 	_hint_label.add_theme_color_override("font_color", PVB_INK)
 	hint_row.add_child(_hint_label)
@@ -421,7 +421,7 @@ func _build_ui() -> void:
 	_hint_sub_label = Label.new()
 	_hint_sub_label.text = "press 1, 2 or 3"
 	_hint_sub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hint_sub_label.add_theme_font_override("font", KantoTheme.font_read())
+	_hint_sub_label.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	_hint_sub_label.add_theme_font_size_override("font_size", 30)
 	_hint_sub_label.add_theme_color_override("font_color", PVB_BLUE_SUB)
 	hint_row.add_child(_hint_sub_label)
@@ -477,7 +477,7 @@ func _tray(_title: String, _accent: Color, card_x: int, label_file: String, tip_
 	score.position = Vector2(card_x + 188, 278)
 	score.size = Vector2(66, 57)
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	score.add_theme_font_override("font", KantoTheme.font_read_bold())
+	score.add_theme_font_override("font", KantoTheme.font_ui())
 	score.add_theme_font_size_override("font_size", 72)
 	score.add_theme_color_override("font_color", PVB_INK)
 	card.add_child(score)
@@ -487,7 +487,7 @@ func _tray(_title: String, _accent: Color, card_x: int, label_file: String, tip_
 	sub.position = Vector2(card_x, 369)
 	sub.size = Vector2(270, 28)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_override("font", KantoTheme.font_read())
+	sub.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	sub.add_theme_font_size_override("font_size", 30)
 	sub.add_theme_color_override("font_color", PVB_BLUE_SUB)
 	card.add_child(sub)
@@ -521,7 +521,7 @@ func _tray(_title: String, _accent: Color, card_x: int, label_file: String, tip_
 	tip.size = Vector2(234, 58)
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip.add_theme_font_override("font", KantoTheme.font_read())
+	tip.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	tip.add_theme_font_size_override("font_size", 30)
 	tip.add_theme_color_override("font_color", PVB_BLUE_SUB)
 	card.add_child(tip)
@@ -576,7 +576,7 @@ func _build_stake(parent: Control) -> void:
 	you_name.add_theme_color_override("font_color", KantoTheme.TEAL.darkened(0.3))
 	yv.add_child(you_name)
 	_you_bag_lbl = _label("Bag: 10 pogs", 28)
-	_you_bag_lbl.add_theme_font_override("font", KantoTheme.font_read())
+	_you_bag_lbl.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	yv.add_child(_you_bag_lbl)
 
 	var vs_col: VBoxContainer = _vbox(6)
@@ -589,7 +589,7 @@ func _build_stake(parent: Control) -> void:
 	vs_badge.add_child(vs_lbl)
 	vs_col.add_child(vs_badge)
 	_vs_accept_lbl = _label("Bet: 1-3", 28)
-	_vs_accept_lbl.add_theme_font_override("font", KantoTheme.font_read())
+	_vs_accept_lbl.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	vs_col.add_child(_vs_accept_lbl)
 
 	var opp_card: PanelContainer = PanelContainer.new()
@@ -609,7 +609,7 @@ func _build_stake(parent: Control) -> void:
 	_card_label.add_theme_color_override("font_color", KantoTheme.ORANGE.darkened(0.3))
 	ov.add_child(_card_label)
 	_opp_bag_lbl = _label("Bag: 6 pogs", 28)
-	_opp_bag_lbl.add_theme_font_override("font", KantoTheme.font_read())
+	_opp_bag_lbl.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	ov.add_child(_opp_bag_lbl)
 
 	# Hidden bag label kept for compatibility
@@ -630,7 +630,7 @@ func _build_stake(parent: Control) -> void:
 	sv.add_child(chip_row)
 	chip_row.add_child(PixelIcons.rect("pog", 2))
 	var stake_lbl: Label = _label("Stake per side:", 28)
-	stake_lbl.add_theme_font_override("font", KantoTheme.font_read())
+	stake_lbl.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	chip_row.add_child(stake_lbl)
 
 	_stake_chips.clear()
@@ -651,7 +651,7 @@ func _build_stake(parent: Control) -> void:
 	pot_row.add_theme_constant_override("separation", 8)
 	sv.add_child(pot_row)
 	_pot_label = _label("Total Pot: 2 pogs", 28)
-	_pot_label.add_theme_font_override("font", KantoTheme.font_read())
+	_pot_label.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	pot_row.add_child(_pot_label)
 	_pot_icons = HBoxContainer.new()
 	_pot_icons.add_theme_constant_override("separation", 2)
@@ -662,7 +662,7 @@ func _build_stake(parent: Control) -> void:
 	_confirm_btn.icon = PixelIcons.icon("pog", 1)
 	_stake_panel.add_child(_confirm_btn)
 	_stake_error = _label("", 28)
-	_stake_error.add_theme_font_override("font", KantoTheme.font_read())
+	_stake_error.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	_stake_error.add_theme_color_override("font_color", KantoTheme.BAD)
 	_stake_panel.add_child(_stake_error)
 
@@ -718,7 +718,7 @@ func _build_rps(parent: Control) -> void:
 
 	var you_lbl := Label.new()
 	you_lbl.text = "You"
-	you_lbl.add_theme_font_override("font", KantoTheme.font_read())
+	you_lbl.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	you_lbl.add_theme_font_size_override("font_size", 30)
 	you_lbl.add_theme_color_override("font_color", PVB_BLUE_SUB)
 	row_hb.add_child(you_lbl)
@@ -730,7 +730,7 @@ func _build_rps(parent: Control) -> void:
 	row_hb.add_child(_rr_you_icon)
 
 	_rr_you_hand = Label.new()
-	_rr_you_hand.add_theme_font_override("font", KantoTheme.font_read_bold())
+	_rr_you_hand.add_theme_font_override("font", KantoTheme.font_ui())
 	_rr_you_hand.add_theme_font_size_override("font_size", 30)
 	_rr_you_hand.add_theme_color_override("font_color", PVB_INK)
 	row_hb.add_child(_rr_you_hand)
@@ -745,14 +745,14 @@ func _build_rps(parent: Control) -> void:
 	vs_chip.add_theme_stylebox_override("panel", vs_sb)
 	var vs_lbl := Label.new()
 	vs_lbl.text = "vs"
-	vs_lbl.add_theme_font_override("font", KantoTheme.font_read_bold())
+	vs_lbl.add_theme_font_override("font", KantoTheme.font_ui())
 	vs_lbl.add_theme_font_size_override("font_size", 30)
 	vs_lbl.add_theme_color_override("font_color", Color.WHITE)
 	vs_chip.add_child(vs_lbl)
 	row_hb.add_child(vs_chip)
 
 	_rr_opp_hand = Label.new()
-	_rr_opp_hand.add_theme_font_override("font", KantoTheme.font_read_bold())
+	_rr_opp_hand.add_theme_font_override("font", KantoTheme.font_ui())
 	_rr_opp_hand.add_theme_font_size_override("font_size", 30)
 	_rr_opp_hand.add_theme_color_override("font_color", PVB_INK)
 	row_hb.add_child(_rr_opp_hand)
@@ -764,7 +764,7 @@ func _build_rps(parent: Control) -> void:
 	row_hb.add_child(_rr_opp_icon)
 
 	_rr_opp_name = Label.new()
-	_rr_opp_name.add_theme_font_override("font", KantoTheme.font_read())
+	_rr_opp_name.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	_rr_opp_name.add_theme_font_size_override("font_size", 30)
 	_rr_opp_name.add_theme_color_override("font_color", PVB_BLUE_SUB)
 	row_hb.add_child(_rr_opp_name)
@@ -787,7 +787,7 @@ func _build_rps(parent: Control) -> void:
 
 	_rr_outcome_lbl = Label.new()
 	_rr_outcome_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rr_outcome_lbl.add_theme_font_override("font", KantoTheme.font_read_bold())
+	_rr_outcome_lbl.add_theme_font_override("font", KantoTheme.font_ui())
 	_rr_outcome_lbl.add_theme_font_size_override("font_size", 33)
 	_rr_outcome_lbl.add_theme_color_override("font_color", PVB_INK)
 	out_pad.add_child(_rr_outcome_lbl)
@@ -843,7 +843,7 @@ func _build_rps(parent: Control) -> void:
 		name_lbl.size = Vector2(265, 36)
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		name_lbl.add_theme_font_override("font", KantoTheme.font_read_bold())
+		name_lbl.add_theme_font_override("font", KantoTheme.font_ui())
 		name_lbl.add_theme_font_size_override("font_size", 32)
 		name_lbl.add_theme_color_override("font_color", PVB_INK)
 		b.add_child(name_lbl)
@@ -854,7 +854,7 @@ func _build_rps(parent: Control) -> void:
 		hint_lbl.size = Vector2(265, 40)
 		hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hint_lbl.add_theme_font_override("font", KantoTheme.font_read())
+		hint_lbl.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 		hint_lbl.add_theme_font_size_override("font_size", 30)
 		hint_lbl.add_theme_color_override("font_color", PVB_BROWN_SUB)
 		b.add_child(hint_lbl)
@@ -963,7 +963,7 @@ func _build_slam(parent: Control) -> void:
 	_aim_value.position = Vector2(744, 810)
 	_aim_value.size = Vector2(705, 27)
 	_aim_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_aim_value.add_theme_font_override("font", KantoTheme.font_read())
+	_aim_value.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	_aim_value.add_theme_font_size_override("font_size", 30)
 	_aim_value.add_theme_color_override("font_color", PVB_BLUE_SUB)
 	_aim_row.add_child(_aim_value)
@@ -985,7 +985,7 @@ func _build_slam(parent: Control) -> void:
 	power_hint.position = Vector2(744, 894)
 	power_hint.size = Vector2(705, 27)
 	power_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	power_hint.add_theme_font_override("font", KantoTheme.font_read())
+	power_hint.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	power_hint.add_theme_font_size_override("font_size", 30)
 	power_hint.add_theme_color_override("font_color", PVB_BLUE_SUB)
 	_power_row.add_child(power_hint)
@@ -1015,7 +1015,7 @@ func _build_result(parent: Control) -> void:
 	_banner.add_child(_banner_label)
 	_result_panel.add_child(_banner)
 	_net_label = _label("", 28)
-	_net_label.add_theme_font_override("font", KantoTheme.font_read())
+	_net_label.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	_net_label.add_theme_color_override("font_color", PVB_INK)
 	_result_panel.add_child(_net_label)
 	_result_row = HFlowContainer.new()
@@ -1028,10 +1028,10 @@ func _build_result(parent: Control) -> void:
 	row.add_theme_constant_override("separation", 18)
 	_result_panel.add_child(row)
 	var again_btn: Button = _button("Play Again", _on_play_again_pressed, Vector2(240, 58))
-	again_btn.add_theme_font_override("font", KantoTheme.font_read_bold())
+	again_btn.add_theme_font_override("font", KantoTheme.font_ui())
 	again_btn.add_theme_font_size_override("font_size", 30)
 	var exit_btn: Button = _button("Back to the Street", _on_exit_pressed, Vector2(280, 58))
-	exit_btn.add_theme_font_override("font", KantoTheme.font_read_bold())
+	exit_btn.add_theme_font_override("font", KantoTheme.font_ui())
 	exit_btn.add_theme_font_size_override("font_size", 30)
 	row.add_child(again_btn)
 	row.add_child(exit_btn)
@@ -1173,7 +1173,7 @@ func _build_flip_counter(parent: Control) -> void:
 	_flip_counter_label = Label.new()
 	_flip_counter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_flip_counter_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_flip_counter_label.add_theme_font_override("font", KantoTheme.font_read())
+	_flip_counter_label.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	_flip_counter_label.add_theme_font_size_override("font_size", 30)
 	_flip_counter_label.add_theme_color_override("font_color", KantoTheme.CREAM)
 	_flip_counter_label.add_theme_color_override("font_outline_color", KantoTheme.INK)
