@@ -13,8 +13,24 @@ signal sfx(id: StringName)
 
 const ART_VIEW: Vector2 = Vector2(640, 360)
 const MARGIN_X: float = 8.0
-const CHARS_PER_SECOND: float = 34.0
+const CHARS_PER_SECOND: float = 40.0
 const BAR_H: float = 30.0
+const DIALOG_DIR: String = "res://ui/kanto_ui_1080p/dialogue/"
+const DIALOG_LAYER: int = 20
+const BOX_POS: Vector2 = Vector2(60, 822)
+const BOX_SIZE: Vector2 = Vector2(1800, 237)
+const TAG_POS: Vector2 = Vector2(112, 787)
+const TAG_HEIGHT: float = 78.0
+const TAG_PAD_X: float = 61.0
+const TEXT_POS: Vector2 = Vector2(126, 879)
+const TEXT_SIZE: Vector2 = Vector2(1458, 114)
+const TEXT_LINE_PITCH: float = 57.0
+const KEY_SPACE_POS: Vector2 = Vector2(1660, 960)
+const ARROW_POS: Vector2 = Vector2(1780, 970)
+const ARROW_BOB_PX: float = 3.0
+const ARROW_BOB_PERIOD: float = 0.5
+const COL_INK: Color = Color("2b1d14")
+const COL_CREAM: Color = Color("fbefd5")
 
 const DEMO_LINES: Dictionary = {
 	&"intro": Dialogue.INTRO,
@@ -24,11 +40,15 @@ const DEMO_LINES: Dictionary = {
 var kind: StringName = &""
 var _stage: Control
 var _layers: Array[Dictionary] = []  # {nodes: Array[TextureRect], textures, factor, fps, motion}
-var _box: PanelContainer
-var _speaker_tag: PanelContainer
+var _dialog_layer: CanvasLayer
+var _dialog_root: Control
+var _box: TextureRect
+var _speaker_tag: NinePatchRect
 var _speaker: Label
+var _speaker_font: Font
 var _text: Label
-var _hint: HBoxContainer
+var _key_space: TextureRect
+var _arrow: TextureRect
 var _time: float = 0.0
 var _chars: float = 0.0
 var _typing: bool = false
@@ -49,6 +69,9 @@ func _ready() -> void:
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_stage)
 	_build_overlay()
+	visibility_changed.connect(func() -> void:
+		if _dialog_layer != null:
+			_dialog_layer.visible = is_visible_in_tree())
 	resized.connect(_layout)
 	_layout()
 	if get_tree().current_scene == self:
@@ -70,7 +93,7 @@ func show_scene(scene_kind: StringName) -> void:
 	lights.with_parol = false
 	lights.position = Vector2(-MARGIN_X, 0.0)
 	_stage.add_child(lights)
-	_box.hide()
+	_dialog_root.hide()
 	_hint_on = false
 	_stage.modulate.a = 0.0
 	create_tween().tween_property(_stage, "modulate:a", 1.0, 0.8)
@@ -80,10 +103,17 @@ func show_scene(scene_kind: StringName) -> void:
 func show_caption(text: String, speaker: String = "") -> void:
 	_text.text = text
 	_text.visible_characters = 0
-	_speaker.text = speaker
-	_speaker_tag.visible = speaker != ""
-	_box.show()
-	_layout()
+	var has_speaker: bool = speaker != ""
+	_speaker_tag.visible = has_speaker
+	if has_speaker:
+		_speaker.text = speaker
+		var text_w: float = _speaker_font.get_string_size(speaker, HORIZONTAL_ALIGNMENT_LEFT, -1, 33).x
+		var tag_w: float = roundf(text_w + TAG_PAD_X)
+		_speaker_tag.position = TAG_POS
+		_speaker_tag.size = Vector2(tag_w, TAG_HEIGHT)
+		_speaker.position = Vector2(5, 5)
+		_speaker.size = Vector2(tag_w - 10.0, 61.0)
+	_dialog_root.show()
 	_chars = 0.0
 	_typing = true
 	advance_hint(false)
@@ -94,12 +124,16 @@ func finish_caption() -> void:
 		return
 	_typing = false
 	_text.visible_characters = -1
+	advance_hint(true)
 	caption_finished.emit()
 
 
 func advance_hint(shown: bool) -> void:
 	_hint_on = shown
-	_hint.modulate.a = 1.0 if shown else 0.0
+	_key_space.visible = shown
+	_arrow.visible = shown
+	if shown:
+		_arrow.position = ARROW_POS
 
 
 ## Plays the two sample lines of one scene, or (no argument) the intro and then the ending.
@@ -175,59 +209,105 @@ func _build_overlay() -> void:
 		skip_pressed.emit())
 	add_child(skip)
 
-	_box = PanelContainer.new()
-	_box.theme_type_variation = &"Toast"
+	_dialog_layer = CanvasLayer.new()
+	_dialog_layer.name = "DialogueLayer"
+	_dialog_layer.layer = DIALOG_LAYER
+	add_child(_dialog_layer)
+
+	_dialog_root = Control.new()
+	_dialog_root.name = "DialogueRoot"
+	_dialog_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dialog_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dialog_root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_dialog_root.hide()
+	_dialog_layer.add_child(_dialog_root)
+
+	_box = TextureRect.new()
+	_box.name = "WoodBox"
+	_box.texture = load(DIALOG_DIR + "dialog_box_wood.png") as Texture2D
+	_box.stretch_mode = TextureRect.STRETCH_KEEP
+	_box.position = BOX_POS
+	_box.size = BOX_SIZE
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_box)
-	var margin: MarginContainer = MarginContainer.new()
-	for side: String in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 18)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_child(margin)
-	var col: VBoxContainer = VBoxContainer.new()
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(col)
+	_dialog_root.add_child(_box)
+
+	_speaker_tag = NinePatchRect.new()
+	_speaker_tag.name = "NameTag"
+	_speaker_tag.texture = load(DIALOG_DIR + "name_tag_orange_9slice.png") as Texture2D
+	_speaker_tag.position = TAG_POS
+	_speaker_tag.size = Vector2(156, TAG_HEIGHT)
+	_speaker_tag.patch_margin_left = 12
+	_speaker_tag.patch_margin_top = 15
+	_speaker_tag.patch_margin_right = 12
+	_speaker_tag.patch_margin_bottom = 24
+	_speaker_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dialog_root.add_child(_speaker_tag)
+
+	_speaker_font = KantoTheme.font_ui()
+	_speaker = Label.new()
+	_speaker.name = "NameLabel"
+	_speaker.position = Vector2(5, 5)
+	_speaker.size = Vector2(146, 61)
+	_speaker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speaker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_speaker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speaker.add_theme_font_override("font", _speaker_font)
+	_speaker.add_theme_font_size_override("font_size", 33)
+	_speaker.add_theme_color_override("font_color", Color.WHITE)
+	_speaker.add_theme_color_override("font_outline_color", COL_INK)
+	_speaker.add_theme_constant_override("outline_size", 6)
+	_speaker.add_theme_color_override("font_shadow_color", COL_INK)
+	_speaker.add_theme_constant_override("shadow_offset_x", 0)
+	_speaker.add_theme_constant_override("shadow_offset_y", 4)
+	_speaker.add_theme_constant_override("shadow_outline_size", 6)
+	_speaker_tag.add_child(_speaker)
+
+	var text_font: Font = KantoTheme.font_ui_semibold()
+	var line_sp: int = int(roundf(TEXT_LINE_PITCH - text_font.get_height(36)))
 	_text = Label.new()
-	_text.theme_type_variation = &"Caption"
+	_text.name = "BodyText"
+	_text.position = TEXT_POS
+	_text.size = TEXT_SIZE
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.max_lines_visible = 2
 	# lay the whole line out first so words do not jump to the next row while typing
 	_text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
-	col.add_child(_text)
-	_hint = HBoxContainer.new()
-	_hint.alignment = BoxContainer.ALIGNMENT_END
-	_hint.add_theme_constant_override("separation", 8)
-	_hint.add_child(PixelIcons.key_cap("Space"))
-	_hint.add_child(PixelIcons.rect("next", 1))
-	_hint.get_child(1).modulate = Color(3.0, 2.6, 1.6)
-	_hint.modulate.a = 0.0
-	col.add_child(_hint)
+	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_text.add_theme_font_override("font", text_font)
+	_text.add_theme_font_size_override("font_size", 36)
+	_text.add_theme_color_override("font_color", COL_CREAM)
+	_text.add_theme_constant_override("outline_size", 0)
+	_text.add_theme_color_override("font_shadow_color", COL_INK)
+	_text.add_theme_constant_override("shadow_offset_x", 0)
+	_text.add_theme_constant_override("shadow_offset_y", 4)
+	_text.add_theme_constant_override("shadow_outline_size", 0)
+	_text.add_theme_constant_override("line_spacing", line_sp)
+	_dialog_root.add_child(_text)
 
-	_speaker_tag = PanelContainer.new()
-	_speaker_tag.theme_type_variation = &"Banner"
-	_speaker_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_speaker = Label.new()
-	_speaker.theme_type_variation = &"OnDark"
-	_speaker_tag.add_child(_speaker)
-	var holder: Control = Control.new()  # lets the name tag float above the panel
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(_speaker_tag)
-	_box.add_child(holder)
-	_box.hide()
+	_key_space = TextureRect.new()
+	_key_space.name = "KeySpace"
+	_key_space.texture = load(DIALOG_DIR + "key_space.png") as Texture2D
+	_key_space.stretch_mode = TextureRect.STRETCH_KEEP
+	_key_space.position = KEY_SPACE_POS
+	_key_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_key_space.hide()
+	_dialog_root.add_child(_key_space)
+
+	_arrow = TextureRect.new()
+	_arrow.name = "ContinueArrow"
+	_arrow.texture = load(DIALOG_DIR + "continue_arrow.png") as Texture2D
+	_arrow.stretch_mode = TextureRect.STRETCH_KEEP
+	_arrow.position = ARROW_POS
+	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arrow.hide()
+	_dialog_root.add_child(_arrow)
 
 
-## Scales the 640x360 art to cover the window and places the caption box above the bottom bar.
+## Scales the 640x360 art to cover the window. The dialogue box uses fixed 1080p pixel positions.
 func _layout() -> void:
 	var s: float = maxf(size.x / ART_VIEW.x, size.y / ART_VIEW.y)
 	_stage.scale = Vector2(s, s)
 	_stage.position = ((size - ART_VIEW * s) * 0.5).round()
-	var w: float = minf(780.0, size.x - 80.0)
-	# room for 2 lines at the real width, so wrapped text never clips or inflates the box
-	_text.custom_minimum_size = Vector2(w - 48.0, _text.get_line_height() * 2.0)
-	_box.size = Vector2(w, 0.0)  # shrinks to the fixed 2-line height, bottom edge stays put
-	_box.position = Vector2(roundf((size.x - w) * 0.5), size.y - _box.size.y - 12)
-	_speaker_tag.position = Vector2(8, -_speaker_tag.get_combined_minimum_size().y - 2.0)  # fully above the box
 
 
 # ---------------------------------------------------------------- run
@@ -252,7 +332,8 @@ func _process(delta: float) -> void:
 			if int(_chars) / 3 != before / 3:
 				sfx.emit(&"story_text_blip")
 	if _hint_on:
-		_hint.modulate.a = 1.0 if fmod(_time, 0.9) < 0.6 else 0.25
+		var bob: float = 0.0 if PanelAnim.reduced_motion() else (ARROW_BOB_PX if fmod(_time, ARROW_BOB_PERIOD) >= ARROW_BOB_PERIOD * 0.5 else 0.0)
+		_arrow.position.y = ARROW_POS.y + bob
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -262,7 +343,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var click: bool = event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
 		and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
-	if _box.visible and (click or event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
+	if _dialog_root.visible and (click or event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
 		get_viewport().set_input_as_handled()
 		if _typing:
 			finish_caption()
