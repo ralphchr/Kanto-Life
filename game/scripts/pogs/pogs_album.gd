@@ -61,10 +61,10 @@ func _ready() -> void:
 	add_child(dim)
 	PanelAnim.pop_in(self)
 
-	# Draw order: page first, then title, then everything else
+	# Draw order: page first, then frame, then title, then everything else
 	_add_tex(ALBUM_DIR + "album_page.png", 75, 48)
+	XmasFrame.attach(self, Rect2(126.0, 99.0, 1668.0, 903.0))
 	_add_tex(ALBUM_DIR + "album_title.png", 763, 34)
-	XmasFrame.attach(self, Rect2(75.0, 49.0, 1770.0, 959.0))
 	_add_tex(ALBUM_DIR + "album_count_icon.png", 1252, 150)
 
 	# Collected count (39px #2b1d14 + 27px #7a5634 "/30")

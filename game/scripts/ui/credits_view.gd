@@ -33,7 +33,7 @@ func _ready() -> void:
 	# Draw order: page first, then title, then everything else. One vertical flow:
 	# SECTION_GAP between blocks, CHIP_GAP between a chip and its text.
 	_add_tex(CREDITS_DIR + "credits_page.png", 390, 39)
-	XmasFrame.attach(self, Rect2(390.0, 40.0, 1140.0, 989.0))
+	XmasFrame.attach(self, Rect2(441.0, 90.0, 1038.0, 933.0))
 	var y: int = TITLE_Y
 	_add_tex(CREDITS_DIR + "credits_title.png", CENTER_X - 170, y)
 	y += 126 + SECTION_GAP
