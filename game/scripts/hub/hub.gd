@@ -48,6 +48,8 @@ const BENCH_SEAT: Vector3 = Vector3(9.55, 0.0, -2.58)
 
 
 func _ready() -> void:
+	Engine.time_scale = 1.0
+	HubTime.speed = 1.0
 	if ClassDB.class_exists(&"KantoGameState"):
 		_game_state = ClassDB.instantiate(&"KantoGameState")
 	var load_failed: bool = false
@@ -92,6 +94,11 @@ func _ready() -> void:
 	if load_failed:
 		_hud.call_deferred("show_toast", "Your saved game could not be read, so this is a new game.", "", &"normal")  # the toast node is not in the tree yet
 	PerfOverlay.attach_if_requested(self)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	HubTime.speed = 1.0
 
 
 func _process(delta: float) -> void:

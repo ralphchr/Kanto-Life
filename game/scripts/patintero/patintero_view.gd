@@ -656,7 +656,7 @@ func _build_key_bar(page: VBoxContainer) -> void:
 	row.add_child(_keys_hint)
 	_hud_leave = Button.new()
 	_hud_leave.theme_type_variation = &"TealButton"
-	_hud_leave.text = "Leave court (Esc)"
+	_hud_leave.text = "Leave court"
 	_hud_leave.add_theme_font_size_override("font_size", LABEL_SIZE)
 	_hud_leave.custom_minimum_size = Vector2(0, 56)
 	_hud_leave.pressed.connect(func() -> void: leave_pressed.emit())
