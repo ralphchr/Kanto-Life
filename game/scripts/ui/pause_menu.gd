@@ -226,7 +226,8 @@ func _set_view(v: int, sound: bool = true) -> void:
 		_sfx(&"ui_cancel")
 	if visible:
 		var target: Control = _main_items[from] if v == View.MAIN and from != View.MAIN else _first_focus[v]
-		target.grab_focus.call_deferred()
+		if target != null and target.focus_mode != Control.FOCUS_NONE:
+			target.grab_focus.call_deferred()
 	if v == View.SETTINGS and _settings_view != null:
 		_settings_view.sync_from_settings()
 
@@ -258,6 +259,8 @@ func _leave_to_street_now() -> void:
 func _go_to_title() -> void:
 	var tree: SceneTree = get_tree()
 	Engine.time_scale = 1.0  # never carry a slow-motion dip back to the title
+	HubTime.speed = 1.0
+	SoundBank.stop_music(0.5)
 	hide()
 	tree.paused = false
 	ScreenFlow.change_scene(tree, TITLE_PATH)
@@ -268,6 +271,8 @@ func is_open() -> bool:
 
 
 func open(initial_view: int = View.MAIN, activity_active: bool = false, round_in_progress: bool = false) -> void:
+	z_index = 200
+	remove_meta(&"closing")
 	_activity_active = activity_active
 	_activity_in_progress = round_in_progress
 	_layout_main_buttons()
@@ -277,15 +282,19 @@ func open(initial_view: int = View.MAIN, activity_active: bool = false, round_in
 	_sfx(&"ui_open")
 	_dim.modulate.a = 0.0
 	var active_v: Control = _views[_view]
+	var reduced: bool = PanelAnim.reduced_motion()
 	active_v.modulate.a = 0.0
 	active_v.pivot_offset = get_viewport_rect().size * 0.5
-	active_v.scale = Vector2(PanelAnim.FROM_SCALE, PanelAnim.FROM_SCALE)
+	active_v.scale = Vector2.ONE if reduced else Vector2(PanelAnim.FROM_SCALE, PanelAnim.FROM_SCALE)
 	if _tw != null:
 		_tw.kill()
 	_tw = create_tween().set_parallel(true)
-	_tw.tween_property(_dim, "modulate:a", 1.0, 0.15)
-	_tw.tween_property(active_v, "modulate:a", 1.0, 0.12)
-	_tw.tween_property(active_v, "scale", Vector2.ONE, PanelAnim.IN_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_tw.set_ignore_time_scale(true)
+	_tw.tween_property(_dim, "modulate:a", 1.0, PanelAnim.REDUCED_TIME if reduced else 0.15)
+	_tw.tween_property(active_v, "modulate:a", 1.0, PanelAnim.REDUCED_TIME if reduced else 0.12)
+	if not reduced:
+		_tw.tween_property(active_v, "scale", Vector2.ONE, PanelAnim.IN_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	(_resume_btn if initial_view == View.MAIN else _first_focus[initial_view]).grab_focus()
 
 
@@ -294,17 +303,27 @@ func open_settings() -> void:
 
 
 func close() -> void:
+	if has_meta(&"closing") or not visible:
+		return
+	set_meta(&"closing", true)
 	if _settings_view != null:
 		_settings_view.flush_save()
 	_sfx(&"ui_close")
 	var active_v: Control = _views[_view]
+	var reduced: bool = PanelAnim.reduced_motion()
+	var out_dur: float = PanelAnim.REDUCED_TIME if reduced else PanelAnim.OUT_TIME
 	if _tw != null:
 		_tw.kill()
 	_tw = create_tween().set_parallel(true)  # this node always processes, so it plays while the game is paused
-	_tw.tween_property(_dim, "modulate:a", 0.0, PanelAnim.OUT_TIME)
-	_tw.tween_property(active_v, "modulate:a", 0.0, PanelAnim.OUT_TIME)
-	_tw.tween_property(active_v, "scale", Vector2(PanelAnim.OUT_SCALE, PanelAnim.OUT_SCALE), PanelAnim.OUT_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_tw.set_ignore_time_scale(true)
+	_tw.tween_property(_dim, "modulate:a", 0.0, out_dur)
+	_tw.tween_property(active_v, "modulate:a", 0.0, out_dur)
+	if not reduced:
+		_tw.tween_property(active_v, "scale", Vector2(PanelAnim.OUT_SCALE, PanelAnim.OUT_SCALE), out_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_tw.chain().tween_callback(func() -> void:
+		z_index = 200
+	remove_meta(&"closing")
 		hide()
 		get_tree().paused = false
 		active_v.scale = Vector2.ONE)
