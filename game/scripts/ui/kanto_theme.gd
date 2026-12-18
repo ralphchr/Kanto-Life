@@ -2,10 +2,10 @@ class_name KantoTheme
 extends RefCounted
 ## Shared look for every 2D UI in the game: chunky pixel panels (dark outline, bevel, block shadow),
 ## warm kanto colors.
-## FONT POLICY (one place): the READABLE face (Atkinson Hyperlegible, font_read / font_read_bold) is for all body text,
-## dialogue, buttons, numbers (pesos, counts, clock), prompts and tooltips. The DISPLAY face (Pixelify Kanto, font_ui) is only
-## for big titles, banners and chip labels at 28 px and above (Splash, OnBar, screen titles). Scale: FS_TITLE 52, FS_BIG 40,
-## FS_BODY 30, FS_HINT 28. Never put font_ui on text below 28 px, and never load a font file in a screen: call these functions.
+## FONT POLICY (one place): Pixelify Kanto (font_ui / font_ui_semibold / font_ui_regular) is for titles, headers,
+## buttons, numbers (pesos, counts, clock), HUD, speech bubbles, and short UI labels/hints. Atkinson Hyperlegible
+## (font_read / font_read_bold) is for wrapped multi-line prose (credits paragraphs, how-to-play descriptions,
+## dialogue/story, loading tips, and ADT Lab). Scale: FS_TITLE 52, FS_BIG 40, FS_BODY 30, FS_HINT 28.
 ## Usage: KantoTheme.apply(some_control)  -> the control and all its children use this theme.
 ## Theme type variations: Banner / Inset / Dark (PanelContainer), TealButton (Button),
 ## Title / Heading / Hint / OnDark / OnBar (Label), KeyCap / KeyCapLabel.
@@ -32,6 +32,8 @@ const READ_FONT_PATH := "res://assets/fonts/AtkinsonHyperlegible-Regular.ttf"
 const READ_BOLD_FONT_PATH := "res://assets/fonts/AtkinsonHyperlegible-Bold.ttf"
 ## Pixelify Kanto: the paper-sticker UI font for buttons, labels and titles (Jersey 10 stays for big numbers).
 const UI_FONT_PATH := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
+const UI_SEMIBOLD_FONT_PATH := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
+const UI_REGULAR_FONT_PATH := "res://fonts/pixelify_kanto/PixelifyKanto-Regular.ttf"
 ## The ink-brown of hint text and the muted tone of disabled buttons.
 const MUTE := Color("7a5634")
 ## The three flat bands of a colored block: light top, base, dark bottom (from the style guide).
@@ -56,6 +58,8 @@ static var _font_read_bold: Font = null
 static var _font_body: Font = null
 static var _font_bold: Font = null
 static var _font_ui: Font = null
+static var _font_ui_semibold: Font = null
+static var _font_ui_regular: Font = null
 
 
 static func apply(root: Control) -> void:
@@ -124,21 +128,39 @@ static func font_bold() -> Font:
 	return _font_bold
 
 
-## Pixelify Kanto Bold, crisp: buttons, labels and titles. The peso sign comes from a system font if missing.
+static func _load_pixel_ui_font(path: String) -> Font:
+	var f: FontFile = load(path)
+	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	f.hinting = TextServer.HINTING_NONE
+	f.generate_mipmaps = false
+	var sys: SystemFont = SystemFont.new()
+	sys.font_names = PackedStringArray(["Arial", "Helvetica", "Segoe UI", "sans-serif"])
+	sys.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	sys.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	f.fallbacks = [sys]
+	return f
+
+
+## Pixelify Kanto Bold, crisp: buttons, labels, numbers and titles. The peso sign comes from a system font if missing.
 static func font_ui() -> Font:
 	if _font_ui == null:
-		var f: FontFile = load(UI_FONT_PATH)
-		f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
-		f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-		f.hinting = TextServer.HINTING_NORMAL
-		f.generate_mipmaps = false
-		var sys: SystemFont = SystemFont.new()
-		sys.font_names = PackedStringArray(["Arial", "Helvetica", "Segoe UI", "sans-serif"])
-		sys.antialiasing = TextServer.FONT_ANTIALIASING_NONE
-		sys.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-		f.fallbacks = [sys]
-		_font_ui = f
+		_font_ui = _load_pixel_ui_font(UI_FONT_PATH)
 	return _font_ui
+
+
+## Pixelify Kanto SemiBold, crisp: secondary UI labels, hints and speech bubbles.
+static func font_ui_semibold() -> Font:
+	if _font_ui_semibold == null:
+		_font_ui_semibold = _load_pixel_ui_font(UI_SEMIBOLD_FONT_PATH)
+	return _font_ui_semibold
+
+
+## Pixelify Kanto Regular, crisp: lighter pixel UI captions.
+static func font_ui_regular() -> Font:
+	if _font_ui_regular == null:
+		_font_ui_regular = _load_pixel_ui_font(UI_REGULAR_FONT_PATH)
+	return _font_ui_regular
 
 
 ## Cream, tan and gold blocks take ink text; orange, teal and brown blocks take white text.
@@ -194,8 +216,8 @@ static func build() -> Theme:
 	# ---- labels
 	t.set_color("font_color", "Label", INK)
 	t.set_font_size("font_size", "Label", FS_BODY)
-	_label_variation(t, "Title", font_read_bold(), FS_TITLE, INK)
-	_label_variation(t, "Heading", font_read_bold(), FS_BIG, INK)
+	_label_variation(t, "Title", font_ui(), FS_TITLE, INK)
+	_label_variation(t, "Heading", font_ui(), FS_BIG, INK)
 	_label_variation(t, "Hint", font_body(), FS_HINT, MUTE)
 	_label_variation(t, "OnDark", font_body(), FS_BODY, CREAM)
 	_label_variation(t, "OnBar", font_ui(), FS_TITLE, CREAM)
@@ -315,7 +337,7 @@ static func _button_set(t: Theme, type: String, fill: Color, pad: int) -> void:
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		t.set_color(state, type, text)
 	t.set_color("font_disabled_color", type, MUTE)
-	t.set_font("font", type, font_read_bold())
+	t.set_font("font", type, font_ui())
 	t.set_font_size("font_size", type, FS_BODY)
 	if not light_fill:
 		t.set_color("font_outline_color", type, INK)

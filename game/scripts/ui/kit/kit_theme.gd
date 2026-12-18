@@ -103,7 +103,7 @@ static func _button(t: Theme, vname: String, fill: Color, font: Color, pad: int,
 		t.set_color(state, vname, text)
 	t.set_color("font_disabled_color", vname, KantoTheme.MUTE)
 	t.set_font_size("font_size", vname, size)
-	t.set_font("font", vname, KantoTheme.font_read_bold())
+	t.set_font("font", vname, KantoTheme.font_ui())
 	if not light_fill:
 		t.set_color("font_outline_color", vname, INK)
 		t.set_constant("outline_size", vname, 3 if vname.begins_with("Big") else 2)

@@ -25,8 +25,8 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	var f_semi: Font = KantoTheme.font_read_bold()
-	var f_bold: Font = KantoTheme.font_read_bold()
+	var f_semi: Font = KantoTheme.font_ui_semibold()
+	var f_bold: Font = KantoTheme.font_ui()
 	_slot_tex = load(BAG_DIR + "item_slot_empty.png") as Texture2D
 
 	var dim := ColorRect.new()
@@ -137,7 +137,7 @@ func set_items(items: Array) -> void:
 		qty.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		qty.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		qty.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		qty.add_theme_font_override("font", KantoTheme.font_read_bold())
+		qty.add_theme_font_override("font", KantoTheme.font_ui())
 		qty.add_theme_font_size_override("font_size", 22)
 		qty.add_theme_color_override("font_color", COL_INK)
 		slot.add_child(qty)

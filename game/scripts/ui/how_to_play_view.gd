@@ -27,8 +27,8 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var f_semi: Font = KantoTheme.font_read_bold()
-	var f_bold: Font = KantoTheme.font_read_bold()
+	var f_semi: Font = KantoTheme.font_ui_semibold()
+	var f_bold: Font = KantoTheme.font_ui()
 	var f_atk: Font = KantoTheme.font_read()
 
 	# Background & title
