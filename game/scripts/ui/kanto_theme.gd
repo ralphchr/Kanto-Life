@@ -33,6 +33,7 @@ const READ_BOLD_FONT_PATH := "res://assets/fonts/AtkinsonHyperlegible-Bold.ttf"
 ## Pixelify Kanto: the paper-sticker UI font for buttons, labels and titles (Jersey 10 stays for big numbers).
 const UI_FONT_PATH := "res://fonts/pixelify_kanto/PixelifyKanto-Bold.ttf"
 const UI_SEMIBOLD_FONT_PATH := "res://fonts/pixelify_kanto/PixelifyKanto-SemiBold.ttf"
+const UI_MEDIUM_FONT_PATH := "res://fonts/pixelify_kanto/PixelifyKanto-Medium.ttf"
 const UI_REGULAR_FONT_PATH := "res://fonts/pixelify_kanto/PixelifyKanto-Regular.ttf"
 ## The ink-brown of hint text and the muted tone of disabled buttons.
 const MUTE := Color("7a5634")
@@ -59,6 +60,7 @@ static var _font_body: Font = null
 static var _font_bold: Font = null
 static var _font_ui: Font = null
 static var _font_ui_semibold: Font = null
+static var _font_ui_medium: Font = null
 static var _font_ui_regular: Font = null
 
 
@@ -154,6 +156,13 @@ static func font_ui_semibold() -> Font:
 	if _font_ui_semibold == null:
 		_font_ui_semibold = _load_pixel_ui_font(UI_SEMIBOLD_FONT_PATH)
 	return _font_ui_semibold
+
+
+## Pixelify Kanto Medium, crisp: quotes and helper text.
+static func font_ui_medium() -> Font:
+	if _font_ui_medium == null:
+		_font_ui_medium = _load_pixel_ui_font(UI_MEDIUM_FONT_PATH)
+	return _font_ui_medium
 
 
 ## Pixelify Kanto Regular, crisp: lighter pixel UI captions.
