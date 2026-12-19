@@ -7,12 +7,21 @@ signal back_pressed
 
 const ASSET_DIR := "res://ui/kanto_ui_1080p/how_to_play/"
 const SHARED_DIR := "res://ui/kanto_ui_1080p/shared/"
+const ALBUM_DIR := "res://ui/kanto_ui_1080p/pog_album/"
+const ALBUM_TOTAL := 30
 
 const COL_INK := Color("2b1d14")
 const COL_BLUE := Color("2b3a67")
 const COL_MUTED := Color("3a476e")
+const COL_NUM := Color("7a5634")
+const COL_DONE := Color("1f7a5c")
 
 var _back_btn: TextureButton = null
+var _goal_count_lbl: Label = null
+var _goal_status_lbl: Label = null
+var _goal_bar: ProgressBar = null
+var _goal_fill_sb: StyleBoxTexture = null
+var _goal_empty_sb: StyleBoxEmpty = null
 ## Animation: every direct child, its resting position, and the key caps that idle-bounce.
 var _items: Array[Control] = []
 var _rest: Array[Vector2] = []
@@ -44,13 +53,13 @@ func _ready() -> void:
 	_add_tex("keys_123.png", 295, 673)
 	_add_tex("key_esc.png", 295, 739)
 
-	_make_label("Walk", 516, 363, 200, 39, f_bold, 33, COL_BLUE)
-	_make_label("around the kanto", 516, 402, 200, 27, f_semi, 28, COL_MUTED)
-	_make_label("Talk / enter", 510, 489, 168, 33, f_semi, 30, COL_BLUE)
-	_make_label("Album · Bag · Map", 510, 555, 226, 33, f_semi, 30, COL_BLUE)
-	_make_label("Confirm / press", 510, 621, 224, 33, f_semi, 30, COL_BLUE)
-	_make_label("Pick a pog or option", 510, 687, 278, 33, f_semi, 30, COL_BLUE)
-	_make_label("Pause / back", 510, 753, 180, 33, f_semi, 30, COL_BLUE)
+	_make_label("Walk", 516, 363, 240, 39, f_bold, 33, COL_BLUE)
+	_make_label("around the kanto", 516, 402, 280, 32, f_semi, 28, COL_MUTED)
+	_make_label("Talk / enter", 510, 489, 260, 34, f_semi, 30, COL_BLUE)
+	_make_label("Album · Bag · Map", 510, 555, 310, 34, f_semi, 30, COL_BLUE)
+	_make_label("Confirm / press", 510, 621, 280, 34, f_semi, 30, COL_BLUE)
+	_make_label("Pick a pog or option", 510, 687, 340, 34, f_semi, 30, COL_BLUE)
+	_make_label("Pause / back", 510, 753, 260, 34, f_semi, 30, COL_BLUE)
 
 	# Around the Kanto column
 	_add_tex("label_around_the_kanto.png", 871, 238)
@@ -65,22 +74,22 @@ func _ready() -> void:
 	_add_tex("badge_bunot_bunot.png", 871, 712)
 	_add_tex("chip_legendary.png", 1469, 728)
 
-	_make_label("Pogs", 993, 333, 75, 38, f_bold, 32, COL_INK)
-	_make_desc("Place a bet, play rock-paper-scissors, and slam. Face-up pogs are yours.", 993, 374, 520, 60, f_atk)
+	_make_label("Pogs", 993, 333, 120, 38, f_bold, 32, COL_INK)
+	_make_desc("Place a bet, play rock-paper-scissors, and slam. Face-up pogs are yours.", 993, 374, 520, 68, f_atk)
 
-	_make_label("Patintero", 993, 459, 160, 38, f_bold, 32, COL_INK)
-	_make_desc("Cross the court and get back without getting tagged.", 993, 500, 489, 60, f_atk)
+	_make_label("Patintero", 993, 459, 200, 38, f_bold, 32, COL_INK)
+	_make_desc("Cross the court and get back without getting tagged.", 993, 500, 489, 68, f_atk)
 
-	_make_label("Sari-Sari Store", 993, 600, 246, 38, f_bold, 32, COL_INK)
-	_make_desc("Wait in line to buy snacks, blind packs, and slammers.", 993, 640, 566, 30, f_atk)
+	_make_label("Sari-Sari Store", 993, 585, 280, 38, f_bold, 32, COL_INK)
+	_make_desc("Wait in line to buy snacks, blind packs, and slammers.", 993, 626, 560, 68, f_atk)
 
-	_make_label("Bunot-Bunot", 993, 711, 206, 38, f_bold, 32, COL_INK)
+	_make_label("Bunot-Bunot", 993, 711, 240, 38, f_bold, 32, COL_INK)
 	var bunot_desc := RichTextLabel.new()
 	bunot_desc.bbcode_enabled = true
 	bunot_desc.scroll_active = false
 	bunot_desc.fit_content = false
 	bunot_desc.position = Vector2(993, 752)
-	bunot_desc.size = Vector2(500, 100)
+	bunot_desc.size = Vector2(462, 100)
 	bunot_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bunot_desc.add_theme_font_override("normal_font", f_atk)
 	bunot_desc.add_theme_font_size_override("normal_font_size", 30)
@@ -88,23 +97,76 @@ func _ready() -> void:
 	bunot_desc.text = "[img]res://ui/kanto_ui_1080p/shared/coin_inline.png[/img]5 per draw. The only place to find the 2 legendary pogs."
 	add_child(bunot_desc)
 
-	# Goal row
+	# Goal row (x = 446..1310 leaves generous gap before Back button at x = 1351)
 	_add_tex("label_goal.png", 295, 878)
-	_make_label("Collect all 30 pogs for your album!", 446, 880, 892, 36, f_bold, 30, COL_INK)
+	_make_label("Collect all 30 pogs!", 446, 876, 360, 38, f_bold, 30, COL_INK)
 
-	var slots := HBoxContainer.new()
-	slots.position = Vector2(446, 926)
-	slots.size = Vector2(892, 23)
-	slots.add_theme_constant_override("separation", 7)
-	slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var slot_tex: Texture2D = load(ASSET_DIR + "pog_slot_empty.png") as Texture2D
-	for _i: int in range(30):
-		var st := TextureRect.new()
-		st.texture = slot_tex
-		st.stretch_mode = TextureRect.STRETCH_KEEP
-		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slots.add_child(st)
-	add_child(slots)
+	var goal_meta := HBoxContainer.new()
+	goal_meta.position = Vector2(780, 874)
+	goal_meta.size = Vector2(530, 40)
+	goal_meta.alignment = BoxContainer.ALIGNMENT_END
+	goal_meta.add_theme_constant_override("separation", 10)
+	goal_meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(goal_meta)
+
+	var goal_icon := TextureRect.new()
+	goal_icon.texture = load(ALBUM_DIR + "album_count_icon.png") as Texture2D
+	goal_icon.custom_minimum_size = Vector2(36, 39)
+	goal_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	goal_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	goal_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	goal_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	goal_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_meta.add_child(goal_icon)
+
+	var count_pair := HBoxContainer.new()
+	count_pair.add_theme_constant_override("separation", 2)
+	count_pair.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	count_pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	goal_meta.add_child(count_pair)
+
+	_goal_count_lbl = _make_inline_label("0", f_bold, 32, COL_INK)
+	_goal_count_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	count_pair.add_child(_goal_count_lbl)
+
+	var goal_total_lbl := _make_inline_label("/ %d" % ALBUM_TOTAL, f_bold, 28, COL_NUM)
+	goal_total_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	count_pair.add_child(goal_total_lbl)
+
+	var goal_sep := _make_inline_label("·", f_semi, 26, COL_NUM)
+	goal_sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	goal_meta.add_child(goal_sep)
+
+	_goal_status_lbl = _make_inline_label("%d more to go!" % ALBUM_TOTAL, f_semi, 26, COL_MUTED)
+	_goal_status_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	goal_meta.add_child(_goal_status_lbl)
+
+	var track_sb := StyleBoxTexture.new()
+	track_sb.texture = load(SHARED_DIR + "part_slider_track.png") as Texture2D
+	track_sb.texture_margin_left = 6.0
+	track_sb.texture_margin_top = 6.0
+	track_sb.texture_margin_right = 6.0
+	track_sb.texture_margin_bottom = 6.0
+
+	_goal_fill_sb = StyleBoxTexture.new()
+	_goal_fill_sb.texture = load(SHARED_DIR + "part_slider_fill.png") as Texture2D
+	_goal_fill_sb.texture_margin_left = 6.0
+	_goal_fill_sb.texture_margin_top = 6.0
+	_goal_fill_sb.texture_margin_right = 6.0
+	_goal_fill_sb.texture_margin_bottom = 6.0
+	_goal_empty_sb = StyleBoxEmpty.new()
+
+	_goal_bar = ProgressBar.new()
+	_goal_bar.position = Vector2(446, 922)
+	_goal_bar.size = Vector2(864, 27)
+	_goal_bar.min_value = 0.0
+	_goal_bar.max_value = float(ALBUM_TOTAL)
+	_goal_bar.value = 0.0
+	_goal_bar.show_percentage = false
+	_goal_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_bar.add_theme_stylebox_override("background", track_sb)
+	_goal_bar.add_theme_stylebox_override("fill", _goal_empty_sb)
+	add_child(_goal_bar)
 
 	# Back button (rect 1362, 873 -> texture at rect - (11, 12))
 	_back_btn = TextureButton.new()
@@ -129,12 +191,72 @@ func _ready() -> void:
 		if c is Control:
 			_items.append(c as Control)
 			_rest.append((c as Control).position)
+	sync_progress()
 	visibility_changed.connect(_on_visibility_changed)
 	_on_visibility_changed()
 
 
 func first_focus_control() -> Control:
 	return _back_btn if _back_btn != null else self
+
+
+## Refreshes the Goal bar and counter from the live GameState or saved album.
+func sync_progress() -> void:
+	_apply_progress(_read_album_count())
+
+
+func _apply_progress(collected: int) -> void:
+	var count: int = clampi(collected, 0, ALBUM_TOTAL)
+	if _goal_count_lbl != null:
+		_goal_count_lbl.text = str(count)
+	if _goal_bar != null:
+		_goal_bar.max_value = float(ALBUM_TOTAL)
+		_goal_bar.value = float(count)
+		_goal_bar.add_theme_stylebox_override("fill", _goal_fill_sb if count > 0 else _goal_empty_sb)
+	if _goal_status_lbl != null:
+		if count >= ALBUM_TOTAL:
+			_goal_status_lbl.text = "All %d collected!" % ALBUM_TOTAL
+			_goal_status_lbl.add_theme_color_override("font_color", COL_DONE)
+		else:
+			_goal_status_lbl.text = "%d more to go!" % (ALBUM_TOTAL - count)
+			_goal_status_lbl.add_theme_color_override("font_color", COL_MUTED)
+
+
+func _read_album_count() -> int:
+	var tree: SceneTree = get_tree()
+	var scene: Node = tree.current_scene if tree != null else null
+	if scene != null:
+		var gs: Variant = scene.get("_game_state")
+		if gs is Object and gs != null:
+			var gs_obj: Object = gs as Object
+			if gs_obj.has_method("get_hud_summary"):
+				var summary: Variant = gs_obj.call("get_hud_summary")
+				if summary is Dictionary and (summary as Dictionary).has("album_count"):
+					return clampi(int((summary as Dictionary)["album_count"]), 0, ALBUM_TOTAL)
+			if gs_obj.has_method("get_album_count"):
+				return clampi(int(gs_obj.call("get_album_count")), 0, ALBUM_TOTAL)
+
+	if not SaveStore.exists():
+		return 0
+	var file: FileAccess = FileAccess.open(SaveStore.SAVE_PATH, FileAccess.READ)
+	if file == null:
+		return 0
+	var contents: String = file.get_as_text()
+	var read_err: Error = file.get_error()
+	file.close()
+	if read_err != OK:
+		return 0
+	var parser := JSON.new()
+	if parser.parse(contents) != OK or not (parser.data is Dictionary):
+		return 0
+	var album: Variant = (parser.data as Dictionary).get("album", null)
+	if not (album is Array):
+		return 0
+	var seen: Dictionary = {}
+	for entry: Variant in (album as Array):
+		if entry is int or entry is float:
+			seen[int(entry)] = true
+	return clampi(seen.size(), 0, ALBUM_TOTAL)
 
 
 func _add_tex(png_name: String, x: int, y: int) -> TextureRect:
@@ -149,11 +271,9 @@ func _add_tex(png_name: String, x: int, y: int) -> TextureRect:
 	return tr
 
 
-func _make_label(text: String, x: int, y: int, w: int, h: int, font: Font, sz: int, col: Color) -> Label:
+func _make_inline_label(text: String, font: Font, sz: int, col: Color) -> Label:
 	var lbl: Label = Label.new()
 	lbl.text = text
-	lbl.position = Vector2(x, y)
-	lbl.size = Vector2(w, h)
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.add_theme_font_override("font", font)
@@ -163,6 +283,13 @@ func _make_label(text: String, x: int, y: int, w: int, h: int, font: Font, sz: i
 	lbl.add_theme_constant_override("shadow_offset_x", 0)
 	lbl.add_theme_constant_override("shadow_offset_y", 0)
 	lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	return lbl
+
+
+func _make_label(text: String, x: int, y: int, w: int, h: int, font: Font, sz: int, col: Color) -> Label:
+	var lbl: Label = _make_inline_label(text, font, sz, col)
+	lbl.position = Vector2(x, y)
+	lbl.size = Vector2(w, h)
 	add_child(lbl)
 	return lbl
 
@@ -185,6 +312,7 @@ func _calm() -> bool:
 func _on_visibility_changed() -> void:
 	_snap_final()
 	if is_visible_in_tree():
+		sync_progress()
 		_play_open()
 
 
