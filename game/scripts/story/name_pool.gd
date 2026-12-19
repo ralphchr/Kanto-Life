@@ -3,8 +3,8 @@ extends RefCounted
 ## Classmate names pool used for Pogs rivals, Sari-Sari Store customers, and street NPC lines.
 
 const NAMES: Array[String] = [
-	"CG", "Alyanna", "Zach", "Axel", "Aziraj", "Benedict", "Carina",
-	"Dave", "Evah", "Fred", "Gian", "Jhon", "Josh", "Justin", "Kevin",
+	"CG", "Alyanna", "Zach", "Axel", "Azi", "Bj", "Carina",
+	"Dave", "Evah", "Fred", "Drei", "Josh", "Justin", "Kevin",
 	"Lester", "Myca", "Neiljan", "Ralph", "Rover", "Ruben", "Sefie",
 	"Shakira", "Shawn", "Soami", "Vince", "Windell", "Yesha", "Zhea",
 ]
