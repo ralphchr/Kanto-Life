@@ -159,7 +159,6 @@ func _chalk(court_center: Vector3) -> void:
 	var flat: Vector3 = Vector3(-90.0, 0.0, 0.0)
 	k.quad(Vector2(7.8, 4.2), Vector3(court_center.x, 0.014, court_center.z), k.sign_mat(PixelTextures.chalk_patintero(), 0.6), flat)
 	k.quad(Vector2(4.0, 2.0), Vector3(-10.5, 0.016, 2.0), k.sign_mat(PixelTextures.piko_grid(), 0.6), flat)
-	k.quad(Vector2(0.4, 0.2), Vector3(7.5, S + 0.004, -2.1), BlockKit.picture(PixelTextures.teks_pile()), flat)
 	k.end_group()
 
 

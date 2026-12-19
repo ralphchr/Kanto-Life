@@ -6,7 +6,8 @@ extends Control
 ##   - Center: large horizontal shelf of 4 prominent item cards with big icons, names, descriptions, and prices.
 ##   - Bottom: Pila (waiting kids) on the left + wide Basket bar (items list, total, Add/Undo/Buy) on the right.
 ##   - Footer: keyboard/gamepad hints strip.
-## Fonts: font_read / font_read_bold for body, numbers and buttons; font_ui only for the >= 28 px title banner.
+## Fonts: Pixelify Kanto (font_ui / font_ui_semibold) for headers, numbers, buttons, badges, and speech bubbles;
+## Atkinson Hyperlegible (font_read) for wrapped multi-line item descriptions.
 
 const Art := preload("res://scripts/art/store_art.gd")
 
@@ -132,8 +133,8 @@ func set_cart(lines: Array, total: int) -> void:
 		_lines_box.remove_child(child)
 		child.queue_free()
 
-	var f_reg: Font = KantoTheme.font_read()
-	var f_bold: Font = KantoTheme.font_read_bold()
+	var f_ui: Font = KantoTheme.font_ui()
+	var f_semi: Font = KantoTheme.font_ui_semibold()
 
 	if lines.is_empty():
 		var empty: VBoxContainer = VBoxContainer.new()
@@ -146,7 +147,7 @@ func set_cart(lines: Array, total: int) -> void:
 		empty.add_child(rec)
 		var hint: Label = Label.new()
 		hint.text = "Basket is empty. Pick an item above."
-		hint.add_theme_font_override("font", f_reg)
+		hint.add_theme_font_override("font", f_semi)
 		hint.add_theme_font_size_override("font_size", 24)
 		hint.add_theme_color_override("font_color", MUTE_TEXT)
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -163,8 +164,8 @@ func set_cart(lines: Array, total: int) -> void:
 
 		var name_l: Label = Label.new()
 		name_l.text = str(line.get("name", "?"))
-		name_l.add_theme_font_override("font", f_bold)
-		name_l.add_theme_font_size_override("font_size", 25)
+		name_l.add_theme_font_override("font", f_ui)
+		name_l.add_theme_font_size_override("font_size", 26)
 		name_l.add_theme_color_override("font_color", KantoTheme.INK)
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_l.clip_text = true
@@ -174,7 +175,7 @@ func set_cart(lines: Array, total: int) -> void:
 
 		var qty_l: Label = Label.new()
 		qty_l.text = "x%d" % qty
-		qty_l.add_theme_font_override("font", f_reg)
+		qty_l.add_theme_font_override("font", f_semi)
 		qty_l.add_theme_font_size_override("font_size", 24)
 		qty_l.add_theme_color_override("font_color", MUTE_TEXT)
 		qty_l.custom_minimum_size.x = 56
@@ -184,7 +185,7 @@ func set_cart(lines: Array, total: int) -> void:
 
 		var price_l: Label = Label.new()
 		price_l.text = "₱%d" % sub
-		price_l.add_theme_font_override("font", f_bold)
+		price_l.add_theme_font_override("font", f_ui)
 		price_l.add_theme_font_size_override("font_size", 26)
 		price_l.add_theme_color_override("font_color", KantoTheme.INK)
 		price_l.custom_minimum_size.x = 92
@@ -207,7 +208,7 @@ func set_cart(lines: Array, total: int) -> void:
 	_buy_btn.disabled = lines.is_empty()
 
 
-## customers: Array of int variants 0..3, or Dictionary {variant}. Index 0 is the front of the line.
+## customers: Array of int variants 0..3, or Dictionary {variant, name}. Index 0 is the front of the line.
 func set_pila(customers: Array) -> void:
 	for node: Node2D in _pila_customers:
 		node.queue_free()
@@ -216,6 +217,14 @@ func set_pila(customers: Array) -> void:
 		if is_instance_valid(bubble):
 			(bubble as Control).queue_free()
 	_bubbles.clear()
+	var used_names: Array[String] = []
+	var assigned_names: Array[String] = []
+	for entry: Variant in customers:
+		var cname: String = str(entry.get("name", "")) if entry is Dictionary else ""
+		if cname.is_empty():
+			cname = NamePool.pick_one(used_names)
+		used_names.append(cname)
+		assigned_names.append(cname)
 	var order: Array = range(customers.size())
 	order.reverse()
 	for at: int in order:
@@ -234,6 +243,7 @@ func set_pila(customers: Array) -> void:
 		holder.add_child(sprite)
 		holder.set_meta("sprite", sprite)
 		holder.set_meta("shadow", shadow)
+		holder.set_meta("customer_name", assigned_names[at])
 		_pila.add_child(holder)
 		_pila_customers.push_front(holder)
 	var eh: Node = _pila.get_node_or_null("EmptyHint")
@@ -249,13 +259,14 @@ func show_bubble(who_index: int, text: String) -> void:
 	if _bubbles.has(who_index) and is_instance_valid(_bubbles[who_index]):
 		(_bubbles[who_index] as Control).queue_free()
 	var box: Control = Control.new()
+	box.z_index = 20
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel: PanelContainer = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", Art.speech_bubble_style())
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var label: Label = Label.new()
 	label.text = text
-	label.add_theme_font_override("font", KantoTheme.font_read_bold())
+	label.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	label.add_theme_font_size_override("font_size", 22)
 	label.add_theme_color_override("font_color", KantoTheme.INK)
 	panel.add_child(label)
@@ -269,7 +280,7 @@ func show_bubble(who_index: int, text: String) -> void:
 	var holder: Node2D = _pila_customers[who_index]
 	var sprite: AnimatedSprite2D = holder.get_meta("sprite")
 	var left: float = clampf(holder.position.x - body.x * 0.5, 0.0, maxf(_pila.size.x - body.x + 8.0, 0.0))
-	box.position = Vector2(left, holder.position.y + sprite.position.y - body.y - 14.0)
+	box.position = Vector2(left, maxf(0.0, holder.position.y + sprite.position.y - body.y - 8.0))
 	tail.size = tail.texture.get_size()
 	tail.position = Vector2(clampf(holder.position.x - left - tail.size.x * 0.5, 6.0, body.x - tail.size.x - 6.0), body.y - 3.0)
 	var tween: Tween = box.create_tween()
@@ -439,7 +450,12 @@ func demo() -> void:
 		{"id": "blind_pack", "name": "Blind Pack", "qty": 2, "price": 10},
 	]
 	_demo_show()
-	set_pila([0, 2, 1])
+	var demo_names: Array[String] = NamePool.pick_distinct(3)
+	set_pila([
+		{"variant": 0, "name": demo_names[0]},
+		{"variant": 2, "name": demo_names[1]},
+		{"variant": 1, "name": demo_names[2]},
+	])
 	if not prev_pressed.is_connected(_demo_page_step):
 		prev_pressed.connect(_demo_page_step.bind(-1))
 		next_pressed.connect(_demo_page_step.bind(1))
@@ -484,8 +500,8 @@ func _demo_cart() -> void:
 # ================================================================ building the screen
 
 func _build() -> void:
-	var f_reg: Font = KantoTheme.font_read()
-	var f_bold: Font = KantoTheme.font_read_bold()
+	var f_semi: Font = KantoTheme.font_ui_semibold()
+	var f_ui: Font = KantoTheme.font_ui()
 	var f_title: Font = KantoTheme.font_ui()
 
 	# Backdrop: existing sari-sari window art + subtle scrim for crisp contrast
@@ -537,7 +553,7 @@ func _build() -> void:
 	coin_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	wallet_row.add_child(coin_ic)
 	_pesos_label = Label.new()
-	_pesos_label.add_theme_font_override("font", f_bold)
+	_pesos_label.add_theme_font_override("font", f_ui)
 	_pesos_label.add_theme_font_size_override("font_size", 36)
 	_pesos_label.add_theme_color_override("font_color", KantoTheme.INK)
 	_pesos_label.custom_minimum_size.x = 90
@@ -591,7 +607,7 @@ func _build() -> void:
 	_leave_btn.icon = Art.leave_icon()
 	_leave_btn.expand_icon = false
 	_leave_btn.custom_minimum_size = Vector2(190, 68)
-	_leave_btn.add_theme_font_override("font", f_bold)
+	_leave_btn.add_theme_font_override("font", f_ui)
 	_leave_btn.add_theme_font_size_override("font_size", 28)
 	_leave_btn.focus_mode = Control.FOCUS_NONE
 	_leave_btn.pressed.connect(func() -> void: leave_pressed.emit())
@@ -647,8 +663,8 @@ func _build() -> void:
 	tag.add_child(_tex_rect(Art.queue_arrow()))
 	var tag_label: Label = Label.new()
 	tag_label.text = "Line"
-	tag_label.add_theme_font_override("font", f_bold)
-	tag_label.add_theme_font_size_override("font_size", 26)
+	tag_label.add_theme_font_override("font", f_ui)
+	tag_label.add_theme_font_size_override("font_size", 28)
 	tag_label.add_theme_color_override("font_color", KantoTheme.CREAM)
 	tag.add_child(tag_label)
 	pila_wrap.add_child(tag)
@@ -664,15 +680,15 @@ func _build() -> void:
 	pila_empty.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pila_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pila_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	pila_empty.add_theme_font_override("font", f_reg)
-	pila_empty.add_theme_font_size_override("font_size", 22)
-	pila_empty.add_theme_color_override("font_color", Color(0.88, 0.80, 0.70, 0.55))
+	pila_empty.add_theme_font_override("font", f_semi)
+	pila_empty.add_theme_font_size_override("font_size", 24)
+	pila_empty.add_theme_color_override("font_color", Color(0.95, 0.88, 0.78, 0.78))
 	pila_empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pila.add_child(pila_empty)
 	pila_wrap.add_child(_pila)
 	bottom_row.add_child(pila_panel)
 
-	bottom_row.add_child(_build_cart(f_reg, f_bold))
+	bottom_row.add_child(_build_cart(f_semi, f_ui))
 
 	# ---- 4. Key hints strip
 	var hint_panel: PanelContainer = PanelContainer.new()
@@ -689,14 +705,14 @@ func _build() -> void:
 	hint_lbl.text = "← / →  Browse     Q / E  Next Shelf     Enter / Space  Add     Backspace / X  Undo     P / F  Pay     Esc  Leave"
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint_lbl.add_theme_font_override("font", f_reg)
-	hint_lbl.add_theme_font_size_override("font_size", 22)
+	hint_lbl.add_theme_font_override("font", f_semi)
+	hint_lbl.add_theme_font_size_override("font_size", 24)
 	hint_lbl.add_theme_color_override("font_color", KantoTheme.CREAM)
 	hint_panel.add_child(hint_lbl)
 	root_col.add_child(hint_panel)
 
 
-func _build_cart(f_reg: Font, f_bold: Font) -> PanelContainer:
+func _build_cart(f_semi: Font, f_ui: Font) -> PanelContainer:
 	var panel: PanelContainer = PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size.y = 330
@@ -724,8 +740,8 @@ func _build_cart(f_reg: Font, f_bold: Font) -> PanelContainer:
 	header.add_child(_tex_rect(Art.cart_icon()))
 	var title_label: Label = Label.new()
 	title_label.text = "Basket"
-	title_label.add_theme_font_override("font", f_bold)
-	title_label.add_theme_font_size_override("font_size", 30)
+	title_label.add_theme_font_override("font", f_ui)
+	title_label.add_theme_font_size_override("font_size", 32)
 	title_label.add_theme_color_override("font_color", KantoTheme.INK)
 	header.add_child(title_label)
 
@@ -737,7 +753,7 @@ func _build_cart(f_reg: Font, f_bold: Font) -> PanelContainer:
 	_error_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_error_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_error_label.add_theme_font_override("font", f_bold)
+	_error_label.add_theme_font_override("font", f_semi)
 	_error_label.add_theme_font_size_override("font_size", 24)
 	_error_label.clip_text = true
 	_error_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -772,8 +788,8 @@ func _build_cart(f_reg: Font, f_bold: Font) -> PanelContainer:
 	_add_btn.theme_type_variation = &"TealButton"
 	_add_btn.icon = Art.cart_icon()
 	_add_btn.custom_minimum_size.y = 70
-	_add_btn.add_theme_font_override("font", f_bold)
-	_add_btn.add_theme_font_size_override("font_size", 26)
+	_add_btn.add_theme_font_override("font", f_ui)
+	_add_btn.add_theme_font_size_override("font_size", 28)
 	_add_btn.focus_mode = Control.FOCUS_NONE
 	_add_btn.pressed.connect(_emit_add_selected)
 	PanelAnim.bind_press_feedback(_add_btn)
@@ -787,14 +803,14 @@ func _build_cart(f_reg: Font, f_bold: Font) -> PanelContainer:
 	total_row.add_theme_constant_override("separation", 10)
 	var total_name: Label = Label.new()
 	total_name.text = "Total"
-	total_name.add_theme_font_override("font", f_bold)
+	total_name.add_theme_font_override("font", f_ui)
 	total_name.add_theme_font_size_override("font_size", 30)
 	total_name.add_theme_color_override("font_color", KantoTheme.INK)
 	total_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	total_row.add_child(total_name)
 	total_row.add_child(_tex_rect(Art.coin()))
 	_total_label = Label.new()
-	_total_label.add_theme_font_override("font", f_bold)
+	_total_label.add_theme_font_override("font", f_ui)
 	_total_label.add_theme_font_size_override("font_size", 40)
 	_total_label.add_theme_color_override("font_color", KantoTheme.INK)
 	_total_label.custom_minimum_size.x = 130
@@ -815,8 +831,8 @@ func _build_cart(f_reg: Font, f_bold: Font) -> PanelContainer:
 	_undo_btn.text = "Undo [X]"
 	_undo_btn.icon = Art.undo_icon()
 	_undo_btn.custom_minimum_size = Vector2(165, 70)
-	_undo_btn.add_theme_font_override("font", f_bold)
-	_undo_btn.add_theme_font_size_override("font_size", 25)
+	_undo_btn.add_theme_font_override("font", f_ui)
+	_undo_btn.add_theme_font_size_override("font_size", 26)
 	_undo_btn.focus_mode = Control.FOCUS_NONE
 	_undo_btn.pressed.connect(func() -> void: undo_pressed.emit())
 	PanelAnim.bind_press_feedback(_undo_btn)
@@ -828,7 +844,7 @@ func _build_cart(f_reg: Font, f_bold: Font) -> PanelContainer:
 	_buy_btn.icon = Art.coin()
 	_buy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_buy_btn.custom_minimum_size.y = 70
-	_buy_btn.add_theme_font_override("font", f_bold)
+	_buy_btn.add_theme_font_override("font", f_ui)
 	_buy_btn.add_theme_font_size_override("font_size", 28)
 	_buy_btn.focus_mode = Control.FOCUS_NONE
 	_buy_btn.pressed.connect(func() -> void: buy_pressed.emit())
@@ -852,7 +868,7 @@ func _arrow_button(icon_name: String, tip: String) -> Button:
 
 func _make_card(item: Dictionary) -> Button:
 	var f_reg: Font = KantoTheme.font_read()
-	var f_bold: Font = KantoTheme.font_read_bold()
+	var f_ui: Font = KantoTheme.font_ui()
 	var id: StringName = StringName(str(item.get("id", "")))
 	var stock: int = int(item.get("stock", 0))
 	var price: int = int(item.get("price", 0))
@@ -898,7 +914,7 @@ func _make_card(item: Dictionary) -> Button:
 
 	var name_label: Label = Label.new()
 	name_label.text = str(item.get("name", id))
-	name_label.add_theme_font_override("font", f_bold)
+	name_label.add_theme_font_override("font", f_ui)
 	name_label.add_theme_font_size_override("font_size", 28)
 	name_label.add_theme_color_override("font_color", KantoTheme.INK)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -914,7 +930,7 @@ func _make_card(item: Dictionary) -> Button:
 	var desc_label: Label = Label.new()
 	desc_label.text = str(item.get("buff_text", ""))
 	desc_label.add_theme_font_override("font", f_reg)
-	desc_label.add_theme_font_size_override("font_size", 21)
+	desc_label.add_theme_font_size_override("font_size", 22)
 	desc_label.add_theme_color_override("font_color", MUTE_TEXT)
 	desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -939,7 +955,7 @@ func _make_card(item: Dictionary) -> Button:
 	price_lbl.text = "₱%d" % price
 	price_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	price_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	price_lbl.add_theme_font_override("font", f_bold)
+	price_lbl.add_theme_font_override("font", f_ui)
 	price_lbl.add_theme_font_size_override("font_size", 32)
 	price_lbl.add_theme_color_override("font_color", Color("ffe592"))
 	price_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -966,7 +982,7 @@ func _make_card(item: Dictionary) -> Button:
 	stock_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var stock_lbl: Label = Label.new()
 	stock_lbl.text = "x%d" % stock if stock > 0 else "OUT"
-	stock_lbl.add_theme_font_override("font", f_bold)
+	stock_lbl.add_theme_font_override("font", f_ui)
 	stock_lbl.add_theme_font_size_override("font_size", 22)
 	stock_lbl.add_theme_color_override("font_color", Color.WHITE)
 	stock_pill.add_child(stock_lbl)
@@ -1059,7 +1075,7 @@ func _place_pila() -> void:
 		sprite.scale = Vector2(_customer_scale, _customer_scale)
 		sprite.position = Vector2(-tex.get_width() * _customer_scale * 0.5, -tex.get_height() * _customer_scale)
 		shadow.scale = Vector2(_customer_scale, _customer_scale) * 0.5
-		holder.position = Vector2(_pila.size.x - slot * (i + 1) + slot * 0.5 - 12.0, _pila.size.y - 14.0)
+		holder.position = Vector2(_pila.size.x - slot * (i + 1) + slot * 0.5 - 12.0, _pila.size.y - 6.0)
 
 
 func _tex_rect(tex: Texture2D) -> TextureRect:
