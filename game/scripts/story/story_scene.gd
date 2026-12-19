@@ -196,14 +196,14 @@ func _build_overlay() -> void:
 	var skip: Button = Button.new()
 	skip.text = "Skip"
 	skip.theme_type_variation = &"BigDark"
-	skip.add_theme_font_override("font", KantoTheme.font_read())
-	skip.add_theme_font_size_override("font_size", KantoTheme.FS_BODY)
+	skip.add_theme_font_override("font", KantoTheme.font_ui())
+	skip.add_theme_font_size_override("font_size", 30)
 	skip.focus_mode = Control.FOCUS_NONE
 	skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	skip.offset_left = -124
-	skip.offset_right = -16
-	skip.offset_top = BAR_H + 10
-	skip.offset_bottom = BAR_H + 54
+	skip.offset_left = -152
+	skip.offset_right = -20
+	skip.offset_top = BAR_H + 12
+	skip.offset_bottom = BAR_H + 76
 	skip.pressed.connect(func() -> void:
 		sfx.emit(&"ui_cancel")
 		skip_pressed.emit())

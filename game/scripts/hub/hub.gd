@@ -65,6 +65,7 @@ func _ready() -> void:
 		var spot := node as Spot
 		spot.player_entered.connect(_on_spot_entered)
 		spot.player_left.connect(_on_spot_left)
+	_style_prompt()
 	_prompt.hide()
 	_hud.connect("album_pressed", _on_album_button_pressed)
 	_hud.connect("settings_pressed", _on_settings_button_pressed)
@@ -229,9 +230,33 @@ func _start_hangout() -> void:
 	_hangout.begin(_player, get_node_or_null("Npcs"))
 
 
+func _style_prompt() -> void:
+	if _prompt == null:
+		return
+	_prompt.add_theme_font_override("font", KantoTheme.font_ui_semibold())
+	_prompt.add_theme_font_size_override("font_size", 30)
+	_prompt.add_theme_color_override("font_color", KantoTheme.INK)
+	_prompt.add_theme_constant_override("outline_size", 0)
+	_prompt.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+	_prompt.add_theme_constant_override("shadow_offset_x", 0)
+	_prompt.add_theme_constant_override("shadow_offset_y", 0)
+	var sb: StyleBox = _prompt.get_theme_stylebox("normal")
+	if sb is StyleBoxFlat:
+		var styled: StyleBoxFlat = (sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+		styled.content_margin_left = 22.0
+		styled.content_margin_right = 22.0
+		styled.content_margin_top = 10.0
+		styled.content_margin_bottom = 10.0
+		_prompt.add_theme_stylebox_override("normal", styled)
+	_prompt.offset_left = -330.0
+	_prompt.offset_right = 330.0
+	_prompt.offset_top = -102.0
+	_prompt.offset_bottom = -36.0
+
+
 func _on_hangout_seated() -> void:
 	HubTime.speed = HANGOUT_WORLD_SPEED
-	_prompt.add_theme_color_override("font_color", Color("3a2616"))  # dark text on the cream strip
+	_prompt.add_theme_color_override("font_color", KantoTheme.INK)  # dark text on the cream strip
 	_prompt.text = "Time passes... press E to stand up"
 	_prompt.show()
 
