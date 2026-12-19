@@ -4,7 +4,7 @@ extends Node
 ## Ids come from the sound bank; an id that does not exist yet is skipped.
 
 const FOOTFALL_FRAMES: Array[int] = [0, 2]
-const BASE_DB: float = -4.0
+const BASE_DB: float = -6.0
 const STEP_PATHS: Array[String] = [
 	"res://assets/audio/sfx/steps/step_walk_1.wav",
 	"res://assets/audio/sfx/steps/step_walk_2.wav",
@@ -61,27 +61,30 @@ func _on_frame_changed() -> void:
 		return
 	if not FOOTFALL_FRAMES.has(_sprite.frame):
 		return
-	var player: AudioStreamPlayer = null
+	var foot_bias: float = 1.03 if _left_foot else 0.97
+	_left_foot = not _left_foot
+	var pitch: float = foot_bias * _rng.randf_range(0.95, 1.05)
+	var vol_db: float = BASE_DB + _rng.randf_range(-1.5, 1.5)
 	if not _samples.is_empty():
 		var idx: int = _rng.randi() % _samples.size()
 		if _samples.size() > 1 and idx == _last_idx:
 			idx = (idx + 1 + _rng.randi() % (_samples.size() - 1)) % _samples.size()
 		_last_idx = idx
-		player = AudioStreamPlayer.new()
+		var player: AudioStreamPlayer = AudioStreamPlayer.new()
 		player.stream = _samples[idx]
 		player.bus = &"SFX"
+		player.pitch_scale = pitch
+		player.volume_db = vol_db
 		player.finished.connect(player.queue_free)
 		add_child(player)
 		player.play()
-	else:
-		var id: StringName = surface_id(_body.position.z)
-		if not _known.has(id):
-			_known[id] = SfxSynth.ids().has(id)
-		if not bool(_known[id]):
-			return
-		player = SoundBank.play_sfx(id, self)
-	if player != null:
-		var foot_bias: float = 1.03 if _left_foot else 0.97
-		_left_foot = not _left_foot
-		player.pitch_scale = foot_bias * _rng.randf_range(0.95, 1.05)
-		player.volume_db = BASE_DB + _rng.randf_range(-1.5, 1.5)
+		return
+	var id: StringName = surface_id(_body.position.z)
+	if not _known.has(id):
+		_known[id] = SfxSynth.ids().has(id)
+	if not bool(_known[id]):
+		return
+	var fallback: AudioStreamPlayer = SoundBank.play_sfx(id, self)
+	if fallback != null:
+		fallback.pitch_scale = pitch
+		fallback.volume_db = vol_db

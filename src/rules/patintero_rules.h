@@ -22,6 +22,14 @@ constexpr int kPatinteroTickMs = 150;
 constexpr int kPatinteroDurationMs = 90000;
 constexpr int kPatinteroRewardPesos = 20;
 
+// Movement cooldowns (rest ticks after each step; 1 step every rest_ticks + 1 ticks).
+constexpr int kPlayerAttackerRestTicks = 2;
+constexpr int kAiAttackerRestMinTicks = 2;
+constexpr int kAiAttackerRestMaxTicks = 3;
+constexpr int kPlayerDefenderRestTicks = 2;
+constexpr int kAiDefenderRestMinTicks = 4;
+constexpr int kAiDefenderRestMaxTicks = 7;
+
 enum class PatinteroTile {
     Road = 0,
     StartZone,
