@@ -976,19 +976,26 @@ static void test_patintero_rules() {
         using Dir = kanto::PatinteroDir;
         kanto::PatinteroRules match;
         match.step_tick(Dir::Up);
-        CHECK(match.attacker(1).row == 11 && match.attacker(0).row == 11 && match.attacker(2).row == 12,
+        CHECK(match.attacker(1).row == 11 && match.attacker(0).row == 11 && match.attacker(2).row == 12 &&
+                  match.attacker(1).rest_ticks == kanto::kPlayerAttackerRestTicks,
               "Patintero responds on the first tick while AI runners start separately");
         match.step_tick(Dir::Left);
         CHECK(match.attacker(1).row == 11 && match.attacker(1).col == 3,
-              "Patintero player rests between steps");
+              "Patintero player rests on tick 1 after a step");
+        match.step_tick(Dir::None);
+        CHECK(match.attacker(1).row == 11 && match.attacker(1).col == 3,
+              "Patintero player rests on tick 2 after a step");
         match.step_tick(Dir::None);
         CHECK(match.attacker(1).row == 11 && match.attacker(1).col == 2,
               "Patintero keeps a tap received during the player's rest");
 
         match.reset(kanto::PatinteroRole::Defender, false, 0);
         match.step_tick(Dir::Right);
+        CHECK(match.defender(0).col == 2 && match.defender(0).rest_ticks == kanto::kPlayerDefenderRestTicks,
+              "Patintero controlled defender moves on tick 1 and enters rest cooldown");
         match.step_tick(Dir::Right);
-        CHECK(match.defender(0).col == 2, "Patintero controlled defender also rests between steps");
+        match.step_tick(Dir::Right);
+        CHECK(match.defender(0).col == 2, "Patintero controlled defender rests for 2 ticks between steps");
         match.step_tick(Dir::Left);
         CHECK(match.defender(0).col == 1, "Patintero latest direction replaces a waiting input");
     }
@@ -1078,7 +1085,7 @@ static void test_patintero_rules() {
         r.set_attacker_state(2, 12, 5, false, false);
         r.set_attacker_state(1, 12, 0, false, true);
 
-        for (int tick = 0; tick < 24 && !r.attacker(1).reached_top; ++tick) {
+        for (int tick = 0; tick < 40 && !r.attacker(1).reached_top; ++tick) {
             // Keep defenders pinned at col 6 so the path on col 0 stays clear.
             r.set_defender_pos(0, 3, 6);
             r.set_defender_pos(1, 6, 6);
@@ -1088,7 +1095,7 @@ static void test_patintero_rules() {
         CHECK(r.attacker(1).row == 0 && r.attacker(1).reached_top && r.lines_crossed_pips() == 3,
               "Patintero attacker reaches row 0 with Linya 3/3");
 
-        for (int tick = 0; tick < 24 && !r.is_over(); ++tick) {
+        for (int tick = 0; tick < 40 && !r.is_over(); ++tick) {
             r.set_defender_pos(0, 3, 6);
             r.set_defender_pos(1, 6, 6);
             r.set_defender_pos(2, 9, 6);
@@ -1137,17 +1144,21 @@ static void test_patintero_rules() {
         no_buff.set_attacker_state(2, 12, 5, false, false);
         no_buff.set_attacker_state(1, 10, 0, false, true);
 
-        no_buff.step_tick(kanto::PatinteroDir::Up);  // 10 -> 9 (triggers 1-tick pause)
+        no_buff.step_tick(kanto::PatinteroDir::Up);  // 10 -> 9 (triggers 1-tick pause + 2 rest ticks)
         int row_after_step_onto = no_buff.attacker(1).row;
         no_buff.set_defender_pos(2, 9, 6);
         no_buff.step_tick(kanto::PatinteroDir::Up);  // paused on row 9
         int row_during_pause = no_buff.attacker(1).row;
         no_buff.set_defender_pos(2, 9, 6);
-        no_buff.step_tick(kanto::PatinteroDir::Up);  // ordinary rest between steps
-        int row_after_rest = no_buff.attacker(1).row;
+        no_buff.step_tick(kanto::PatinteroDir::Up);  // rest tick 1
+        int row_rest_1 = no_buff.attacker(1).row;
+        no_buff.set_defender_pos(2, 9, 6);
+        no_buff.step_tick(kanto::PatinteroDir::Up);  // rest tick 2
+        int row_rest_2 = no_buff.attacker(1).row;
         no_buff.step_tick(kanto::PatinteroDir::Up);  // resumes: 9 -> 8
         int row_after_pause = no_buff.attacker(1).row;
-        CHECK(row_after_step_onto == 9 && row_during_pause == 9 && row_after_rest == 9 && row_after_pause == 8,
+        CHECK(row_after_step_onto == 9 && row_during_pause == 9 && row_rest_1 == 9 &&
+                  row_rest_2 == 9 && row_after_pause == 8,
               "Patintero crossing pause holds attacker 1 tick on line row without Ice Candy");
 
         kanto::PatinteroRules with_buff;
@@ -1157,9 +1168,11 @@ static void test_patintero_rules() {
         with_buff.set_attacker_state(2, 12, 5, false, false);
         with_buff.set_attacker_state(1, 10, 0, false, true);
 
-        with_buff.step_tick(kanto::PatinteroDir::Up);  // 10 -> 9 (no pause)
+        with_buff.step_tick(kanto::PatinteroDir::Up);  // 10 -> 9 (no pause, 2 rest ticks)
         with_buff.set_defender_pos(2, 9, 6);
-        with_buff.step_tick(kanto::PatinteroDir::Up);  // ordinary rest only
+        with_buff.step_tick(kanto::PatinteroDir::Up);  // rest tick 1
+        with_buff.set_defender_pos(2, 9, 6);
+        with_buff.step_tick(kanto::PatinteroDir::Up);  // rest tick 2
         CHECK(with_buff.attacker(1).row == 9, "Patintero Ice Candy keeps the normal walking pace");
         with_buff.step_tick(kanto::PatinteroDir::Up);  // leaves one tick earlier
         CHECK(with_buff.attacker(1).row == 8 && with_buff.lines_crossed_pips() == 1,
@@ -1306,6 +1319,109 @@ static void test_patintero_all_ai_finishes() {
     }
 }
 
+static void test_patintero_timer_and_speed() {
+    using Dir = kanto::PatinteroDir;
+
+    // 1. Exact elapsed_ms() progression and 90 s timeout (600 ticks * 150 ms = 90000 ms)
+    {
+        kanto::PatinteroRules r;
+        r.reset(kanto::PatinteroRole::Attacker, false, 3, 7);
+        r.set_attacker_state(0, 12, 1, false, false);
+        r.set_attacker_state(2, 12, 5, false, false);
+        r.set_attacker_state(1, 12, 0, false, true);  // safe start zone so match runs to timeout
+
+        bool exact_every_tick = true;
+        for (int tick = 1; tick <= 10; ++tick) {
+            r.step_tick(Dir::None);
+            if (r.elapsed_ms() != tick * kanto::kPatinteroTickMs) {
+                exact_every_tick = false;
+            }
+        }
+        CHECK(exact_every_tick && r.elapsed_ms() == 1500 && r.remaining_seconds() == 89,
+              "Patintero elapsed_ms advances by exact kPatinteroTickMs (10 ticks = 1500 ms)");
+
+        const int total_ticks = kanto::kPatinteroDurationMs / kanto::kPatinteroTickMs;  // 600
+        for (int tick = 11; tick <= total_ticks; ++tick) {
+            r.step_tick(Dir::None);
+            if (r.elapsed_ms() != tick * kanto::kPatinteroTickMs) {
+                exact_every_tick = false;
+            }
+        }
+        CHECK(exact_every_tick && total_ticks == 600 &&
+                  r.elapsed_ms() == kanto::kPatinteroDurationMs &&
+                  r.remaining_seconds() == 0 &&
+                  r.outcome() == kanto::PatinteroOutcome::DefendersWin,
+              "Patintero reaches 90000 ms timeout in exactly 600 ticks");
+    }
+
+    // 2. Player attacker observes rest_ticks == 2 (moves at most once every 3 ticks)
+    {
+        kanto::PatinteroRules r;
+        r.reset(kanto::PatinteroRole::Attacker, true, 3, 11);
+        r.set_defender_pos(0, 3, 6);
+        r.set_defender_pos(1, 6, 6);
+        r.set_defender_pos(2, 9, 6);
+        r.set_attacker_state(0, 12, 1, false, false);
+        r.set_attacker_state(2, 12, 5, false, false);
+        r.set_attacker_state(1, 12, 0, false, true);
+
+        int steps_taken = 0;
+        int prev_row = r.attacker(1).row;
+        bool cooldown_respected = true;
+        for (int tick = 0; tick < 12; ++tick) {
+            r.set_defender_pos(0, 3, 6);
+            r.set_defender_pos(1, 6, 6);
+            r.set_defender_pos(2, 9, 6);
+            r.step_tick(Dir::Up);
+            const bool moved = (r.attacker(1).row != prev_row);
+            const bool expected_move = (tick % (kanto::kPlayerAttackerRestTicks + 1) == 0);
+            if (moved != expected_move) {
+                cooldown_respected = false;
+            }
+            if (moved) {
+                ++steps_taken;
+                if (r.attacker(1).rest_ticks != kanto::kPlayerAttackerRestTicks) {
+                    cooldown_respected = false;
+                }
+            }
+            prev_row = r.attacker(1).row;
+        }
+        CHECK(cooldown_respected && steps_taken == 4 && kanto::kPlayerAttackerRestTicks == 2,
+              "Patintero player attacker observes rest_ticks == 2 (1 step every 3 ticks)");
+    }
+
+    // 3. Player defender observes rest_ticks == 2 (moves at most once every 3 ticks)
+    {
+        kanto::PatinteroRules r;
+        r.reset(kanto::PatinteroRole::Defender, false, 0, 13);  // row 3 defender
+        r.set_defender_pos(0, 3, 0);
+        r.set_attacker_state(0, 12, 1, false, true);
+        r.set_attacker_state(1, 12, 3, false, false);
+        r.set_attacker_state(2, 12, 5, false, false);
+
+        int steps_taken = 0;
+        int prev_col = r.defender(0).col;
+        bool cooldown_respected = true;
+        for (int tick = 0; tick < 12; ++tick) {
+            r.step_tick(Dir::Right);
+            const bool moved = (r.defender(0).col != prev_col);
+            const bool expected_move = (tick % (kanto::kPlayerDefenderRestTicks + 1) == 0);
+            if (moved != expected_move) {
+                cooldown_respected = false;
+            }
+            if (moved) {
+                ++steps_taken;
+                if (r.defender(0).rest_ticks != kanto::kPlayerDefenderRestTicks) {
+                    cooldown_respected = false;
+                }
+            }
+            prev_col = r.defender(0).col;
+        }
+        CHECK(cooldown_respected && steps_taken == 4 && kanto::kPlayerDefenderRestTicks == 2,
+              "Patintero player defender observes rest_ticks == 2 (1 step every 3 ticks)");
+    }
+}
+
 static void test_patintero_payout() {
     kanto::GameState gs;
     kanto::PatinteroRules rules;
@@ -1411,6 +1527,7 @@ int main() {
     test_patintero_rules();
     test_patintero_seeded_replay();
     test_patintero_all_ai_finishes();
+    test_patintero_timer_and_speed();
     test_patintero_payout();
     test_clock_and_night();
     test_december_calendar();

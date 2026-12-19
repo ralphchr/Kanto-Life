@@ -11,10 +11,20 @@ const DIR_LEFT: int = 2
 const DIR_UP: int = 3
 const DIR_DOWN: int = 4
 
-## Presentation pacing (does not change C++ Patintero rules or scoring).
-const TICK_PACE_MULTIPLIER: float = 1.45  # 150 ms * 1.45 = 217.5 ms per step
+## Presentation pacing (matches C++ kPatinteroTickMs 1:1 so TIME LEFT tracks real seconds).
+const TICK_PACE_MULTIPLIER: float = 1.0
 const START_TELEGRAPH_TIME: float = 0.45  # brief readable beat after whistle before first tick
 const TAG_HIT_PAUSE_TIME: float = 0.28    # readable catch freeze when an attacker is tagged
+
+const STEP_PATHS: Array[String] = [
+	"res://assets/audio/sfx/steps/step_walk_1.wav",
+	"res://assets/audio/sfx/steps/step_walk_2.wav",
+	"res://assets/audio/sfx/steps/step_walk_3.wav",
+	"res://assets/audio/sfx/steps/step_walk_4.wav",
+	"res://assets/audio/sfx/steps/step_walk_5.wav",
+	"res://assets/audio/sfx/steps/step_walk_6.wav",
+]
+const STEP_VOLUME_DB: float = -8.0
 
 @onready var _view: Control = $PatinteroView
 @onready var _tick_timer: Timer = $TickTimer
@@ -29,6 +39,12 @@ var _buffered_dir: int = DIR_NONE:
 			_view.call("preview_move", value)
 var _playing: bool = false
 var _last_timer_sec: int = -1
+var _step_samples: Array[AudioStream] = []
+var _step_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _last_step_idx: int = -1
+var _step_left_foot: bool = true
+var _last_my_id: int = -1
+var _last_my_tile: Vector2i = Vector2i(-1, -1)
 
 var _defender_overlay: Control = null
 var _defender_list: HBoxContainer = null
@@ -39,6 +55,7 @@ var _error_overlay: Control = null
 func _ready() -> void:
 	KantoTheme.apply(self)
 	SoundBank.crossfade_music(&"patintero", self)
+	_load_step_samples()
 
 	_view.connect("role_chosen", _on_role_chosen)
 	_view.connect("leave_pressed", _on_leave_pressed)
@@ -147,6 +164,8 @@ func _start_match(is_attacker: bool, defender_index: int) -> void:
 	_tick_timer.stop()
 	_buffered_dir = DIR_NONE
 	_last_timer_sec = -1
+	_last_my_id = -1
+	_last_my_tile = Vector2i(-1, -1)
 	_configure_court()
 
 	var snap: Dictionary = _session.call("start_match", is_attacker, defender_index)
@@ -184,20 +203,37 @@ func _consume_input_dir() -> int:
 
 
 func _apply_snapshot(snap: Dictionary, play_fx: bool) -> void:
+	var my_id: int = int(snap.get("my_player_id", 2))
+	var cur_my_tile: Vector2i = Vector2i(-1, -1)
 	var actors: Array = snap.get("actors", [])
 	for item: Variant in actors:
 		var a: Dictionary = item as Dictionary
+		var actor_id: int = int(a["id"])
+		var actor_col: int = int(a["col"])
+		var actor_row: int = int(a["row"])
+		if actor_id == my_id:
+			cur_my_tile = Vector2i(actor_col, actor_row)
 		_view.call(
 			"place_player",
-			int(a["id"]),
+			actor_id,
 			a["team"],
-			int(a["col"]),
-			int(a["row"]),
+			actor_col,
+			actor_row,
 			a["facing"],
 			a["state"],
 		)
 
-	_view.call("set_my_player", int(snap.get("my_player_id", 2)))
+	var player_moved: bool = (
+		play_fx
+		and my_id == _last_my_id
+		and _last_my_tile.x >= 0
+		and cur_my_tile.x >= 0
+		and cur_my_tile != _last_my_tile
+	)
+	_last_my_id = my_id
+	_last_my_tile = cur_my_tile
+
+	_view.call("set_my_player", my_id)
 	_view.call(
 		"set_pips",
 		int(snap.get("alive", 3)),
@@ -242,8 +278,8 @@ func _apply_snapshot(snap: Dictionary, play_fx: bool) -> void:
 				SoundBank.play_sfx(&"pat_dash", self)
 			else:
 				SoundBank.play_sfx(&"pat_cross_line", self)
-		elif bool(ev.get("any_moved", false)):
-			SoundBank.play_sfx(&"pat_step", self)
+		elif player_moved:
+			_play_player_step()
 
 	if bool(snap.get("is_over", false)):
 		_tick_timer.stop()
@@ -252,6 +288,40 @@ func _apply_snapshot(snap: Dictionary, play_fx: bool) -> void:
 		SoundBank.play_sfx(&"pat_whistle_end", self)
 		SoundBank.play_sfx(&"pat_win" if won else &"pat_lose", self)
 		_view.call("show_result", won, String(snap.get("reward_text", "")))
+
+
+func _load_step_samples() -> void:
+	_step_rng.seed = 73
+	_step_samples.clear()
+	for p: String in STEP_PATHS:
+		if ResourceLoader.exists(p):
+			var st: AudioStream = load(p) as AudioStream
+			if st != null:
+				_step_samples.append(st)
+
+
+func _play_player_step() -> void:
+	var foot_bias: float = 1.03 if _step_left_foot else 0.97
+	_step_left_foot = not _step_left_foot
+	var pitch: float = foot_bias * _step_rng.randf_range(0.95, 1.05)
+	if not _step_samples.is_empty():
+		var idx: int = _step_rng.randi() % _step_samples.size()
+		if _step_samples.size() > 1 and idx == _last_step_idx:
+			idx = (idx + 1 + _step_rng.randi() % (_step_samples.size() - 1)) % _step_samples.size()
+		_last_step_idx = idx
+		var player: AudioStreamPlayer = AudioStreamPlayer.new()
+		player.stream = _step_samples[idx]
+		player.bus = &"SFX"
+		player.pitch_scale = pitch
+		player.volume_db = STEP_VOLUME_DB + _step_rng.randf_range(-1.5, 1.5)
+		player.finished.connect(player.queue_free)
+		add_child(player)
+		player.play()
+		return
+	var fallback: AudioStreamPlayer = SoundBank.play_sfx(&"pat_step", self)
+	if fallback != null:
+		fallback.pitch_scale = pitch
+		fallback.volume_db = STEP_VOLUME_DB
 
 
 func _pause_for_tag() -> void:
@@ -328,6 +398,7 @@ func _build_defender_overlay() -> void:
 	var back_btn: Button = Button.new()
 	back_btn.theme_type_variation = &"TealButton"
 	back_btn.text = "Back to Role Select"
+	back_btn.add_theme_font_override("font", KantoTheme.font_ui())
 	back_btn.add_theme_font_size_override("font_size", 26)
 	back_btn.custom_minimum_size = Vector2(0, 64)
 	back_btn.pressed.connect(_on_defender_back)
@@ -345,6 +416,7 @@ func _populate_defender_choices() -> void:
 		var pick_btn: Button = Button.new()
 		pick_btn.text = "%s\n%s" % [c["title"], c["description"]]
 		pick_btn.custom_minimum_size = Vector2(330, 170)
+		pick_btn.add_theme_font_override("font", KantoTheme.font_ui())
 		pick_btn.add_theme_font_size_override("font_size", 26)
 		pick_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		pick_btn.accessibility_name = "%s defender. %s" % [c["title"], c["description"]]
@@ -371,5 +443,7 @@ func _build_error_overlay() -> void:
 
 	var lbl: Label = Label.new()
 	lbl.text = "PatinteroSession C++ class is not registered.\nRebuild the game extension with scons -j8."
+	lbl.add_theme_font_override("font", KantoTheme.font_ui_semibold())
+	lbl.add_theme_font_size_override("font_size", 26)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(lbl)

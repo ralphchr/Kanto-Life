@@ -263,7 +263,9 @@ void PatinteroRules::move_attackers(PatinteroTickEvents& events) {
         att.row = next_row;
         att.col = next_col;
         att.facing = dir;
-        att.rest_ticks = is_player ? 1 : std::uniform_int_distribution<int>(1, 2)(rng_);
+        att.rest_ticks = is_player
+            ? kPlayerAttackerRestTicks
+            : std::uniform_int_distribution<int>(kAiAttackerRestMinTicks, kAiAttackerRestMaxTicks)(rng_);
         events.any_moved = true;
 
         bool stepped_onto_line = (att.row != prev_row) && is_horizontal_line_row(att.row);
@@ -315,7 +317,9 @@ void PatinteroRules::move_defenders(PatinteroTickEvents& events) {
         }
 
         if (try_move_defender(j, dir)) {
-            def.rest_ticks = is_player ? 1 : std::uniform_int_distribution<int>(3, 6)(rng_);
+            def.rest_ticks = is_player
+                ? kPlayerDefenderRestTicks
+                : std::uniform_int_distribution<int>(kAiDefenderRestMinTicks, kAiDefenderRestMaxTicks)(rng_);
             events.any_moved = true;
             defenders_[j].anim = PatinteroAnimState::Walk;
         } else {

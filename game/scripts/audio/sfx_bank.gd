@@ -77,7 +77,7 @@ const VARIANTS: Dictionary = {
 }
 const _PITCHES: Array[float] = [1.0, 1.05, 0.95, 1.09]
 ## Per-id level offsets in dB on top of the category target (the whistles are meant to be soft).
-const _OFFSET: Dictionary = {&"pat_whistle_start": -3.0, &"pat_whistle_end": -3.0, &"xmas_caroling": -7.0, &"xmas_tambourine": -8.0, &"xmas_sparkler": -9.0, &"xmas_far_carol": -10.0, &"xmas_radio": -11.0, &"xmas_firecracker": -9.0, &"xmas_chime": -9.0}
+const _OFFSET: Dictionary = {&"pat_step": -8.0, &"pat_whistle_start": -3.0, &"pat_whistle_end": -3.0, &"xmas_caroling": -7.0, &"xmas_tambourine": -8.0, &"xmas_sparkler": -9.0, &"xmas_far_carol": -10.0, &"xmas_radio": -11.0, &"xmas_firecracker": -9.0, &"xmas_chime": -9.0}
 
 static var _all: Array[StringName] = []
 
@@ -134,8 +134,10 @@ static func render(id: StringName) -> AudioStreamWAV:
 ## Buffer length in seconds (loops: loop length plus the crossfade tail).
 static func _length(id: StringName) -> float:
 	match id:
-		&"ui_click", &"ui_hover", &"pat_tick", &"story_text_blip", &"pat_step":
+		&"ui_click", &"ui_hover", &"pat_tick", &"story_text_blip":
 			return 0.06
+		&"pat_step":
+			return 0.11
 		&"store_pick", &"bunot_pick", &"pat_cross_line", &"pogs_rps_pick", &"pogs_aim_lock":
 			return 0.16
 		&"ui_cancel", &"ui_close", &"ui_page", &"ui_toast", &"store_undo", &"pat_dash", &"pat_tag", &"pogs_power_lock":
@@ -407,8 +409,10 @@ static func _sound(id: StringName, b: PackedFloat32Array) -> void:
 				_bell(b, 0.95 + k * 0.2, _hz(96 + (k * 5) % 12), 0.2, 0.12)
 		# ---- patintero
 		&"pat_step":
-			_noise(b, 0.0, 0.05, 0.6, 0.02, 0.25)
-			_tone(b, 0.0, 0.04, 160.0, 100.0, 0, 0.4, 0.02)
+			_noise(b, 0.0, 0.09, 0.45, 0.045, 0.07)
+			_tone(b, 0.0, 0.08, 105.0, 62.0, 0, 0.55, 0.035)
+			_hump(b, 0.0, 0.09)
+			_lowpass(b, 0.09)
 		&"pat_cross_line":
 			_tone(b, 0.0, 0.07, 700.0, 1100.0, 1, 0.4, 0.08)
 			_noise(b, 0.0, 0.01, 0.3, 0.004, 0.5, -1.0, true)

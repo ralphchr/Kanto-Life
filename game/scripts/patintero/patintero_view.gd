@@ -9,7 +9,7 @@ signal again_pressed
 
 const Art := preload("res://scripts/art/patintero_art.gd")
 const TILE: int = 32
-const MOVE_TIME: float = 0.20  # was 0.14; slightly under the 217 ms paced tick so held keys glide
+const MOVE_TIME: float = 0.32  # glides smoothly across the 450 ms player step cadence (150 ms * 3 ticks)
 const PREVIEW_TIME: float = 0.08  # was 0.06
 const BANNER_IN_TIME: float = 0.34  # was 0.25
 const DIR_RIGHT: int = 1  # same numbers as patintero_screen.gd (screen directions)
@@ -416,6 +416,10 @@ func _label(text: String, variation: StringName = &"") -> Label:
 	l.text = text
 	if variation != &"":
 		l.theme_type_variation = variation
+	if variation == &"Title" or variation == &"Heading":
+		l.add_theme_font_override("font", KantoTheme.font_ui())
+	else:
+		l.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	return l
 
 
@@ -654,9 +658,15 @@ func _build_key_bar(page: VBoxContainer) -> void:
 	_keys_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_keys_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(_keys_hint)
+	# Reserve room for the floating TutorialOverlay "How to play" button in the bottom bar.
+	var tutorial_spacer: Control = Control.new()
+	tutorial_spacer.custom_minimum_size = Vector2(300, 0)
+	tutorial_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(tutorial_spacer)
 	_hud_leave = Button.new()
 	_hud_leave.theme_type_variation = &"TealButton"
 	_hud_leave.text = "Leave court"
+	_hud_leave.add_theme_font_override("font", KantoTheme.font_ui())
 	_hud_leave.add_theme_font_size_override("font_size", LABEL_SIZE)
 	_hud_leave.custom_minimum_size = Vector2(0, 56)
 	_hud_leave.pressed.connect(func() -> void: leave_pressed.emit())
@@ -718,6 +728,7 @@ Run across and back.
 Don't get tagged!" if attacker else "GUARD
 Pick a chalk line.
 Tag the runners!"
+		card.add_theme_font_override("font", KantoTheme.font_ui())
 		card.add_theme_font_size_override("font_size", 28)
 		card.accessibility_name = "Play as attacker" if attacker else "Play as defender"
 		card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -729,6 +740,7 @@ Tag the runners!"
 	var back: Button = Button.new()
 	back.theme_type_variation = &"TealButton"
 	back.text = "Leave court"
+	back.add_theme_font_override("font", KantoTheme.font_ui())
 	back.add_theme_font_size_override("font_size", LABEL_SIZE)
 	back.custom_minimum_size = Vector2(0, 64)
 	back.pressed.connect(func() -> void: leave_pressed.emit())
@@ -767,6 +779,7 @@ func _build_result_overlay() -> void:
 	_again_button = Button.new()
 	_again_button.text = "Play Again!"
 	_again_button.custom_minimum_size = Vector2(270, 72)
+	_again_button.add_theme_font_override("font", KantoTheme.font_ui())
 	_again_button.add_theme_font_size_override("font_size", 30)
 	_again_button.pressed.connect(func() -> void:
 		_result_overlay.visible = false
@@ -776,6 +789,7 @@ func _build_result_overlay() -> void:
 	leave.theme_type_variation = &"TealButton"
 	leave.text = "Leave court"
 	leave.custom_minimum_size = Vector2(270, 72)
+	leave.add_theme_font_override("font", KantoTheme.font_ui())
 	leave.add_theme_font_size_override("font_size", 30)
 	leave.pressed.connect(func() -> void: leave_pressed.emit())
 	buttons.add_child(leave)
