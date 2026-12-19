@@ -6,7 +6,7 @@ signal match_finished(summary: Dictionary)
 
 enum Phase { STAKE, BATO_BATO_PIK, REVEAL, PLAYER_AIM, PLAYER_POWER, FLIP_ANIM, OPPONENT_TURN, RESULT }
 
-const OPPONENT_NAMES: Array[String] = ["Buboy", "Tisoy", "Ineng"]
+const RIVAL_PRESETS: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
 const HAND_NAMES: Array[String] = ["Rock", "Scissors", "Paper"]
 const AIM_ZONE: float = 0.2  # width of the green good zone (fraction of the bar)
 const AIM_SPEED: float = 1.55  # was 2.2
@@ -37,6 +37,7 @@ var _game_state: Object = null
 var _phase: Phase = Phase.STAKE
 var _phase_enter_frame: int = -1
 var _opponent_index: int = 0
+var _rival_names: Array[String] = []
 var _stake_n: int = 1
 
 var _aim_t: float = 0.0
@@ -60,6 +61,8 @@ var _tray_opp_frame: Control
 var _tray_you_label: Label
 var _tray_you: GridContainer
 var _tray_opp_label: Label
+var _tray_opp_name_label: Label
+var _tray_opp_tip_label: Label
 var _tray_opp: GridContainer
 var _step_bet: TextureRect
 var _step_rps: TextureRect
@@ -188,6 +191,7 @@ class _ConfettiLayer extends Control:
 
 func _ready() -> void:
 	KantoTheme.apply(self)
+	_rival_names = NamePool.reroll_rivals()
 	_sfx_player = AudioStreamPlayer.new()
 	add_child(_sfx_player)
 	SoundBank.crossfade_music(&"pogs", self)
@@ -294,11 +298,61 @@ func _build_ui() -> void:
 	add_child(root)
 
 	root.add_child(_img("pvb_page.png", Vector2(0, 33)))
-	root.add_child(_img("pvb_title.png", Vector2(634, 16)))
 
+	# Dynamic title ribbon ("Pogs vs <name>") matching the orange pixel sticker look
+	var title_center := CenterContainer.new()
+	title_center.position = Vector2(0, 14)
+	title_center.size = Vector2(1920, 124)
+	title_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(title_center)
+	var title_panel := PanelContainer.new()
+	title_panel.custom_minimum_size = Vector2(640, 108)
+	title_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_panel.add_theme_stylebox_override("panel", KantoTheme.sticker_box(KantoTheme.ORANGE, 0))
+	title_center.add_child(title_panel)
+	var title_pad := MarginContainer.new()
+	title_pad.add_theme_constant_override("margin_left", 24)
+	title_pad.add_theme_constant_override("margin_right", 24)
+	title_pad.add_theme_constant_override("margin_top", 4)
+	title_pad.add_theme_constant_override("margin_bottom", 4)
+	title_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_panel.add_child(title_pad)
+	var title_row := HBoxContainer.new()
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_row.add_theme_constant_override("separation", 20)
+	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_pad.add_child(title_row)
+	var left_pog := TextureRect.new()
+	left_pog.texture = _tex("icon_stack_pog.png")
+	left_pog.custom_minimum_size = Vector2(52, 52)
+	left_pog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	left_pog.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	left_pog.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	left_pog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(left_pog)
 	_title_label = Label.new()
-	_title_label.visible = false
-	root.add_child(_title_label)
+	_title_label.text = "Pogs vs %s" % _opp_name()
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var title_ls := LabelSettings.new()
+	title_ls.font = KantoTheme.font_ui()
+	title_ls.font_size = 52
+	title_ls.font_color = Color("fff6e0")
+	title_ls.outline_size = 8
+	title_ls.outline_color = PVB_INK
+	title_ls.shadow_color = PVB_INK
+	title_ls.shadow_offset = Vector2(0, 5)
+	title_ls.shadow_size = 0
+	_title_label.label_settings = title_ls
+	title_row.add_child(_title_label)
+	var right_pog := TextureRect.new()
+	right_pog.texture = _tex("icon_stack_pog.png")
+	right_pog.custom_minimum_size = Vector2(52, 52)
+	right_pog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	right_pog.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	right_pog.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right_pog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(right_pog)
 
 	# Step tracker
 	_step_bet = _img("step_bet_done.png", Vector2(580, 149))
@@ -335,10 +389,12 @@ func _build_ui() -> void:
 	_tray_you = you_box[2]
 	root.add_child(_tray_you_frame)
 
-	var opp_box: Array = _tray("Buboy", KantoTheme.ORANGE, 1551, "label_buboy.png", "Don't let Buboy fill this up")
+	var opp_box: Array = _tray(_opp_name(), KantoTheme.ORANGE, 1551, "", "Don't let %s fill this up" % _opp_name())
 	_tray_opp_frame = opp_box[0]
 	_tray_opp_label = opp_box[1]
 	_tray_opp = opp_box[2]
+	_tray_opp_name_label = opp_box[3]
+	_tray_opp_tip_label = opp_box[4]
 	root.add_child(_tray_opp_frame)
 
 	# 3D Table SubViewportContainer at (501, 252, 990, 420)
@@ -393,13 +449,16 @@ func _build_ui() -> void:
 	_buboy_chip = buboy_chip
 	root.add_child(buboy_chip)
 	_buboy_status_label = Label.new()
-	_buboy_status_label.text = "Buboy is picking..."
+	_buboy_status_label.text = "%s is picking..." % _opp_name()
 	_buboy_status_label.position = Vector2(20, 10)
 	_buboy_status_label.size = Vector2(276, 36)
+	_buboy_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_buboy_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_buboy_status_label.add_theme_font_override("font", KantoTheme.font_ui())
 	_buboy_status_label.add_theme_font_size_override("font_size", 30)
 	_buboy_status_label.add_theme_color_override("font_color", PVB_INK)
 	buboy_chip.add_child(_buboy_status_label)
+	_set_opp_status("%s is picking..." % _opp_name())
 
 	# Instruction row (centered HBox so _hint_label and _hint_sub_label never overlap)
 	var hint_row := HBoxContainer.new()
@@ -465,12 +524,39 @@ func _build_ui() -> void:
 	root.add_child(_leave_match_btn)
 
 
-## Returns [card_root, score_label, grid_container] for a 1080p score card.
-func _tray(_title: String, _accent: Color, card_x: int, label_file: String, tip_text: String) -> Array:
+## Returns [card_root, score_label, grid_container, name_label, tip_label] for a 1080p score card.
+func _tray(title_text: String, accent: Color, card_x: int, label_file: String, tip_text: String) -> Array:
 	var card := Control.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(_img("score_card_frame.png", Vector2(card_x, 252)))
-	card.add_child(_img(label_file, Vector2(card_x + 16, 271)))
+	var name_lbl: Label = null
+	if not label_file.is_empty():
+		card.add_child(_img(label_file, Vector2(card_x + 16, 271)))
+	else:
+		var badge := PanelContainer.new()
+		badge.position = Vector2(card_x + 12, 267)
+		badge.size = Vector2(168, 82)
+		badge.custom_minimum_size = Vector2(168, 82)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.add_theme_stylebox_override("panel", KantoTheme.sticker_box(accent, 0))
+		name_lbl = Label.new()
+		name_lbl.text = title_text
+		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var nls := LabelSettings.new()
+		nls.font = KantoTheme.font_ui()
+		nls.font_size = 34
+		nls.font_color = Color.WHITE
+		nls.outline_size = 6
+		nls.outline_color = PVB_INK
+		nls.shadow_color = PVB_INK
+		nls.shadow_offset = Vector2(0, 3)
+		nls.shadow_size = 0
+		name_lbl.label_settings = nls
+		badge.add_child(name_lbl)
+		card.add_child(badge)
 
 	var score := Label.new()
 	score.text = "0"
@@ -517,15 +603,16 @@ func _tray(_title: String, _accent: Color, card_x: int, label_file: String, tip_
 
 	var tip := Label.new()
 	tip.text = tip_text
-	tip.position = Vector2(card_x + 18, 884)
-	tip.size = Vector2(234, 58)
+	tip.position = Vector2(card_x + 12, 874)
+	tip.size = Vector2(246, 82)
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.add_theme_font_override("font", KantoTheme.font_ui_semibold())
-	tip.add_theme_font_size_override("font_size", 30)
+	tip.add_theme_font_size_override("font_size", 24)
 	tip.add_theme_color_override("font_color", PVB_BLUE_SUB)
 	card.add_child(tip)
-	return [card, score, grid]
+	return [card, score, grid, name_lbl, tip]
 
 
 func _build_stake(parent: Control) -> void:
@@ -536,7 +623,7 @@ func _build_stake(parent: Control) -> void:
 	# Hidden OptionButton kept in sync for compatibility
 	_opp_option = OptionButton.new()
 	_opp_option.visible = false
-	for opp_name: String in OPPONENT_NAMES:
+	for opp_name: String in _rival_names:
 		_opp_option.add_item(opp_name)
 	_opp_option.item_selected.connect(_setup_standalone)
 	_stake_panel.add_child(_opp_option)
@@ -547,8 +634,8 @@ func _build_stake(parent: Control) -> void:
 	opp_row.add_theme_constant_override("separation", 10)
 	_stake_panel.add_child(opp_row)
 	_opp_pills.clear()
-	for i: int in range(OPPONENT_NAMES.size()):
-		var b: Button = _button(OPPONENT_NAMES[i], _setup_standalone.bind(i), Vector2(140, 42))
+	for i: int in range(_rival_names.size()):
+		var b: Button = _button(_rival_names[i], _setup_standalone.bind(i), Vector2(140, 42))
 		opp_row.add_child(b)
 		_opp_pills.append(b)
 
@@ -605,7 +692,7 @@ func _build_stake(parent: Control) -> void:
 	_opp_portrait.custom_minimum_size = Vector2(72, 72)
 	_opp_portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ov.add_child(_opp_portrait)
-	_card_label = _label("Buboy (newbie)", 28)
+	_card_label = _label("%s (newbie)" % _opp_name(), 28)
 	_card_label.add_theme_color_override("font_color", KantoTheme.ORANGE.darkened(0.3))
 	ov.add_child(_card_label)
 	_opp_bag_lbl = _label("Bag: 6 pogs", 28)
@@ -1044,7 +1131,43 @@ func _sound(id: StringName) -> void:
 
 
 func _opp_name() -> String:
-	return OPPONENT_NAMES[clampi(_opponent_index, 0, OPPONENT_NAMES.size() - 1)]
+	if _rival_names.size() != 3:
+		_rival_names = NamePool.rival_names()
+	return _rival_names[clampi(_opponent_index, 0, _rival_names.size() - 1)]
+
+
+func _refresh_opp_labels() -> void:
+	var rname: String = _opp_name()
+	if _title_label != null:
+		_title_label.text = "Pogs vs %s" % rname
+	if _tray_opp_name_label != null:
+		_tray_opp_name_label.text = rname
+		if _tray_opp_name_label.label_settings != null:
+			var f: Font = KantoTheme.font_ui()
+			var sz: int = 34
+			while f.get_string_size(rname, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > 134.0 and sz > 20:
+				sz -= 2
+			_tray_opp_name_label.label_settings.font_size = sz
+	if _tray_opp_tip_label != null:
+		_tray_opp_tip_label.text = "Don't let %s fill this up" % rname
+
+
+func _set_opp_status(txt: String) -> void:
+	if _buboy_status_label == null or _buboy_chip == null:
+		return
+	var f: Font = KantoTheme.font_ui()
+	var sz: int = 30
+	var tw: float = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	if tw > 420.0:
+		sz = 26
+		tw = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	_buboy_status_label.add_theme_font_size_override("font_size", sz)
+	_buboy_status_label.text = txt
+	var chip_w: float = maxf(316.0, tw + 48.0)
+	_buboy_chip.size.x = chip_w
+	_buboy_chip.position.x = 1472.0 - chip_w
+	_buboy_status_label.position.x = 20.0
+	_buboy_status_label.size.x = chip_w - 40.0
 
 
 func _clear(node: Node) -> void:
@@ -1273,12 +1396,12 @@ func _enter_stake_phase() -> void:
 	var lo: int = int(info.get("min_stake", 1))
 	var hi: int = int(info.get("max_stake", 3))
 	_opp_option.select(_opponent_index)
-	_title_label.text = "Pogs vs %s" % _opp_name()
+	_refresh_opp_labels()
 	_hint_label.text = _tr_cpp(String(info.get("challenge_splash", "Pick your bet, then press Enter.")))
-	var opp_key: StringName = StringName(_opp_name().to_lower())
+	var opp_key: StringName = RIVAL_PRESETS[clampi(_opponent_index, 0, RIVAL_PRESETS.size() - 1)]
 	if _opp_portrait != null:
 		_opp_portrait.texture = PixelSprites.character_frames(PixelSprites.preset_look(opp_key)).get_frame_texture(&"idle_down", 0)
-	_card_label.text = "%s (%s)" % [String(info.get("display_name", "Opponent")), String(info.get("template", ""))]
+	_card_label.text = "%s (%s)" % [_opp_name(), String(info.get("template", ""))]
 	var p_bag: int = int(info.get("player_bag_count", 0))
 	var o_bag: int = int(info.get("opponent_bag_count", 0))
 	if _you_bag_lbl != null:
@@ -1310,6 +1433,7 @@ func _sync_challenge_ui(err_msg: String = "") -> void:
 	var summary: Dictionary = _session.call("get_match_summary")
 	var p_won: PackedInt32Array = summary.get("player_won", PackedInt32Array())
 	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
+	_challenge_ui.set_rival_names(_rival_names)
 	_challenge_ui.update_state(
 		_opponent_index,
 		int(_stake_spin.value),
@@ -1347,7 +1471,12 @@ func _refresh_stake_chips() -> void:
 
 
 func _tr_cpp(s: String) -> String:
-	return String(CPP_TEXT_MAP.get(s, s))
+	var mapped: String = String(CPP_TEXT_MAP.get(s, s))
+	var rname: String = _opp_name()
+	for legacy: String in ["Buboy", "Tisoy", "Ineng"]:
+		if mapped.contains(legacy):
+			mapped = mapped.replace(legacy, rname)
+	return mapped
 
 
 func _on_confirm_stake_pressed() -> void:
@@ -1391,8 +1520,7 @@ func _enter_rps_phase() -> void:
 		_round_plate.visible = false
 	_buboy_dots = 3
 	_buboy_dot_timer = 0.0
-	if _buboy_status_label != null:
-		_buboy_status_label.text = "%s is picking..." % _opp_name()
+	_set_opp_status("%s is picking..." % _opp_name())
 	_set_hands_enabled(true)
 	_show_only_panel(_rps_panel)
 	_refresh_stack_display()
@@ -1431,8 +1559,7 @@ func _show_round_result_plate(p_idx: int, o_idx: int, outcome: int) -> void:
 		_hint_label.text = "Tie! Same hand!"
 	if _hint_sub_label != null:
 		_hint_sub_label.visible = false
-	if _buboy_status_label != null:
-		_buboy_status_label.text = "%s picked %s" % [_opp_name(), HAND_NAMES[o_idx]]
+	_set_opp_status("%s picked %s" % [_opp_name(), HAND_NAMES[o_idx]])
 	_round_plate.visible = true
 	await get_tree().process_frame
 	if is_instance_valid(_round_plate):
@@ -1466,8 +1593,7 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 		_hint_label.text = "Pick your hand!"
 		if _hint_sub_label != null:
 			_hint_sub_label.visible = true
-		if _buboy_status_label != null:
-			_buboy_status_label.text = "%s is picking..." % _opp_name()
+		_set_opp_status("%s is picking..." % _opp_name())
 		_set_hands_enabled(true)
 		if not _hand_buttons.is_empty():
 			_hand_buttons[p_idx].grab_focus()
@@ -1525,7 +1651,7 @@ func _process(delta: float) -> void:
 			_buboy_dot_timer = 0.0
 			_buboy_dots = (_buboy_dots % 3) + 1
 			var dots: String = ".".repeat(_buboy_dots)
-			_buboy_status_label.text = ("%s is picking%s" if _phase == Phase.BATO_BATO_PIK else "%s is aiming%s") % [_opp_name(), dots]
+			_set_opp_status(("%s is picking%s" if _phase == Phase.BATO_BATO_PIK else "%s is aiming%s") % [_opp_name(), dots])
 	if _phase == Phase.PLAYER_AIM:
 		_aim_t += delta * AIM_SPEED
 		var n: float = _norm(_aim_t)
@@ -1589,8 +1715,7 @@ func _enter_opponent_turn() -> void:
 	_slam_button.disabled = true
 	_buboy_dots = 3
 	_buboy_dot_timer = 0.0
-	if _buboy_status_label != null:
-		_buboy_status_label.text = "%s is aiming..." % _opp_name()
+	_set_opp_status("%s is aiming..." % _opp_name())
 	_show_only_panel(_slam_panel)
 	_layout_bars()
 	await get_tree().create_timer(OPPONENT_AIM_DELAY).timeout

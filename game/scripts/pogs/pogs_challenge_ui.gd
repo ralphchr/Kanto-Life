@@ -55,6 +55,8 @@ const RIVAL_THEMES: Array[Dictionary] = [
 	"frame": Color("9a5cc0"), "frame_hi": Color("c697e6"), "frame_sh": Color("653886"), "frame_fill": Color("f7eefb"), "name": Color("653886")},
 ]
 
+const RIVAL_PRESETS: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
+
 var _px_title: Font
 var _px_bold: Font
 var _px_semibold: Font
@@ -69,8 +71,9 @@ var _p_bag: int = 10
 var _o_bag: int = 6
 var _p_won: PackedInt32Array = PackedInt32Array()
 var _o_won: PackedInt32Array = PackedInt32Array()
-var _opp_name_str: String = "Buboy"
-var _opp_rank_str: String = "NEWBIE"
+var _rival_names: Array[String] = []
+var _opp_name_str: String = ""
+var _opp_rank_str: String = "Newbie"
 
 var _pog_tex: Array[ImageTexture] = []
 var _face_cache: Dictionary = {}
@@ -91,6 +94,15 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_load_fonts()
 	_build_pog_textures()
+	_rival_names = NamePool.rival_names()
+	_opp_name_str = _rival_names[0]
+
+
+func set_rival_names(names: Array[String]) -> void:
+	if names.size() == 3:
+		_rival_names = names.duplicate()
+		_opp_name_str = _rival_names[clampi(_opp_idx, 0, 2)]
+		queue_redraw()
 
 
 func _ready() -> void:
@@ -178,6 +190,10 @@ func update_state(opp_idx: int, stake_n: int, min_s: int, max_s: int,
 	_p_bag = p_bag
 	_o_bag = o_bag
 	_opp_name_str = opp_name
+	if _rival_names.size() != 3:
+		_rival_names = NamePool.rival_names()
+	if not opp_name.is_empty():
+		_rival_names[clampi(opp_idx, 0, 2)] = opp_name
 	_opp_rank_str = opp_rank.capitalize()
 	_p_won = p_won
 	_o_won = o_won
@@ -351,13 +367,28 @@ func _draw_outlined_text(font: Font, pos: Vector2, text: String, align: Horizont
 
 
 func _draw_title_ribbon() -> void:
-	var rib: Rect2 = Rect2(374, 24, 532, 66)
+	var s1: String = "Pogs "
+	var s2: String = "vs "
+	var s3: String = _opp_name_str
+	var title_sz: int = 46
+	var w1: float = _px_title.get_string_size(s1, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
+	var w2: float = _px_title.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
+	var w3: float = _px_title.get_string_size(s3, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
+	while (w1 + w2 + w3) > 470.0 and title_sz > 34:
+		title_sz -= 2
+		w1 = _px_title.get_string_size(s1, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
+		w2 = _px_title.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
+		w3 = _px_title.get_string_size(s3, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
+	var text_w: float = w1 + w2 + w3
+	var rib_w: float = clampf(maxf(532.0, text_w + 152.0), 532.0, 640.0)
+	var rib_x: float = 640.0 - rib_w * 0.5
+	var rib: Rect2 = Rect2(rib_x, 24, rib_w, 66)
 	# Left & right folded tails (#c25e2a)
 	var l_tail: PackedVector2Array = PackedVector2Array([
-		Vector2(326, 36), Vector2(378, 36), Vector2(378, 96), Vector2(326, 96), Vector2(344, 66)
+		Vector2(rib_x - 48.0, 36), Vector2(rib_x + 4.0, 36), Vector2(rib_x + 4.0, 96), Vector2(rib_x - 48.0, 96), Vector2(rib_x - 30.0, 66)
 	])
 	var r_tail: PackedVector2Array = PackedVector2Array([
-		Vector2(902, 36), Vector2(954, 36), Vector2(936, 66), Vector2(954, 96), Vector2(902, 96)
+		Vector2(rib.end.x - 4.0, 36), Vector2(rib.end.x + 48.0, 36), Vector2(rib.end.x + 30.0, 66), Vector2(rib.end.x + 48.0, 96), Vector2(rib.end.x - 4.0, 96)
 	])
 	draw_colored_polygon(l_tail, ORANGE_SH)
 	draw_polyline(l_tail + PackedVector2Array([l_tail[0]]), INK, 3.0)
@@ -367,21 +398,15 @@ func _draw_title_ribbon() -> void:
 	_draw_depth_box(rib, ORANGE, ORANGE_HI, ORANGE_SH, 4, 7)
 
 	# Tilted pogs on both sides (-12 deg and +12 deg)
-	_draw_tilted_pog(Vector2(422, 57), deg_to_rad(-12.0), 3.0, 0)
-	_draw_tilted_pog(Vector2(858, 57), deg_to_rad(12.0), 3.0, 1)
+	_draw_tilted_pog(Vector2(rib.position.x + 46.0, 57), deg_to_rad(-12.0), 3.0, 0)
+	_draw_tilted_pog(Vector2(rib.end.x - 46.0, 57), deg_to_rad(12.0), 3.0, 1)
 
-	# "Pogs vs Buboy" with gold "vs", 3px ink outline, 7px drop shadow
-	var title_y: float = 72.0
-	var s1: String = "Pogs "
-	var s2: String = "vs "
-	var s3: String = _opp_name_str
-	var w1: float = _px_title.get_string_size(s1, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
-	var w2: float = _px_title.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
-	var w3: float = _px_title.get_string_size(s3, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x
-	var tx: float = 640.0 - (w1 + w2 + w3) * 0.5
-	_draw_outlined_text(_px_title, Vector2(tx, title_y), s1, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, CREAM, 3, 5)
-	_draw_outlined_text(_px_title, Vector2(tx + w1, title_y), s2, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, GOLD, 3, 5)
-	_draw_outlined_text(_px_title, Vector2(tx + w1 + w2, title_y), s3, HORIZONTAL_ALIGNMENT_LEFT, -1, 46, CREAM, 3, 5)
+	# "Pogs vs <name>" with gold "vs", 3px ink outline, drop shadow
+	var title_y: float = 72.0 - float(46 - title_sz) * 0.25
+	var tx: float = 640.0 - text_w * 0.5
+	_draw_outlined_text(_px_title, Vector2(tx, title_y), s1, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz, CREAM, 3, 5)
+	_draw_outlined_text(_px_title, Vector2(tx + w1, title_y), s2, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz, GOLD, 3, 5)
+	_draw_outlined_text(_px_title, Vector2(tx + w1 + w2, title_y), s3, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz, CREAM, 3, 5)
 
 
 func _draw_tilted_pog(center: Vector2, angle: float, sc: float, idx: int) -> void:
@@ -404,14 +429,21 @@ func _draw_board(rect: Rect2, is_you: bool, score: int, won_ids: PackedInt32Arra
 		draw_rect(Rect2(np, Vector2(4, 4)), INK)
 		draw_rect(Rect2(np + Vector2(1, 1), Vector2(2, 2)), WOOD_HI)
 
-	# Header bar (You / rival name Bold 33/1.5=22, white, outline + ink shadow; Score Bold 42/1.5=28)
+	# Header bar (You / rival name Bold white + ink outline/shadow; dynamic size so long names never collide with score)
 	var hdr: Rect2 = Rect2(rect.position.x + 14, rect.position.y + 18, rect.size.x - 28, 42)
 	var h_col: Color = TEAL if is_you else ORANGE
 	var h_hi: Color = TEAL_HI if is_you else ORANGE_HI
 	var h_sh: Color = TEAL_SH if is_you else ORANGE_SH
 	_draw_depth_box(hdr, h_col, h_hi, h_sh, 3, 4)
-	_draw_outlined_text(_px_bold, Vector2(hdr.position.x + 10, hdr.position.y + 29), "You" if is_you else _opp_name_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE, 3, 2)
-	_draw_outlined_text(_px_bold, Vector2(hdr.position.x, hdr.position.y + 31), str(score), HORIZONTAL_ALIGNMENT_RIGHT, hdr.size.x - 10, 28, Color.WHITE, 3, 2)
+	var hdr_name: String = "You" if is_you else _opp_name_str
+	var score_str: String = str(score)
+	var score_w: float = _px_bold.get_string_size(score_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var max_name_w: float = hdr.size.x - score_w - 30.0
+	var hdr_sz: int = 22
+	while _px_bold.get_string_size(hdr_name, HORIZONTAL_ALIGNMENT_LEFT, -1, hdr_sz).x > max_name_w and hdr_sz > 14:
+		hdr_sz -= 1
+	_draw_outlined_text(_px_bold, Vector2(hdr.position.x + 10, hdr.position.y + 29), hdr_name, HORIZONTAL_ALIGNMENT_LEFT, -1, hdr_sz, Color.WHITE, 3, 2)
+	_draw_outlined_text(_px_bold, Vector2(hdr.position.x, hdr.position.y + 31), score_str, HORIZONTAL_ALIGNMENT_RIGHT, hdr.size.x - 10, 28, Color.WHITE, 3, 2)
 
 	# "Pogs won" (SemiBold 26/1.5=17, #3d2a18)
 	draw_string(_px_semibold, Vector2(rect.position.x, rect.position.y + 82), "Pogs won", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, Color("3d2a18"))
@@ -445,29 +477,45 @@ func _draw_board(rect: Rect2, is_you: bool, score: int, won_ids: PackedInt32Arra
 		draw_rect(Rect2(dx, div_y, 5, 2), Color("7a4a24"))
 	var hint: String = "Win a round to\nstart your stack" if is_you else ("Don't let %s\nfill this up" % _opp_name_str)
 	var lines: PackedStringArray = hint.split("\n")
-	draw_string(_px_semibold, Vector2(rect.position.x, div_y + 24), lines[0], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, Color("3d2a18"))
+	var hint_sz: int = 18
+	for line_txt: String in lines:
+		while _px_semibold.get_string_size(line_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, hint_sz).x > rect.size.x - 20.0 and hint_sz > 13:
+			hint_sz -= 1
+	draw_string(_px_semibold, Vector2(rect.position.x, div_y + 24), lines[0], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, hint_sz, Color("3d2a18"))
 	if lines.size() > 1:
-		draw_string(_px_semibold, Vector2(rect.position.x, div_y + 44), lines[1], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, Color("3d2a18"))
+		draw_string(_px_semibold, Vector2(rect.position.x, div_y + 44), lines[1], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, hint_sz, Color("3d2a18"))
 
 
 func _draw_rival_tabs() -> void:
 	draw_string(_px_semibold, Vector2(268, 111), "Choose your rival", HORIZONTAL_ALIGNMENT_CENTER, 744, 22, INK)
-	var names: Array[String] = ["Buboy", "Tisoy", "Ineng"]
+	var names: Array[String] = _rival_names if _rival_names.size() == 3 else NamePool.rival_names()
 	var ranks: Array[String] = ["Newbie", "Steady", "Sharp"]
-	var presets: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
 	var pad: float = 9.0
 	var face_w: float = 40.0
 	var face_h: float = 40.0
 	var tab_h: float = face_h + pad * 2.0
 	var gap: float = 14.0
+	var name_sz: int = 24
+	var rank_sz: int = 18
 	var widths: Array[float] = []
-	var total_w: float = gap * 2.0
-	for i: int in range(3):
-		var nw: float = _px_semibold.get_string_size(names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-		var rw: float = 3.0 * 13.0 + 4.0 + _px_med.get_string_size(ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		var w: float = pad * 2.0 + face_w + 14.0 + maxf(nw, rw)
-		widths.append(w)
-		total_w += w
+	var total_w: float = 0.0
+	for _attempt: int in range(6):
+		widths.clear()
+		total_w = gap * 2.0
+		for i: int in range(3):
+			var nw: float = _px_semibold.get_string_size(names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz).x
+			var rw: float = 3.0 * 13.0 + 4.0 + _px_med.get_string_size(ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, rank_sz).x
+			var w: float = pad * 2.0 + face_w + 20.0 + maxf(nw, rw)
+			widths.append(w)
+			total_w += w
+		if total_w <= 748.0:
+			break
+		if gap > 10.0:
+			gap = 10.0
+		elif name_sz > 18:
+			name_sz -= 2
+		else:
+			rank_sz = maxi(15, rank_sz - 1)
 	var cur_x: float = 640.0 - total_w * 0.5
 	_tab_rects.clear()
 	for i: int in range(3):
@@ -487,12 +535,12 @@ func _draw_rival_tabs() -> void:
 		var f_rect: Rect2 = Rect2(r.position.x + pad, r.position.y + pad, face_w, face_h)
 		draw_rect(f_rect, th["sky"])
 		draw_rect(f_rect, INK, false, 2.0)
-		draw_texture_rect(_char_face_tex(presets[i]), Rect2(f_rect.position + Vector2(3, 3), Vector2(face_w - 6, face_h - 6)), false)
+		draw_texture_rect(_char_face_tex(RIVAL_PRESETS[i]), Rect2(f_rect.position + Vector2(3, 3), Vector2(face_w - 6, face_h - 6)), false)
 		var text_x: float = f_rect.end.x + 10.0
 		if sel:
-			_draw_outlined_text(_px_semibold, Vector2(text_x, r.position.y + pad + 16), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE, 3, 2)
+			_draw_outlined_text(_px_semibold, Vector2(text_x, r.position.y + pad + 16), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz, Color.WHITE, 3, 2)
 		else:
-			draw_string(_px_semibold, Vector2(text_x, r.position.y + pad + 16), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
+			draw_string(_px_semibold, Vector2(text_x, r.position.y + pad + 16), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz, INK)
 		for p: int in range(3):
 			var px: float = text_x + float(p) * 13.0
 			var py: float = r.position.y + pad + 22
@@ -500,9 +548,9 @@ func _draw_rival_tabs() -> void:
 			draw_rect(Rect2(px, py, 11, 11), pcol)
 			draw_rect(Rect2(px, py, 11, 11), INK, false, 1.5)
 		if sel:
-			_draw_outlined_text(_px_med, Vector2(text_x + 43.0, r.position.y + pad + 35), ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE, 2, 1)
+			_draw_outlined_text(_px_med, Vector2(text_x + 43.0, r.position.y + pad + 35), ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, rank_sz, Color.WHITE, 2, 1)
 		else:
-			draw_string(_px_med, Vector2(text_x + 43.0, r.position.y + pad + 35), ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, INK)
+			draw_string(_px_med, Vector2(text_x + 43.0, r.position.y + pad + 35), ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, rank_sz, INK)
 
 
 func _draw_arena() -> void:
@@ -512,7 +560,7 @@ func _draw_arena() -> void:
 
 	# Right fighter card: OPPONENT (250x226)
 	var right_card: Rect2 = Rect2(714, 206, 250, 226)
-	var opp_preset: StringName = StringName(_opp_name_str.to_lower())
+	var opp_preset: StringName = RIVAL_PRESETS[clampi(_opp_idx, 0, RIVAL_PRESETS.size() - 1)]
 	_draw_fighter_card(right_card, false, opp_preset, _opp_name_str, _opp_rank_str, _o_bag)
 
 	# VS 16-point starburst + BETS pill
@@ -588,14 +636,23 @@ func _draw_fighter_card(rect: Rect2, is_player: bool, preset: StringName, cname:
 	if rank_badge.is_empty():
 		draw_string(_px_semibold, Vector2(rect.position.x, name_y), cname, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 28, name_col)
 	else:
-		var nw: float = _px_semibold.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
-		var rw: float = _px_med.get_string_size(rank_badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 14.0
+		var name_sz: int = 28
+		var rank_sz: int = 18
+		var nw: float = _px_semibold.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz).x
+		var rw: float = _px_med.get_string_size(rank_badge, HORIZONTAL_ALIGNMENT_LEFT, -1, rank_sz).x + 14.0
+		var max_row_w: float = rect.size.x - 20.0
+		while (nw + 8.0 + rw) > max_row_w and name_sz > 18:
+			name_sz -= 2
+			nw = _px_semibold.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz).x
+		if (nw + 8.0 + rw) > max_row_w:
+			rank_sz = 16
+			rw = _px_med.get_string_size(rank_badge, HORIZONTAL_ALIGNMENT_LEFT, -1, rank_sz).x + 12.0
 		var bx: float = rect.position.x + (rect.size.x - (nw + 8.0 + rw)) * 0.5
-		draw_string(_px_semibold, Vector2(bx, name_y), cname, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, name_col)
+		draw_string(_px_semibold, Vector2(bx, name_y), cname, HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz, name_col)
 		var br: Rect2 = Rect2(bx + nw + 8, name_y - 20, rw, 24)
 		draw_rect(br, CREAM)
 		draw_rect(br, name_col, false, 2.0)
-		draw_string(_px_med, Vector2(br.position.x, br.position.y + 18), rank_badge, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, 18, INK)
+		draw_string(_px_med, Vector2(br.position.x, br.position.y + 18), rank_badge, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, rank_sz, INK)
 
 	# Bag row: pog icons + "Pogs: N"
 	var bag_y: float = name_y + 30.0

@@ -136,7 +136,7 @@ func _spot_x(spots: Node, id: StringName) -> float:
 	return 0.0
 
 
-## Two kids playing piko on the chalk grid and two playing teks by the sidewalk.
+## Two kids playing piko on the chalk grid and two hanging out by the sidewalk.
 func _ambient_kids() -> void:
 	var group: Node3D = Node3D.new()
 	group.name = "AmbientKids"
@@ -144,7 +144,7 @@ func _ambient_kids() -> void:
 	var hop: PackedVector3Array = PackedVector3Array([Vector3(-12.09, 0.0, 2.03), Vector3(-8.97, 0.0, 2.03)])
 	_kid(group, AmbientKid.Act.HOP, hop, 0, 0.0)
 	_kid(group, AmbientKid.Act.WAIT, PackedVector3Array([Vector3(-12.9, 0.0, 2.5)]), 1, 0.0)
-	_kid(group, AmbientKid.Act.CROUCH, PackedVector3Array([Vector3(6.7, StreetKit.SIDEWALK_TOP, -2.2)]), 2, 0.0, PixelTextures.teks_card())
+	_kid(group, AmbientKid.Act.WAIT, PackedVector3Array([Vector3(6.7, StreetKit.SIDEWALK_TOP, -2.2)]), 2, 0.0)
 	_kid(group, AmbientKid.Act.WAIT, PackedVector3Array([Vector3(8.3, StreetKit.SIDEWALK_TOP, -2.25)]), 3, 0.0)
 
 

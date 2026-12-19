@@ -29,7 +29,7 @@ const SCHEDULES: Array[Dictionary] = [
 		"speed": 1.4,
 		"home": Vector3(-14.0, 0.0, -2.1),
 		"shelter": Vector3(2.8, 0.0, -1.9),
-		"lines": ["Careful, Buboy is looking for you.", "Need a ride later?", "Sure is warm out today."],
+		"lines": ["Careful, {rival} is looking for you.", "Need a ride later?", "Sure is warm out today."],
 		"schedule": [
 			{"from": 0.0, "to": 0.45, "waypoints": [Vector3(2.2, 0.0, -1.6), Vector3(-1.5, 0.0, -1.6)], "idle": &"wave", "pause": 3.2},
 			{"from": 0.45, "to": 1.0, "waypoints": [Vector3(3.0, 0.0, -1.7), Vector3(4.5, 0.0, -1.7)], "idle": &"look", "pause": 3.5},
@@ -100,8 +100,17 @@ var _npcs: Array[RoutineNpc] = []
 
 func _ready() -> void:
 	for cfg: Dictionary in SCHEDULES:
+		var entry: Dictionary = cfg.duplicate(true)
+		var raw_lines: Array = entry.get("lines", [])
+		var resolved_lines: Array = []
+		for line: Variant in raw_lines:
+			var text: String = String(line)
+			if text.contains("{rival}"):
+				text = text.replace("{rival}", NamePool.pick_one())
+			resolved_lines.append(text)
+		entry["lines"] = resolved_lines
 		var npc: RoutineNpc = RoutineNpc.new()
-		npc.setup(cfg, STREET_BOUNDS)
+		npc.setup(entry, STREET_BOUNDS)
 		add_child(npc)
 		_npcs.append(npc)
 
