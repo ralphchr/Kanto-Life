@@ -114,14 +114,21 @@ func _ready() -> void:
 
 	# Prev / Dots / Page text / Next / Back
 	_prev_btn = _make_nav_btn("prev", 244, 871, 202, 105, func() -> void: _change_page(-1))
-	_next_btn = _make_nav_btn("next", 779, 871, 203, 105, func() -> void: _change_page(1))
+	_next_btn = _make_nav_btn("next", 860, 871, 203, 105, func() -> void: _change_page(1))
+
+	var pager_box := HBoxContainer.new()
+	pager_box.position = Vector2(446, 898)
+	pager_box.size = Vector2(414, 44)
+	pager_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	pager_box.add_theme_constant_override("separation", 30)
+	pager_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(pager_box)
 
 	var dots_box := HBoxContainer.new()
-	dots_box.position = Vector2(462, 909)
-	dots_box.size = Vector2(153, 21)
+	dots_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dots_box.add_theme_constant_override("separation", 12)
 	dots_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dots_box)
+	pager_box.add_child(dots_box)
 	for _i: int in range(TOTAL_PAGES):
 		var d := TextureRect.new()
 		d.texture = _dot_off_tex
@@ -130,10 +137,11 @@ func _ready() -> void:
 		_dots.append(d)
 
 	_page_label = _make_plain_label("Page 1 / 5", _font_semibold, 30, COL_BLUE)
-	_page_label.position = Vector2(642, 903)
-	_page_label.size = Vector2(128, 33)
+	_page_label.custom_minimum_size = Vector2(156, 38)
+	_page_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_page_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_page_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	add_child(_page_label)
+	pager_box.add_child(_page_label)
 
 	# Back button (rect 1395, 879 -> texture at rect - (11, 12))
 	_back_btn = TextureButton.new()

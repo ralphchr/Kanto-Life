@@ -95,7 +95,8 @@ func _update_player_marker() -> void:
 	var px: float = roundf(MAP_AREA.position.x + nx * MAP_AREA.size.x - 40.0)
 	var py: float = roundf(MAP_AREA.position.y + nz * MAP_AREA.size.y - 42.0)
 	_pin_you.position = Vector2(px, py)
-	_tag_you.position = Vector2(px + 40.0 - _tag_you.size.x / 2.0, py + 75.0)
+	_tag_you.size = _tag_you.get_combined_minimum_size()
+	_tag_you.position = Vector2(roundf(px + 40.0 - _tag_you.size.x * 0.5), py + 75.0)
 
 
 func _add_picture(texture: Texture2D, x: int, y: int) -> TextureRect:
@@ -142,14 +143,16 @@ func _add_title(text: String) -> void:
 func _make_you_tag() -> Label:
 	var label := Label.new()
 	label.text = "You are here"
-	label.add_theme_font_override("font", KantoTheme.font_bold())
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", KantoTheme.font_ui())
 	label.add_theme_font_size_override("font_size", 28)
 	label.add_theme_color_override("font_color", XmasArt.INK)
 	label.add_theme_stylebox_override("normal", KantoTheme.box(XmasArt.GOLD, 2, 6))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
 	label.size = label.get_combined_minimum_size()
-	label.position = Vector2(1002.0 - label.size.x / 2.0, 565.0)
+	label.position = Vector2(roundf(1002.0 - label.size.x * 0.5), 565.0)
 	return label
 
 
