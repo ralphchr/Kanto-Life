@@ -30,13 +30,15 @@ func _ready() -> void:
 	_view.connect("slot_pressed", _on_slot_pressed)
 	_view.connect("again_pressed", _on_again_pressed)
 	_view.connect("leave_pressed", _on_leave_pressed)
+	_view.connect("help_pressed", _on_help_pressed)
 	_input_blocker = Control.new()
 	_input_blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_input_blocker.mouse_filter = Control.MOUSE_FILTER_STOP
 	_input_blocker.visible = false
 	add_child(_input_blocker)
 	_setup_session()
-	TutorialOverlay.attach(self, &"bunot", 250.0)  # "How to play" button + first-visit card
+	if TutorialTexts.has_game(&"bunot") and not UiSettings.tutorial_seen(&"bunot"):
+		TutorialOverlay.open_for(self, &"bunot")
 
 
 func _set_busy(value: bool) -> void:
@@ -106,5 +108,15 @@ func _on_leave_pressed() -> void:
 	if _busy or _closing:
 		return
 	leave_immediately()
+
+
+func _on_help_pressed() -> void:
+	if _busy or _closing:
+		return
+	if not TutorialTexts.has_game(&"bunot"):
+		return
+	if not get_tree().get_nodes_in_group(TutorialOverlay.GROUP).is_empty():
+		return
+	TutorialOverlay.open_for(self, &"bunot")
 
 

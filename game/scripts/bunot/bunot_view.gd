@@ -1,11 +1,12 @@
 extends Control
 ## Bunot-Bunot screen, VISUAL ONLY. No rules, no state: the backend pushes plain values in
-## (set_pesos, set_prize_list, set_slots, play_reveal, ...) and listens to the three signals.
-## Layout is a fixed 1280x720 stage that is scaled to fit the window; board art is shown at 2x.
+## (set_pesos, set_prize_list, set_slots, play_reveal, ...) and listens to its signals.
+## Layout is a fixed 1280x720 stage scaled to fit the window (board art at 2x) with an unscaled 1080p top bar.
 
 signal slot_pressed(index: int)
 signal leave_pressed
 signal again_pressed
+signal help_pressed
 
 const ART := preload("res://scripts/art/bunot_art.gd")
 const STAGE_SIZE: Vector2 = Vector2(1280, 720)
@@ -15,10 +16,48 @@ const SLOT_PX: Vector2 = Vector2(64, 64)
 const CARD_POS: Vector2 = Vector2(100, 228)
 const CARD_SIZE: Vector2 = Vector2(600, 440)
 
+const TEX_PANEL_CREAM: Texture2D = preload("res://ui/kanto_pvb_flow/draw_top_bar/panel_cream_9slice.png")
+const TEX_TICKET_GOLD: Texture2D = preload("res://ui/kanto_pvb_flow/draw_top_bar/ticket_gold_9slice.png")
+const TEX_TICKET_DIVIDER: Texture2D = preload("res://ui/kanto_pvb_flow/draw_top_bar/ticket_divider.png")
+const TEX_ICON_COIN: Texture2D = preload("res://ui/kanto_pvb_flow/shared/icon_coin_44.png")
+const TEX_KEY_HELP: Texture2D = preload("res://ui/kanto_pvb_flow/shared/key_help.png")
+const TEX_KEY_ESC: Texture2D = preload("res://ui/kanto_pvb_flow/shared/key_esc.png")
+const TEX_BTN_CREAM_NORMAL: Texture2D = preload("res://ui/kanto_pvb_flow/shared/btn_cream_9slice_normal.png")
+const TEX_BTN_CREAM_HOVER: Texture2D = preload("res://ui/kanto_pvb_flow/shared/btn_cream_9slice_hover.png")
+const TEX_BTN_CREAM_PRESSED: Texture2D = preload("res://ui/kanto_pvb_flow/shared/btn_cream_9slice_pressed.png")
+const TEX_BTN_RED_NORMAL: Texture2D = preload("res://ui/kanto_pvb_flow/shared/btn_red_9slice_normal.png")
+const TEX_BTN_RED_HOVER: Texture2D = preload("res://ui/kanto_pvb_flow/shared/btn_red_9slice_hover.png")
+const TEX_BTN_RED_PRESSED: Texture2D = preload("res://ui/kanto_pvb_flow/shared/btn_red_9slice_pressed.png")
+
+const SLICE_GROW_L: int = 11
+const SLICE_GROW_T: int = 11
+const SLICE_GROW_R: int = 11
+const SLICE_GROW_B: int = 19
+const SLICE_PATCH_L: int = 18
+const SLICE_PATCH_T: int = 24
+const SLICE_PATCH_R: int = 18
+const SLICE_PATCH_B: int = 36
+
+const COINS_BOX_X: int = 48
+const COINS_BOX_Y: int = 42
+const COINS_MIN_W: int = 201
+const COINS_BOX_H: int = 96
+const COINS_PRICE_GAP: int = 33
+const PRICE_BOX_W: int = 379
+const PRICE_BOX_H: int = 96
+const TOP_INK: Color = Color("2b1d14")
+const TOP_SUB_INK: Color = Color("5a3d22")
+
 ## Optional hook for sound: set to a Callable taking a sound id (StringName), e.g. &"bunot_unfold".
 var sound_cue: Callable = Callable()
 
 var _stage: Control
+var _top_bar: Control
+var _overlay_stage: Control
+var _coins_bg: NinePatchRect
+var _price_root: Control
+var _help_btn: BaseButton
+var _top_leave_btn: BaseButton
 var _slots: Array[TextureButton] = []
 var _slot_removed: Array[bool] = []
 var _pesos_label: Label
@@ -56,10 +95,14 @@ func _ready() -> void:
 	add_child(_stage)
 	_stage.add_child(_tex_rect(ART.board_background(), STAGE_SIZE))
 	_build_slots()
-	_build_header()
 	_build_side_panel()
 	_build_hint()
 	_build_hand()
+	_build_top_bar()
+	_overlay_stage = Control.new()
+	_overlay_stage.size = STAGE_SIZE
+	_overlay_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_overlay_stage)
 	_build_toast()
 	_build_reveal()
 	_build_ribbon()
@@ -72,7 +115,9 @@ func _ready() -> void:
 # ---------------------------------------------------------------- public display API
 
 func set_pesos(n: int) -> void:
-	_pesos_label.text = "₱%d" % n
+	var amount_text: String = "%d" % n
+	_pesos_label.text = amount_text
+	_layout_coins_panel(amount_text)
 
 
 ## entries: Array of {prize_id: StringName, name: String, remaining: int}
@@ -236,50 +281,187 @@ func _build_slots() -> void:
 		_slot_removed.append(false)
 
 
-func _build_header() -> void:
-	var pesos: PanelContainer = PanelContainer.new()
-	pesos.theme_type_variation = &"Dark"
-	pesos.position = Vector2(18, 6)
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.add_child(PixelIcons.rect("peso", 1))
+func _build_top_bar() -> void:
+	_top_bar = Control.new()
+	_top_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_top_bar)
+
+	# 1) Coins panel
+	_coins_bg = _make_nine_patch(TEX_PANEL_CREAM, Rect2i(COINS_BOX_X, COINS_BOX_Y, COINS_MIN_W, COINS_BOX_H))
+	_top_bar.add_child(_coins_bg)
+	_top_bar.add_child(_native_icon(TEX_ICON_COIN, Vector2(78, 68)))
+	var coins_title: Label = Label.new()
+	coins_title.text = "Coins"
+	coins_title.position = Vector2(140, 49)
+	coins_title.add_theme_font_override("font", KantoTheme.font_ui_semibold())
+	coins_title.add_theme_font_size_override("font_size", 27)
+	coins_title.add_theme_color_override("font_color", TOP_SUB_INK)
+	coins_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_bar.add_child(coins_title)
 	_pesos_label = Label.new()
-	_pesos_label.text = "₱0"
-	_pesos_label.theme_type_variation = &"OnDark"
-	_pesos_label.add_theme_font_size_override("font_size", 40)
-	_pesos_label.custom_minimum_size = Vector2(110, 0)
-	row.add_child(_pesos_label)
-	pesos.add_child(row)
-	_stage.add_child(pesos)
-	var price: PanelContainer = PanelContainer.new()
-	price.theme_type_variation = &"Dark"
-	price.position = Vector2(470, 6)
-	var prow: HBoxContainer = HBoxContainer.new()
-	prow.add_theme_constant_override("separation", 10)
-	prow.add_child(_tex_rect(ART.ticket_p5(), Vector2(96, 48)))
-	var plabel: Label = Label.new()
-	plabel.text = "per draw"
-	plabel.theme_type_variation = &"OnDark"
-	plabel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	prow.add_child(plabel)
-	price.add_child(prow)
-	_stage.add_child(price)
-	var leave: Button = Button.new()
-	leave.theme_type_variation = &"TealButton"
-	leave.text = "Leave"
-	leave.icon = PixelIcons.icon("leave", 1)
-	leave.position = Vector2(1120, 8)
-	leave.custom_minimum_size = Vector2(142, 52)
-	leave.pressed.connect(func() -> void: leave_pressed.emit())
-	_stage.add_child(leave)
+	_pesos_label.text = "0"
+	_pesos_label.position = Vector2(140, 73)
+	_pesos_label.add_theme_font_override("font", KantoTheme.font_ui())
+	_pesos_label.add_theme_font_size_override("font_size", 51)
+	_pesos_label.add_theme_color_override("font_color", TOP_INK)
+	_pesos_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_bar.add_child(_pesos_label)
+
+	# 2) Price ticket
+	_price_root = Control.new()
+	_price_root.position = Vector2(COINS_BOX_X + COINS_MIN_W + COINS_PRICE_GAP, COINS_BOX_Y)
+	_price_root.size = Vector2(PRICE_BOX_W, PRICE_BOX_H)
+	_price_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_bar.add_child(_price_root)
+	_price_root.add_child(_make_nine_patch(TEX_TICKET_GOLD, Rect2i(0, 0, PRICE_BOX_W, PRICE_BOX_H)))
+	_price_root.add_child(_native_icon(TEX_ICON_COIN, Vector2(45, 26)))
+	var price_num: Label = Label.new()
+	price_num.text = "5"
+	price_num.position = Vector2(107, 21)
+	price_num.add_theme_font_override("font", KantoTheme.font_ui())
+	price_num.add_theme_font_size_override("font_size", 45)
+	price_num.add_theme_color_override("font_color", TOP_INK)
+	price_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_price_root.add_child(price_num)
+	_price_root.add_child(_native_icon(TEX_TICKET_DIVIDER, Vector2(158, 18)))
+	var per_draw: Label = Label.new()
+	per_draw.text = "per draw"
+	per_draw.position = Vector2(184, 18)
+	per_draw.size = Vector2(PRICE_BOX_W - 184, 60)
+	per_draw.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	per_draw.add_theme_font_override("font", KantoTheme.font_ui_semibold())
+	per_draw.add_theme_font_size_override("font_size", 33)
+	per_draw.add_theme_color_override("font_color", TOP_INK)
+	per_draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_price_root.add_child(per_draw)
+
+	# 3) "How to play" button
+	_help_btn = _build_top_button(
+		Rect2i(1215, 47, 352, 87),
+		TEX_BTN_CREAM_NORMAL, TEX_BTN_CREAM_HOVER, TEX_BTN_CREAM_PRESSED,
+		TEX_KEY_HELP, Vector2(45, 24), "How to play", false
+	)
+	_help_btn.pressed.connect(func() -> void: help_pressed.emit())
+	_top_bar.add_child(_help_btn)
+
+	# 4) "Leave" button
+	_top_leave_btn = _build_top_button(
+		Rect2i(1599, 47, 273, 87),
+		TEX_BTN_RED_NORMAL, TEX_BTN_RED_HOVER, TEX_BTN_RED_PRESSED,
+		TEX_KEY_ESC, Vector2(45, 24), "Leave", true
+	)
+	_top_leave_btn.pressed.connect(func() -> void: leave_pressed.emit())
+	_top_bar.add_child(_top_leave_btn)
+
+
+func _layout_coins_panel(amount_text: String) -> void:
+	if _coins_bg == null or _price_root == null:
+		return
+	var amount_w: float = KantoTheme.font_ui().get_string_size(amount_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 51).x
+	var box_w: int = maxi(COINS_MIN_W, int(round(amount_w + 131.0)))
+	_coins_bg.size = Vector2(box_w + SLICE_GROW_L + SLICE_GROW_R, COINS_BOX_H + SLICE_GROW_T + SLICE_GROW_B)
+	_price_root.position = Vector2(COINS_BOX_X + box_w + COINS_PRICE_GAP, COINS_BOX_Y)
+
+
+func _make_nine_patch(tex: Texture2D, box: Rect2i) -> NinePatchRect:
+	var np: NinePatchRect = NinePatchRect.new()
+	np.texture = tex
+	np.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	np.draw_center = true
+	np.patch_margin_left = SLICE_PATCH_L
+	np.patch_margin_top = SLICE_PATCH_T
+	np.patch_margin_right = SLICE_PATCH_R
+	np.patch_margin_bottom = SLICE_PATCH_B
+	np.position = Vector2(box.position.x - SLICE_GROW_L, box.position.y - SLICE_GROW_T)
+	np.size = Vector2(box.size.x + SLICE_GROW_L + SLICE_GROW_R, box.size.y + SLICE_GROW_T + SLICE_GROW_B)
+	np.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return np
+
+
+func _native_icon(tex: Texture2D, pos: Vector2) -> TextureRect:
+	var r: TextureRect = TextureRect.new()
+	r.texture = tex
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.stretch_mode = TextureRect.STRETCH_KEEP
+	r.position = pos
+	r.size = tex.get_size()
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+
+func _build_top_button(
+	box: Rect2i,
+	tex_normal: Texture2D,
+	tex_hover: Texture2D,
+	tex_pressed: Texture2D,
+	key_tex: Texture2D,
+	key_local_pos: Vector2,
+	label_text: String,
+	white_outlined: bool
+) -> BaseButton:
+	var btn: BaseButton = BaseButton.new()
+	btn.position = Vector2(box.position)
+	btn.size = Vector2(box.size)
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var bg: NinePatchRect = _make_nine_patch(tex_normal, Rect2i(Vector2i.ZERO, box.size))
+	btn.add_child(bg)
+	var content: Control = Control.new()
+	content.position = Vector2.ZERO
+	content.size = Vector2(box.size)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(content)
+	content.add_child(_native_icon(key_tex, key_local_pos))
+	var lbl: Label = Label.new()
+	lbl.text = label_text
+	var text_x: float = key_local_pos.x + key_tex.get_size().x + 18.0
+	lbl.position = Vector2(text_x, 0.0)
+	lbl.size = Vector2(float(box.size.x) - text_x, float(box.size.y))
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_override("font", KantoTheme.font_ui())
+	lbl.add_theme_font_size_override("font_size", 36)
+	if white_outlined:
+		lbl.add_theme_color_override("font_color", Color.WHITE)
+		lbl.add_theme_color_override("font_outline_color", TOP_INK)
+		lbl.add_theme_constant_override("outline_size", 6)
+		lbl.add_theme_color_override("font_shadow_color", TOP_INK)
+		lbl.add_theme_constant_override("shadow_offset_x", 0)
+		lbl.add_theme_constant_override("shadow_offset_y", 6)
+		lbl.add_theme_constant_override("shadow_outline_size", 6)
+	else:
+		lbl.add_theme_color_override("font_color", TOP_INK)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(lbl)
+	var sync_visual := func() -> void:
+		var mode: BaseButton.DrawMode = btn.get_draw_mode()
+		if mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED:
+			bg.texture = tex_pressed
+			content.position.y = 4.0
+		elif mode == BaseButton.DRAW_HOVER or btn.has_focus():
+			bg.texture = tex_hover
+			content.position.y = 0.0
+		else:
+			bg.texture = tex_normal
+			content.position.y = 0.0
+	btn.draw.connect(sync_visual)
+	btn.mouse_entered.connect(sync_visual)
+	btn.mouse_exited.connect(sync_visual)
+	btn.focus_entered.connect(sync_visual)
+	btn.focus_exited.connect(sync_visual)
+	btn.button_down.connect(sync_visual)
+	btn.button_up.connect(sync_visual)
+	return btn
 
 
 func _build_side_panel() -> void:
 	var panel: PanelContainer = PanelContainer.new()
-	panel.position = Vector2(796, 92)
+	panel.position = Vector2(796, 106)
 	_stage.add_child(panel)
 	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 4)
 	panel.add_child(col)
 	var title: Label = Label.new()
 	title.text = "PRIZES"
@@ -287,7 +469,7 @@ func _build_side_panel() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
 	_prize_box = VBoxContainer.new()
-	_prize_box.add_theme_constant_override("separation", 4)
+	_prize_box.add_theme_constant_override("separation", 3)
 	_prize_box.custom_minimum_size = Vector2(440, 0)
 	col.add_child(_prize_box)
 
@@ -300,7 +482,7 @@ func _build_hint() -> void:
 	var col: VBoxContainer = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	var hint: Label = Label.new()
-	hint.text = "Pick a slip and click to draw! (₱5)"
+	hint.text = "Pick a slip and click to draw!"
 	hint.theme_type_variation = &"Hint"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(hint)
@@ -327,7 +509,7 @@ func _build_toast() -> void:
 	_toast.add_child(_toast_label)
 	_toast.visible = false
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stage.add_child(_toast)
+	_overlay_stage.add_child(_toast)
 
 
 func _build_reveal() -> void:
@@ -335,13 +517,13 @@ func _build_reveal() -> void:
 	_dim.color = Color(0.1, 0.05, 0.12, 0.6)
 	_dim.size = STAGE_SIZE
 	_dim.visible = false
-	_stage.add_child(_dim)
+	_overlay_stage.add_child(_dim)
 	_card = Panel.new()
 	_card.position = CARD_POS
 	_card.size = CARD_SIZE
 	_card.pivot_offset = CARD_SIZE / 2.0
 	_card.visible = false
-	_stage.add_child(_card)
+	_overlay_stage.add_child(_card)
 	_band = Panel.new()
 	_band.position = Vector2(24, 20)
 	_band.size = Vector2(CARD_SIZE.x - 48, 60)
@@ -380,26 +562,26 @@ func _build_reveal() -> void:
 	_slip = _tex_rect(ART.paper_unfolded(1), Vector2(96, 96))
 	_slip.pivot_offset = Vector2(48, 48)
 	_slip.visible = false
-	_stage.add_child(_slip)
+	_overlay_stage.add_child(_slip)
 	_prize_rect = _tex_rect(ART.prize_icon_large(&"nothing"), Vector2(192, 192))
 	_prize_rect.pivot_offset = Vector2(96, 96)
 	_prize_rect.visible = false
-	_stage.add_child(_prize_rect)
+	_overlay_stage.add_child(_prize_rect)
 	_fx = Control.new()
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stage.add_child(_fx)
+	_overlay_stage.add_child(_fx)
 	_flash = ColorRect.new()
 	_flash.color = Color(1, 0.95, 0.7, 1)
 	_flash.size = STAGE_SIZE
 	_flash.modulate.a = 0.0
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stage.add_child(_flash)
+	_overlay_stage.add_child(_flash)
 
 
 func _build_ribbon() -> void:
 	_ribbon = _tex_rect(ART.new_board_ribbon(), Vector2(600, 120))
 	_ribbon.visible = false
-	_stage.add_child(_ribbon)
+	_overlay_stage.add_child(_ribbon)
 
 
 # ---------------------------------------------------------------- reveal helpers
@@ -569,8 +751,8 @@ func _prize_row(prize_id: StringName, prize_name: String, remaining: int) -> Con
 	box.set_texture_margin_all(8)
 	box.content_margin_left = 12
 	box.content_margin_right = 16
-	box.content_margin_top = 4
-	box.content_margin_bottom = 6
+	box.content_margin_top = 3
+	box.content_margin_bottom = 4
 	row.add_theme_stylebox_override("panel", box)
 	var h: HBoxContainer = HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
@@ -609,5 +791,9 @@ func _tex_rect(tex: Texture2D, px_size: Vector2) -> TextureRect:
 
 func _fit_stage() -> void:
 	var s: float = minf(size.x / STAGE_SIZE.x, size.y / STAGE_SIZE.y)
+	var pos: Vector2 = (size - STAGE_SIZE * s) / 2.0
 	_stage.scale = Vector2(s, s)
-	_stage.position = (size - STAGE_SIZE * s) / 2.0
+	_stage.position = pos
+	if _overlay_stage != null:
+		_overlay_stage.scale = Vector2(s, s)
+		_overlay_stage.position = pos
