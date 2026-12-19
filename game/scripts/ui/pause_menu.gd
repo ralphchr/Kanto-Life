@@ -255,6 +255,8 @@ func _set_view(v: int, sound: bool = true) -> void:
 			target.grab_focus.call_deferred()
 	if v == View.SETTINGS and _settings_view != null:
 		_settings_view.sync_from_settings()
+	if v == View.CONTROLS and _how_view != null:
+		_how_view.sync_progress()
 
 
 func _ask(action: StringName, title: String, body: String, confirm_text: String) -> void:
