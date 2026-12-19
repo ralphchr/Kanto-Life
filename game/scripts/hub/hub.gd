@@ -201,7 +201,7 @@ func _handle_spot(spot_id: StringName) -> void:
 	if spot_id == &"shed":
 		_begin_activity()
 		var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
-		await fx.play_in(&"flash", "Buboy challenges you!")
+		await fx.play_in(&"flash", "Pogs at the waiting shed!")
 		_open_pogs_match()
 		await fx.play_out(&"flash")
 		fx.queue_free()

@@ -4,7 +4,7 @@ extends Control
 
 signal match_finished(summary: Dictionary)
 
-enum Phase { STAKE, BATO_BATO_PIK, REVEAL, PLAYER_AIM, PLAYER_POWER, FLIP_ANIM, OPPONENT_TURN, RESULT }
+enum Phase { RIVAL_SELECT, STAKE, CHALLENGE_BANNER, BATO_BATO_PIK, REVEAL, PLAYER_AIM, PLAYER_POWER, FLIP_ANIM, OPPONENT_TURN, RESULT }
 
 const RIVAL_PRESETS: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
 const HAND_NAMES: Array[String] = ["Rock", "Scissors", "Paper"]
@@ -34,7 +34,7 @@ const CPP_TEXT_MAP: Dictionary = {
 
 var _session: Object = null
 var _game_state: Object = null
-var _phase: Phase = Phase.STAKE
+var _phase: Phase = Phase.RIVAL_SELECT
 var _phase_enter_frame: int = -1
 var _opponent_index: int = 0
 var _rival_names: Array[String] = []
@@ -124,7 +124,9 @@ var _flip_counter_label: Label
 var _flip_tick_stream: AudioStreamWAV = null
 var _flip_counter_tween: Tween = null
 var _confetti: _ConfettiLayer = null
+var _rival_select: PogsRivalSelect = null
 var _challenge_ui: PogsChallengeUi = null
+var _challenge_banner: PogsChallengeBanner = null
 var _leave_match_btn: Button = null
 var _album_before: Dictionary = {}
 var _newest_unlocked_id: int = 0
@@ -202,11 +204,12 @@ func _ready() -> void:
 	_session = ClassDB.instantiate(&"PogsSession")
 	if _game_state != null:
 		_session.call("setup_from_game_state", _game_state, randi(), _opponent_index)
-		_opp_option.select(_opponent_index)
-		_enter_stake_phase()
 	else:
-		_setup_standalone(0)
-	TutorialOverlay.attach(self, &"pogs")  # "How to play" button + first-visit card
+		_session.call("setup_fake_session", 2026, _opponent_index, false, false, false)
+	_opp_option.select(_opponent_index)
+	_enter_rival_select_phase()
+	if TutorialTexts.has_game(&"pogs") and not UiSettings.tutorial_seen(&"pogs"):
+		TutorialOverlay.open_for.call_deferred(self, &"pogs")
 
 
 func set_game_state(gs: Object, opp_idx: int = 0) -> void:
@@ -215,7 +218,7 @@ func set_game_state(gs: Object, opp_idx: int = 0) -> void:
 	if _session != null:
 		_opp_option.select(opp_idx)
 		_session.call("setup_from_game_state", _game_state, randi(), _opponent_index)
-		_enter_stake_phase()
+		_enter_rival_select_phase()
 
 
 func _setup_standalone(opp_idx: int) -> void:
@@ -503,18 +506,38 @@ func _build_ui() -> void:
 
 	_confetti = _ConfettiLayer.new()
 	add_child(_confetti)
+
+	_rival_select = PogsRivalSelect.new()
+	_rival_select.rival_chosen.connect(_on_rival_chosen)
+	_rival_select.back_pressed.connect(func() -> void:
+		_sound(&"ui_close")
+		leave_immediately())
+	add_child(_rival_select)
+
 	_challenge_ui = PogsChallengeUi.new()
 	_challenge_ui.opponent_selected.connect(func(idx: int) -> void:
 		_sound(&"ui_click")
 		_setup_standalone(idx))
 	_challenge_ui.stake_selected.connect(func(n: int) -> void:
 		_sound(&"ui_click")
+		_stake_n = n
 		_stake_spin.value = n
 		_refresh_stake_chips()
 		_sync_challenge_ui())
 	_challenge_ui.challenge_pressed.connect(_on_confirm_stake_pressed)
+	_challenge_ui.change_rival_pressed.connect(func() -> void:
+		_sound(&"ui_click")
+		_enter_rival_select_phase())
+	_challenge_ui.how_to_play_pressed.connect(func() -> void:
+		_sound(&"ui_click")
+		TutorialOverlay.open_for(self, &"pogs"))
 	_challenge_ui.leave_pressed.connect(leave_immediately)
 	add_child(_challenge_ui)
+
+	_challenge_banner = PogsChallengeBanner.new()
+	_challenge_banner.visible = false
+	_challenge_banner.banner_finished.connect(_on_challenge_banner_finished)
+	add_child(_challenge_banner)
 
 	_leave_match_btn = _button("Leave", request_leave, Vector2(220, 56))
 	_leave_match_btn.theme_type_variation = &"TealButton"
@@ -1235,7 +1258,7 @@ func _update_step_tracker() -> void:
 	if _step_bet == null:
 		return
 	match _phase:
-		Phase.STAKE:
+		Phase.RIVAL_SELECT, Phase.STAKE, Phase.CHALLENGE_BANNER:
 			_step_bet.texture = _tex("step_bet_now.png")
 			_step_rps.texture = _tex("step_rps_todo.png")
 			_step_slam.texture = _tex("step_slam_todo.png")
@@ -1250,30 +1273,36 @@ func _update_step_tracker() -> void:
 
 
 func _show_only_panel(active: Control) -> void:
+	var in_pre_match: bool = (_phase == Phase.RIVAL_SELECT or _phase == Phase.STAKE or _phase == Phase.CHALLENGE_BANNER)
 	for p: Control in [_stake_panel, _rps_panel, _slam_panel, _result_panel]:
-		p.visible = (p == active)
-	var show_stage: bool = (active != _stake_panel and active != _result_panel)
+		p.visible = (p == active and not in_pre_match)
+	var show_stage: bool = (not in_pre_match and active != _result_panel)
 	_stack_head.visible = show_stage
 	_stage_frame.visible = show_stage
 	if _viewport_frame != null:
 		_viewport_frame.visible = show_stage
 	if _tray_you_frame != null:
-		_tray_you_frame.visible = (active != _stake_panel)
+		_tray_you_frame.visible = not in_pre_match
 	if _tray_opp_frame != null:
-		_tray_opp_frame.visible = (active != _stake_panel)
+		_tray_opp_frame.visible = not in_pre_match
 	if _buboy_chip != null:
 		_buboy_chip.visible = (_phase == Phase.BATO_BATO_PIK or _phase == Phase.REVEAL or _phase == Phase.OPPONENT_TURN)
-	_hint_label.visible = (active != _stake_panel and active != _result_panel)
+	_hint_label.visible = (not in_pre_match and active != _result_panel)
 	if _hint_sub_label != null:
 		_hint_sub_label.visible = (_phase == Phase.BATO_BATO_PIK)
 	_update_step_tracker()
 	if not show_stage and _flip_counter_panel != null:
 		_flip_counter_panel.visible = false
+	if _rival_select != null:
+		_rival_select.visible = (_phase == Phase.RIVAL_SELECT)
 	if _challenge_ui != null:
-		_challenge_ui.visible = (active == _stake_panel)
+		_challenge_ui.visible = (_phase == Phase.STAKE or _phase == Phase.CHALLENGE_BANNER)
+	if _challenge_banner != null:
+		_challenge_banner.visible = (_phase == Phase.CHALLENGE_BANNER)
 	if _leave_match_btn != null:
-		_leave_match_btn.visible = (active != _stake_panel and active != _result_panel)
-	_pop(active)
+		_leave_match_btn.visible = (not in_pre_match and active != _result_panel)
+	if not in_pre_match and active != null:
+		_pop(active)
 
 
 func _build_flip_counter(parent: Control) -> void:
@@ -1390,11 +1419,53 @@ func _layout_bars() -> void:
 
 # ---------------------------------------------------------------- phases
 
+func _get_all_rival_bag_counts() -> Array[int]:
+	var counts: Array[int] = [6, 7, 7]
+	if _session == null:
+		return counts
+	if _game_state != null:
+		for i: int in range(3):
+			var info: Dictionary = _session.call("get_opponent_info", i)
+			counts[i] = int(info.get("opponent_bag_count", counts[i]))
+	else:
+		var info: Dictionary = _session.call("get_opponent_info", _opponent_index)
+		counts[clampi(_opponent_index, 0, 2)] = int(info.get("opponent_bag_count", counts[clampi(_opponent_index, 0, 2)]))
+	return counts
+
+
+func _release_stale_focus() -> void:
+	if not is_inside_tree():
+		return
+	var owner: Control = get_viewport().gui_get_focus_owner()
+	if owner != null:
+		owner.release_focus()
+
+
+func _enter_rival_select_phase() -> void:
+	_phase = Phase.RIVAL_SELECT
+	if _challenge_banner != null:
+		_challenge_banner.stop()
+	_stage.hide_aim_guide()
+	_release_stale_focus()
+	if _rival_select != null:
+		_rival_select.setup(_rival_names, _get_all_rival_bag_counts(), _opponent_index)
+	_show_only_panel(_stake_panel)
+
+
+func _on_rival_chosen(idx: int) -> void:
+	if _phase != Phase.RIVAL_SELECT:
+		return
+	_sound(&"ui_confirm")
+	_setup_standalone(clampi(idx, 0, 2))
+
+
 func _enter_stake_phase() -> void:
 	_phase = Phase.STAKE
+	if _challenge_banner != null:
+		_challenge_banner.stop()
 	var info: Dictionary = _session.call("get_opponent_info", _opponent_index)
 	var lo: int = int(info.get("min_stake", 1))
-	var hi: int = int(info.get("max_stake", 3))
+	var hi: int = mini(3, int(info.get("max_stake", 3)))
 	_opp_option.select(_opponent_index)
 	_refresh_opp_labels()
 	_hint_label.text = _tr_cpp(String(info.get("challenge_splash", "Pick your bet, then press Enter.")))
@@ -1415,15 +1486,35 @@ func _enter_stake_phase() -> void:
 		var active: bool = i == _opponent_index
 		_opp_pills[i].add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.ORANGE if active else KantoTheme.PAPER, 3, 6))
 		_opp_pills[i].add_theme_color_override("font_color", KantoTheme.CREAM if active else KantoTheme.INK)
+	var max_affordable: int = mini(hi, mini(p_bag, o_bag))
+	var default_stake: int = clampi(lo, lo, maxi(lo, max_affordable))
+	_stake_n = default_stake
 	_stake_spin.min_value = lo
-	_stake_spin.max_value = hi
-	_stake_spin.value = lo
+	_stake_spin.max_value = maxi(lo, hi)
+	_stake_spin.value = default_stake
 	_refresh_stake_chips()
 	_stake_error.text = ""
 	_stage.hide_aim_guide()
+	_release_stale_focus()
 	_show_only_panel(_stake_panel)
 	_refresh_stack_display()
 	_sync_challenge_ui()
+
+
+func _enter_challenge_banner_phase() -> void:
+	_phase = Phase.CHALLENGE_BANNER
+	_release_stale_focus()
+	_show_only_panel(_stake_panel)
+	if _challenge_banner != null:
+		_challenge_banner.play(_opponent_index, _opp_name(), _stake_n)
+	else:
+		_enter_rps_phase()
+
+
+func _on_challenge_banner_finished() -> void:
+	if _phase != Phase.CHALLENGE_BANNER:
+		return
+	_enter_rps_phase()
 
 
 func _sync_challenge_ui(err_msg: String = "") -> void:
@@ -1498,7 +1589,7 @@ func _on_confirm_stake_pressed() -> void:
 		return
 	_snapshot_album_before()
 	_sound(&"pogs_shuffle")
-	_enter_rps_phase()
+	_enter_challenge_banner_phase()
 
 
 func _snapshot_album_before() -> void:
@@ -1663,15 +1754,34 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	for t: Node in get_tree().get_nodes_in_group(&"tutorial_overlay"):
+		if t is CanvasItem and (t as CanvasItem).is_visible_in_tree():
+			return
+	if _phase == Phase.RIVAL_SELECT:
+		if event.is_action_pressed("ui_cancel"):
+			_sound(&"ui_close")
+			leave_immediately()
+			get_viewport().set_input_as_handled()
+		return
+	if _phase == Phase.CHALLENGE_BANNER:
+		return
+	if _phase == Phase.STAKE:
+		if event.is_action_pressed("ui_cancel"):
+			_sound(&"ui_click")
+			_enter_rival_select_phase()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("ui_accept"):
+			_on_confirm_stake_pressed()
+			get_viewport().set_input_as_handled()
+			return
+		return
 	if (_phase == Phase.FLIP_ANIM or _phase == Phase.OPPONENT_TURN) \
 			and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
 		_stage.set_fast_forward(true)
 		get_viewport().set_input_as_handled()
 		return
-	if _phase == Phase.STAKE and event.is_action_pressed("ui_accept"):
-		_on_confirm_stake_pressed()
-		get_viewport().set_input_as_handled()
-	elif (_phase == Phase.PLAYER_AIM or _phase == Phase.PLAYER_POWER) \
+	if (_phase == Phase.PLAYER_AIM or _phase == Phase.PLAYER_POWER) \
 			and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact") \
 			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
 		_on_slam_button_pressed()
@@ -1932,7 +2042,7 @@ func get_slam_count() -> int:
 
 
 func is_round_in_progress() -> bool:
-	return _phase != Phase.STAKE and _phase != Phase.RESULT
+	return _phase != Phase.RIVAL_SELECT and _phase != Phase.STAKE and _phase != Phase.CHALLENGE_BANNER and _phase != Phase.RESULT
 
 
 func request_leave() -> void:
@@ -1944,6 +2054,8 @@ func request_leave() -> void:
 
 func leave_immediately() -> void:
 	Engine.time_scale = 1.0
+	if _challenge_banner != null:
+		_challenge_banner.stop()
 	if _flip_counter_tween != null:
 		_flip_counter_tween.kill()
 		_flip_counter_tween = null

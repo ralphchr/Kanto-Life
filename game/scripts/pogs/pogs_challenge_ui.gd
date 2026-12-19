@@ -1,67 +1,36 @@
 class_name PogsChallengeUi
 extends Control
-## Pixel-art Pogs challenge screen matching the target layout, palette, depth recipe, and typography.
-## Visual layer only; all state and rules stay in C++ PogsSession via pogs_match.gd.
+## Match Setup screen for Pogs vs Rival flow (1920x1080, Pasko palette).
+## Visual and input layer only; all state and rules stay in C++ PogsSession via pogs_match.gd.
 
 signal opponent_selected(idx: int)
 signal stake_selected(n: int)
 signal challenge_pressed
 signal leave_pressed
+signal change_rival_pressed
+signal how_to_play_pressed
 
-const INK: Color = Color("2b1d14")
-const CREAM: Color = Color("fbefd5")
-const PAPER: Color = Color("f3dfb6")
-const TAN: Color = Color("e2c48e")
-const TAN_DARK: Color = Color("c9a46a")
-const ORANGE: Color = Color("f0884a")
-const ORANGE_HI: Color = Color("ffb27a")
-const ORANGE_SH: Color = Color("c25e2a")
-const TEAL: Color = Color("38a8a2")
-const TEAL_HI: Color = Color("7fd6cf")
-const TEAL_SH: Color = Color("21746f")
-const GOLD: Color = Color("f6c445")
-const GOLD_HI: Color = Color("ffe592")
-const GOLD_SH: Color = Color("c48d1c")
-const WOOD_BASE: Color = Color("d9b67a")
-const WOOD_HI: Color = Color("ecd09b")
-const WOOD_SH: Color = Color("b88d4f")
-const WELL_COL: Color = Color("c39b5f")
-const SOCKET_COL: Color = Color("b08850")
+const FLOW_ROOT := "res://ui/kanto_pvb_flow/"
+const SHARED := FLOW_ROOT + "shared/"
+const SETUP_DIR := FLOW_ROOT + "match_setup/"
+const RIVAL_DIR := FLOW_ROOT + "rival_select/"
 
-const SKY_BANDS: Array[Color] = [
-	Color("ffd9a0"), Color("ffcc8c"), Color("ffbd7a"),
-	Color("f7a96c"), Color("ee9862"), Color("e68a5c"),
-]
-
-const POG_COMBOS: Array = [
-	[Color("38a8a2"), Color("f6c445"), Color("fbefd5")],
-	[Color("f0884a"), Color("38a8a2"), Color("ffe592")],
-	[Color("d9534f"), Color("f6c445"), Color("fbefd5")],
-	[Color("5b8cc4"), Color("f0884a"), Color("ffe592")],
-	[Color("4caf6a"), Color("f6c445"), Color("fbefd5")],
-]
-
-# Per-rival look: sky/ground colors, backdrop pattern (0 stripes, 1 dots, 2 diamonds, -1 none) and frame colors.
-const PLAYER_THEME: Dictionary = {
-	"sky": Color("c9ece6"), "ground": Color("a9ddd5"), "pattern": -1, "pattern_col": Color("c9ece6"),
-	"frame": TEAL, "frame_hi": TEAL_HI, "frame_sh": TEAL_SH, "frame_fill": CREAM, "name": TEAL_SH,
-}
-const RIVAL_THEMES: Array[Dictionary] = [
-	{"sky": Color("ffdcbf"), "ground": Color("f9c8a0"), "pattern": 0, "pattern_col": Color("ffc9a0"),
-	"frame": ORANGE, "frame_hi": ORANGE_HI, "frame_sh": ORANGE_SH, "frame_fill": Color("fff1dc"), "name": Color("a8481c")},
-	{"sky": Color("c4e4f4"), "ground": Color("9fcbe6"), "pattern": 1, "pattern_col": Color("e6f5fc"),
-	"frame": Color("4a86c4"), "frame_hi": Color("8fbbe8"), "frame_sh": Color("2d5a8e"), "frame_fill": Color("eef6fb"), "name": Color("2d5a8e")},
-	{"sky": Color("e3cdf0"), "ground": Color("cdaee2"), "pattern": 2, "pattern_col": Color("f2e4f9"),
-	"frame": Color("9a5cc0"), "frame_hi": Color("c697e6"), "frame_sh": Color("653886"), "frame_fill": Color("f7eefb"), "name": Color("653886")},
-]
+const INK := Color("2b1d14")
+const CREAM_TEXT := Color("fff6e6")
+const NIGHT_TEXT := Color("fbefd5")
+const YOU_NAME_COL := Color("1d5e3f")
+const RIVAL_NAME_COL := Color("9e2c24")
+const ERR_COL := Color("ffb4a8")
 
 const RIVAL_PRESETS: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
-
-var _px_title: Font
-var _px_bold: Font
-var _px_semibold: Font
-var _px_reg: Font
-var _px_med: Font
+const RANK_FILES: Array[String] = [
+	"rank_newbie.png",
+	"rank_steady.png",
+	"rank_sharp.png",
+]
+const CHIP_XS: Array[int] = [803, 917, 1031]
+const CHIP_Y: int = 527
+const SPRITE_SCALE: int = 11
 
 var _opp_idx: int = 0
 var _stake_n: int = 1
@@ -69,99 +38,520 @@ var _min_stake: int = 1
 var _max_stake: int = 3
 var _p_bag: int = 10
 var _o_bag: int = 6
-var _p_won: PackedInt32Array = PackedInt32Array()
-var _o_won: PackedInt32Array = PackedInt32Array()
-var _rival_names: Array[String] = []
-var _opp_name_str: String = ""
-var _opp_rank_str: String = "Newbie"
+var _rival_names: Array[String] = ["Buboy", "Tisoy", "Ineng"]
+var _opp_name_str: String = "Buboy"
+var _error_text: String = ""
 
-var _pog_tex: Array[ImageTexture] = []
-var _face_cache: Dictionary = {}
+var _title_patch: NinePatchRect
+var _title_label: Label
+
+var _change_btn: Button
+var _help_btn: Button
+var _challenge_btn: Button
+
+var _you_sprite: TextureRect
+var _you_pogs_icon: TextureRect
+var _you_pogs_label: Label
+
+var _rival_sprite: TextureRect
+var _rival_name_label: Label
+var _rival_rank_img: TextureRect
+var _rival_pogs_icon: TextureRect
+var _rival_pogs_label: Label
+
+var _chip_btns: Array[Button] = []
+var _chip_imgs: Array[TextureRect] = []
+var _pot_icon: TextureRect
+var _pot_label: Label
+var _error_label: Label
+
+var _tex_cache: Dictionary = {}
 var _body_cache: Dictionary = {}
 
-# Interactive hitboxes in 1280x720 coordinates
-var _tab_rects: Array[Rect2] = []
-var _chip_rects: Array[Rect2] = []
-var _btn_rect: Rect2 = Rect2(330, 616, 620, 68)
-var _hover_tab: int = -1
-var _hover_chip: int = -1
-var _hover_btn: bool = false
-var _error_text: String = ""
-var _back_btn: Button
 
-
-func _init() -> void:
+func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_load_fonts()
-	_build_pog_textures()
-	_rival_names = NamePool.rival_names()
-	_opp_name_str = _rival_names[0]
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_ui()
+	_refresh_view()
 
 
 func set_rival_names(names: Array[String]) -> void:
 	if names.size() == 3:
 		_rival_names = names.duplicate()
 		_opp_name_str = _rival_names[clampi(_opp_idx, 0, 2)]
-		queue_redraw()
+		if is_node_ready():
+			_refresh_view()
 
 
-func _ready() -> void:
-	_back_btn = Button.new()
-	_back_btn.theme_type_variation = &"TealButton"
-	_back_btn.text = "Back to Street"
-	_back_btn.focus_mode = Control.FOCUS_ALL
-	_back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_back_btn.add_theme_font_size_override("font_size", 26)
-	_back_btn.pressed.connect(func() -> void: leave_pressed.emit())
-	add_child(_back_btn)
-	resized.connect(_layout_back_btn)
-	_layout_back_btn()
+func update_state(opp_idx: int, stake_n: int, min_s: int, max_s: int,
+		p_bag: int, o_bag: int, opp_name: String, _opp_rank: String,
+		_splash: String, _p_won: PackedInt32Array, _o_won: PackedInt32Array, err_msg: String = "") -> void:
+	_opp_idx = clampi(opp_idx, 0, 2)
+	_stake_n = clampi(stake_n, 1, 3)
+	_min_stake = min_s
+	_max_stake = max_s
+	_p_bag = p_bag
+	_o_bag = o_bag
+	if not opp_name.is_empty():
+		_opp_name_str = opp_name
+		if _rival_names.size() == 3:
+			_rival_names[_opp_idx] = opp_name
+	_error_text = err_msg
+	if is_node_ready():
+		_refresh_view()
 
 
-func _layout_back_btn() -> void:
-	if _back_btn == null:
+func _is_chip_enabled(n: int) -> bool:
+	return n >= _min_stake and n <= mini(3, _max_stake) and n <= _p_bag and n <= _o_bag
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
 		return
-	var sx: float = size.x / 1280.0 if size.x > 0.0 else 1.0
-	var sy: float = size.y / 720.0 if size.y > 0.0 else 1.0
-	_back_btn.position = Vector2(34.0 * sx, 24.0 * sy)
-	_back_btn.size = Vector2(214.0 * sx, 52.0 * sy)
+	if _tutorial_open():
+		return
+	if event is InputEventKey:
+		var kev: InputEventKey = event as InputEventKey
+		if not kev.pressed or kev.echo:
+			return
+		match kev.keycode:
+			KEY_1, KEY_2, KEY_3:
+				var n: int = kev.keycode - KEY_1 + 1
+				if _is_chip_enabled(n) and n != _stake_n:
+					stake_selected.emit(n)
+				get_viewport().set_input_as_handled()
+			KEY_LEFT, KEY_A:
+				_step_stake(-1)
+				get_viewport().set_input_as_handled()
+			KEY_RIGHT, KEY_D:
+				_step_stake(1)
+				get_viewport().set_input_as_handled()
 
 
-func get_leave_button() -> Button:
-	return _back_btn
+func _step_stake(dir: int) -> void:
+	var candidate: int = _stake_n + dir
+	while candidate >= 1 and candidate <= 3:
+		if _is_chip_enabled(candidate):
+			stake_selected.emit(candidate)
+			return
+		candidate += dir
 
 
-func _load_fonts() -> void:
-	_px_title = KantoTheme.font_ui()
-	_px_bold = KantoTheme.font_ui()
-	_px_semibold = KantoTheme.font_ui_semibold()
-	_px_reg = KantoTheme.font_ui_regular()
-	_px_med = KantoTheme.font_ui_semibold()
+func _tutorial_open() -> bool:
+	for n: Node in get_tree().get_nodes_in_group(&"tutorial_overlay"):
+		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree():
+			return true
+	return false
 
 
-func _build_pog_textures() -> void:
-	for combo: Array in POG_COMBOS:
-		var img: Image = Image.create(16, 16, false, Image.FORMAT_RGBA8)
-		img.fill(Color(0, 0, 0, 0))
-		var c_out: Color = combo[0]
-		var c_mid: Color = combo[1]
-		var c_in: Color = combo[2]
-		for y: int in range(16):
-			for x: int in range(16):
-				var d: float = Vector2(float(x) - 7.5, float(y) - 7.5).length()
-				if d <= 7.4:
-					if d >= 6.1:
-						img.set_pixel(x, y, INK)
-					elif d >= 4.2:
-						img.set_pixel(x, y, c_out)
-					elif d >= 2.4:
-						img.set_pixel(x, y, c_mid)
-					else:
-						img.set_pixel(x, y, c_in)
-		# Single-pixel white highlight on upper-left of outer ring
-		img.set_pixel(4, 3, Color.WHITE)
-		img.set_pixel(3, 4, Color.WHITE)
-		_pog_tex.append(ImageTexture.create_from_image(img))
+# ---------------------------------------------------------------- UI construction
+
+func _build_ui() -> void:
+	# Night sky background
+	var bg := TextureRect.new()
+	bg.texture = _tex(SHARED + "bg_night.png")
+	bg.position = Vector2(0, 0)
+	bg.size = Vector2(1920, 1080)
+	bg.stretch_mode = TextureRect.STRETCH_KEEP
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+
+	# Top-left "Change rival": btn_cream_9slice, box (60, 66, 387, 75), key_esc at (105, 84)
+	var change_parts: Array = _make_9slice_button(
+		Rect2i(60, 66, 387, 75),
+		SHARED + "btn_cream_9slice",
+		func() -> void: change_rival_pressed.emit()
+	)
+	_change_btn = change_parts[0] as Button
+	var change_content: Control = change_parts[2] as Control
+	add_child(_change_btn)
+
+	var esc_img := TextureRect.new()
+	esc_img.texture = _tex(SHARED + "key_esc.png")
+	esc_img.position = Vector2(45, 18)  # screen (105, 84)
+	esc_img.size = Vector2(59, 42)
+	esc_img.stretch_mode = TextureRect.STRETCH_KEEP
+	esc_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	change_content.add_child(esc_img)
+
+	var change_lbl := Label.new()
+	change_lbl.text = "Change rival"
+	change_lbl.position = Vector2(122, 0)  # 45 + 59 + 18 = 122 -> screen x=182
+	change_lbl.size = Vector2(387 - 122 - 20, 75)
+	change_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	change_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	change_lbl.add_theme_font_override("font", KantoTheme.font_ui())
+	change_lbl.add_theme_font_size_override("font_size", 36)
+	change_lbl.add_theme_color_override("font_color", INK)
+	change_content.add_child(change_lbl)
+
+	# Top-right "How to play": btn_cream_9slice, box (1508, 66, 352, 75), key_help at (1553, 84)
+	var help_parts: Array = _make_9slice_button(
+		Rect2i(1508, 66, 352, 75),
+		SHARED + "btn_cream_9slice",
+		func() -> void: how_to_play_pressed.emit()
+	)
+	_help_btn = help_parts[0] as Button
+	var help_content: Control = help_parts[2] as Control
+	add_child(_help_btn)
+
+	var help_img := TextureRect.new()
+	help_img.texture = _tex(SHARED + "key_help.png")
+	help_img.position = Vector2(45, 18)  # screen (1553, 84)
+	help_img.size = Vector2(39, 42)
+	help_img.stretch_mode = TextureRect.STRETCH_KEEP
+	help_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	help_content.add_child(help_img)
+
+	var help_lbl := Label.new()
+	help_lbl.text = "How to play"
+	help_lbl.position = Vector2(102, 0)  # 45 + 39 + 18 = 102 -> screen x=1610
+	help_lbl.size = Vector2(352 - 102 - 20, 75)
+	help_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	help_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	help_lbl.add_theme_font_override("font", KantoTheme.font_ui())
+	help_lbl.add_theme_font_size_override("font_size", 36)
+	help_lbl.add_theme_color_override("font_color", INK)
+	help_content.add_child(help_lbl)
+
+	# Title: title_red_9slice centered at x=960, box top y=60, height 90
+	_title_patch = _make_9patch(
+		SHARED + "title_red_9slice.png",
+		Rect2i(660, 49, 600, 120),
+		18, 24, 18, 36
+	)
+	add_child(_title_patch)
+
+	_title_label = Label.new()
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_label.label_settings = _title_label_settings(60)
+	add_child(_title_label)
+
+	# Fighter card: YOU at (135, 207), native 495x762
+	var you_card := TextureRect.new()
+	you_card.texture = _tex(SETUP_DIR + "fighter_card_you.png")
+	you_card.position = Vector2(135, 207)
+	you_card.size = Vector2(495, 762)
+	you_card.stretch_mode = TextureRect.STRETCH_KEEP
+	you_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(you_card)
+
+	var p_tex: Texture2D = _char_body_tex(&"player")
+	var pw: int = p_tex.get_width() * SPRITE_SCALE
+	var ph: int = p_tex.get_height() * SPRITE_SCALE
+	_you_sprite = TextureRect.new()
+	_you_sprite.texture = p_tex
+	_you_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_you_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_you_sprite.stretch_mode = TextureRect.STRETCH_SCALE
+	_you_sprite.position = Vector2(383 - floori(float(pw) * 0.5), 729 - ph)
+	_you_sprite.size = Vector2(pw, ph)
+	_you_sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_you_sprite)
+
+	var you_name := Label.new()
+	you_name.text = "You"
+	you_name.position = Vector2(135, 806)
+	you_name.size = Vector2(495, 54)
+	you_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	you_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	you_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	you_name.add_theme_font_override("font", KantoTheme.font_ui())
+	you_name.add_theme_font_size_override("font_size", 48)
+	you_name.add_theme_color_override("font_color", YOU_NAME_COL)
+	add_child(you_name)
+
+	_you_pogs_icon = _make_pog_icon(2)
+	add_child(_you_pogs_icon)
+	_you_pogs_label = _make_body_label()
+	add_child(_you_pogs_label)
+
+	# Fighter card: RIVAL at (1290, 207), native 495x762
+	var rival_card := TextureRect.new()
+	rival_card.texture = _tex(SETUP_DIR + "fighter_card_rival.png")
+	rival_card.position = Vector2(1290, 207)
+	rival_card.size = Vector2(495, 762)
+	rival_card.stretch_mode = TextureRect.STRETCH_KEEP
+	rival_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(rival_card)
+
+	_rival_sprite = TextureRect.new()
+	_rival_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rival_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rival_sprite.stretch_mode = TextureRect.STRETCH_SCALE
+	_rival_sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_rival_sprite)
+
+	_rival_name_label = Label.new()
+	_rival_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_rival_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rival_name_label.add_theme_font_override("font", KantoTheme.font_ui())
+	_rival_name_label.add_theme_font_size_override("font_size", 48)
+	_rival_name_label.add_theme_color_override("font_color", RIVAL_NAME_COL)
+	add_child(_rival_name_label)
+
+	_rival_rank_img = TextureRect.new()
+	_rival_rank_img.stretch_mode = TextureRect.STRETCH_KEEP
+	_rival_rank_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_rival_rank_img)
+
+	_rival_pogs_icon = _make_pog_icon(1)
+	add_child(_rival_pogs_icon)
+	_rival_pogs_label = _make_body_label()
+	add_child(_rival_pogs_label)
+
+	# VS badge at (878, 225)
+	var vs_badge := TextureRect.new()
+	vs_badge.texture = _tex(SETUP_DIR + "vs_badge.png")
+	vs_badge.position = Vector2(878, 225)
+	vs_badge.size = Vector2(165, 165)
+	vs_badge.stretch_mode = TextureRect.STRETCH_KEEP
+	vs_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(vs_badge)
+
+	# Bet panel at (705, 429), native 510x324
+	var bet_panel := TextureRect.new()
+	bet_panel.texture = _tex(SETUP_DIR + "bet_panel.png")
+	bet_panel.position = Vector2(705, 429)
+	bet_panel.size = Vector2(510, 324)
+	bet_panel.stretch_mode = TextureRect.STRETCH_KEEP
+	bet_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bet_panel)
+
+	var bet_heading := Label.new()
+	bet_heading.text = "Bet per side"
+	bet_heading.position = Vector2(705, 462)
+	bet_heading.size = Vector2(510, 46)
+	bet_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bet_heading.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	bet_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bet_heading.add_theme_font_override("font", KantoTheme.font_ui())
+	bet_heading.add_theme_font_size_override("font_size", 36)
+	bet_heading.add_theme_color_override("font_color", INK)
+	add_child(bet_heading)
+
+	# Bet chips 1, 2, 3 at (803, 527), (917, 527), (1031, 527)
+	_chip_btns.clear()
+	_chip_imgs.clear()
+	var empty := StyleBoxEmpty.new()
+	for i: int in range(3):
+		var n: int = i + 1
+		var cbtn := Button.new()
+		cbtn.position = Vector2(CHIP_XS[i], CHIP_Y)
+		cbtn.size = Vector2(87, 87)
+		cbtn.focus_mode = Control.FOCUS_NONE
+		cbtn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for s: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+			cbtn.add_theme_stylebox_override(s, empty)
+		cbtn.pressed.connect(func() -> void:
+			if _is_chip_enabled(n):
+				stake_selected.emit(n))
+		add_child(cbtn)
+		_chip_btns.append(cbtn)
+
+		var cimg := TextureRect.new()
+		cimg.stretch_mode = TextureRect.STRETCH_KEEP
+		cimg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		cimg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cbtn.add_child(cimg)
+		_chip_imgs.append(cimg)
+
+	# Dashed divider at (741, 635)
+	var divider := TextureRect.new()
+	divider.texture = _tex(SETUP_DIR + "divider_dashed_tan.png")
+	divider.position = Vector2(741, 635)
+	divider.size = Vector2(438, 5)
+	divider.stretch_mode = TextureRect.STRETCH_KEEP
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(divider)
+
+	# Pot row centered on x=960, top y=657
+	_pot_icon = _make_pog_icon(3)
+	add_child(_pot_icon)
+	_pot_label = _make_body_label()
+	add_child(_pot_label)
+
+	# "Challenge!" button: btn_red_9slice, box (747, 786, 425, 96), Bold 45 white button style, key_enter at (1038, 815)
+	var chal_parts: Array = _make_9slice_button(
+		Rect2i(747, 786, 425, 96),
+		SHARED + "btn_red_9slice",
+		func() -> void: challenge_pressed.emit()
+	)
+	_challenge_btn = chal_parts[0] as Button
+	var chal_content: Control = chal_parts[2] as Control
+	add_child(_challenge_btn)
+
+	var chal_lbl := Label.new()
+	chal_lbl.text = "Challenge!"
+	chal_lbl.position = Vector2(0, 0)
+	chal_lbl.size = Vector2(273, 96)  # right edge at 747 + 273 = 1020 (18px before key_enter at 1038)
+	chal_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	chal_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	chal_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chal_lbl.label_settings = _colored_btn_label_settings(45)
+	chal_content.add_child(chal_lbl)
+
+	var enter_img := TextureRect.new()
+	enter_img.texture = _tex(SHARED + "key_enter.png")
+	enter_img.position = Vector2(291, 29)  # screen (1038, 815)
+	enter_img.size = Vector2(83, 42)
+	enter_img.stretch_mode = TextureRect.STRETCH_KEEP
+	enter_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chal_content.add_child(enter_img)
+
+	# Helper caption: "Winner takes the pot.", centered, top y=906, Medium 30, #fbefd5
+	var helper := Label.new()
+	helper.text = "Winner takes the pot."
+	helper.position = Vector2(660, 906)
+	helper.size = Vector2(600, 42)
+	helper.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	helper.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	helper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	helper.add_theme_font_override("font", KantoTheme.font_ui_medium())
+	helper.add_theme_font_size_override("font_size", 30)
+	helper.add_theme_color_override("font_color", NIGHT_TEXT)
+	add_child(helper)
+
+	# Error feedback (only visible if stake check fails)
+	_error_label = Label.new()
+	_error_label.position = Vector2(640, 954)
+	_error_label.size = Vector2(640, 38)
+	_error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_error_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_error_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_error_label.add_theme_font_override("font", KantoTheme.font_ui())
+	_error_label.add_theme_font_size_override("font_size", 28)
+	_error_label.add_theme_color_override("font_color", ERR_COL)
+	add_child(_error_label)
+
+
+func _refresh_view() -> void:
+	var bold_font: Font = KantoTheme.font_ui()
+	var semi_font: Font = KantoTheme.font_ui_semibold()
+
+	# Title: "Pogs vs <rival>" centered at x=960, box top y=60, height 90
+	var title_txt: String = "Pogs vs %s" % _opp_name_str
+	var title_sz: int = 60
+	var tw: int = roundi(bold_font.get_string_size(title_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x)
+	while (tw + 102) > 960 and title_sz > 42:
+		title_sz -= 2
+		tw = roundi(bold_font.get_string_size(title_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x)
+	var box_w: int = tw + 102
+	var box_x: int = roundi((1920.0 - float(box_w)) * 0.5)
+	_title_patch.position = Vector2(box_x - 11, 60 - 11)
+	_title_patch.size = Vector2(box_w + 22, 90 + 30)
+	_title_label.label_settings = _title_label_settings(title_sz)
+	_title_label.text = title_txt
+	_title_label.position = Vector2(box_x, 60)
+	_title_label.size = Vector2(box_w, 90)
+
+	# You pogs row centered on card x=383, top y=866
+	var you_pogs_txt: String = "1 pog" if _p_bag == 1 else ("%d pogs" % _p_bag)
+	_layout_icon_text_row(_you_pogs_icon, _you_pogs_label, 383, 866, you_pogs_txt, semi_font)
+
+	# Rival sprite bottom-centered on x=1538, feet at y=729
+	var r_tex: Texture2D = _char_body_tex(RIVAL_PRESETS[_opp_idx])
+	var rw: int = r_tex.get_width() * SPRITE_SCALE
+	var rh: int = r_tex.get_height() * SPRITE_SCALE
+	_rival_sprite.texture = r_tex
+	_rival_sprite.position = Vector2(1538 - floori(float(rw) * 0.5), 729 - rh)
+	_rival_sprite.size = Vector2(rw, rh)
+
+	# Rival name + rank chip centered together as one row on card (x=1290..1785, center 1538), top y=806
+	var rank_tex: Texture2D = _tex(RIVAL_DIR + RANK_FILES[_opp_idx])
+	var rank_w: int = rank_tex.get_width() if rank_tex != null else 131
+	var name_sz: int = 48
+	var name_w: int = roundi(bold_font.get_string_size(_opp_name_str, HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz).x)
+	while (name_w + 15 + rank_w) > 456 and name_sz > 32:
+		name_sz -= 2
+		name_w = roundi(bold_font.get_string_size(_opp_name_str, HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz).x)
+	var row_w: int = name_w + 15 + rank_w
+	var row_x: int = 1538 - floori(float(row_w) * 0.5)
+	_rival_name_label.add_theme_font_size_override("font_size", name_sz)
+	_rival_name_label.text = _opp_name_str
+	_rival_name_label.position = Vector2(row_x, 806)
+	_rival_name_label.size = Vector2(name_w + 4, 54)
+	_rival_rank_img.texture = rank_tex
+	_rival_rank_img.position = Vector2(row_x + name_w + 15, 807)
+	_rival_rank_img.size = Vector2(rank_w, 51)
+
+	# Rival pogs row centered on card x=1538, top y=866
+	var opp_pogs_txt: String = "1 pog" if _o_bag == 1 else ("%d pogs" % _o_bag)
+	_layout_icon_text_row(_rival_pogs_icon, _rival_pogs_label, 1538, 866, opp_pogs_txt, semi_font)
+
+	# Bet chips 1..3
+	for i: int in range(3):
+		var n: int = i + 1
+		var enabled: bool = _is_chip_enabled(n)
+		var selected: bool = enabled and (n == _stake_n)
+		var btn: Button = _chip_btns[i]
+		var img: TextureRect = _chip_imgs[i]
+		btn.disabled = not enabled
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if enabled else Control.CURSOR_ARROW
+		if selected:
+			img.texture = _tex(SETUP_DIR + "bet_chip_%d_selected.png" % n)
+			img.position = Vector2(-12, -12)
+			img.size = Vector2(111, 111)
+		elif enabled:
+			img.texture = _tex(SETUP_DIR + "bet_chip_%d_normal.png" % n)
+			img.position = Vector2(0, 0)
+			img.size = Vector2(87, 87)
+		else:
+			img.texture = _tex(SETUP_DIR + "bet_chip_%d_disabled.png" % n)
+			img.position = Vector2(0, 0)
+			img.size = Vector2(87, 87)
+
+	# Pot row centered on x=960, top y=657
+	var pot_txt: String = "Pot: %d pogs" % (_stake_n * 2)
+	_layout_icon_text_row(_pot_icon, _pot_label, 960, 657, pot_txt, semi_font)
+
+	_error_label.text = _error_text
+	_error_label.visible = not _error_text.is_empty()
+
+
+func _layout_icon_text_row(icon: TextureRect, lbl: Label, center_x: int, top_y: int, txt: String, font: Font) -> void:
+	var tw: int = roundi(font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 33).x)
+	var total_w: int = 48 + 12 + tw
+	var x0: int = center_x - floori(float(total_w) * 0.5)
+	icon.position = Vector2(x0, top_y)
+	icon.size = Vector2(48, 48)
+	lbl.text = txt
+	lbl.position = Vector2(x0 + 60, top_y)
+	lbl.size = Vector2(tw + 4, 48)
+
+
+# ---------------------------------------------------------------- helpers
+
+func _make_pog_icon(design_id: int) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = PogFaces.texture_for(design_id, 0)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.size = Vector2(48, 48)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+func _make_body_label() -> Label:
+	var l := Label.new()
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", KantoTheme.font_ui_semibold())
+	l.add_theme_font_size_override("font_size", 33)
+	l.add_theme_color_override("font_color", INK)
+	return l
+
+
+func _tex(path: String) -> Texture2D:
+	if not _tex_cache.has(path):
+		_tex_cache[path] = load(path) as Texture2D
+	return _tex_cache[path] as Texture2D
 
 
 func _char_body_tex(preset: StringName) -> Texture2D:
@@ -171,564 +561,95 @@ func _char_body_tex(preset: StringName) -> Texture2D:
 	return _body_cache[preset] as Texture2D
 
 
-func _char_face_tex(preset: StringName) -> ImageTexture:
-	if not _face_cache.has(preset):
-		var full: Texture2D = _char_body_tex(preset)
-		var img: Image = full.get_image()
-		var sub: Image = img.get_region(Rect2i(5, 3, 14, 13))
-		_face_cache[preset] = ImageTexture.create_from_image(sub)
-	return _face_cache[preset] as ImageTexture
+func _make_9patch(tex_path: String, rect: Rect2i, ml: int, mt: int, mr: int, mb: int) -> NinePatchRect:
+	var n := NinePatchRect.new()
+	n.texture = _tex(tex_path)
+	n.position = Vector2(rect.position.x, rect.position.y)
+	n.size = Vector2(rect.size.x, rect.size.y)
+	n.patch_margin_left = ml
+	n.patch_margin_top = mt
+	n.patch_margin_right = mr
+	n.patch_margin_bottom = mb
+	n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return n
 
 
-func update_state(opp_idx: int, stake_n: int, min_s: int, max_s: int,
-		p_bag: int, o_bag: int, opp_name: String, opp_rank: String,
-		_splash: String, p_won: PackedInt32Array, o_won: PackedInt32Array, err_msg: String = "") -> void:
-	_opp_idx = opp_idx
-	_stake_n = stake_n
-	_min_stake = min_s
-	_max_stake = max_s
-	_p_bag = p_bag
-	_o_bag = o_bag
-	_opp_name_str = opp_name
-	if _rival_names.size() != 3:
-		_rival_names = NamePool.rival_names()
-	if not opp_name.is_empty():
-		_rival_names[clampi(opp_idx, 0, 2)] = opp_name
-	_opp_rank_str = opp_rank.capitalize()
-	_p_won = p_won
-	_o_won = o_won
-	_error_text = err_msg
-	queue_redraw()
+func _make_9slice_button(box: Rect2i, prefix: String, on_pressed: Callable) -> Array:
+	var btn := Button.new()
+	btn.position = Vector2(box.position.x, box.position.y)
+	btn.size = Vector2(box.size.x, box.size.y)
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var empty := StyleBoxEmpty.new()
+	for s: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(s, empty)
 
+	var t_normal: Texture2D = _tex(prefix + "_normal.png")
+	var t_hover: Texture2D = _tex(prefix + "_hover.png")
+	var t_pressed: Texture2D = _tex(prefix + "_pressed.png")
 
-static func _wrap_3(txt: String) -> String:
-	var words: PackedStringArray = txt.split(" ", false)
-	if words.size() <= 1:
-		return txt
-	var lines: Array[String] = []
-	var cur: String = ""
-	for w: String in words:
-		if cur.is_empty():
-			cur = w
-		elif cur.length() + 1 + w.length() <= 12:
-			cur += " " + w
+	var bg := NinePatchRect.new()
+	bg.texture = t_normal
+	bg.position = Vector2(-11, -11)
+	bg.size = Vector2(box.size.x + 22, box.size.y + 30)
+	bg.patch_margin_left = 18
+	bg.patch_margin_top = 24
+	bg.patch_margin_right = 18
+	bg.patch_margin_bottom = 36
+	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(bg)
+
+	var content := Control.new()
+	content.position = Vector2(0, 0)
+	content.size = Vector2(box.size.x, box.size.y)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(content)
+
+	var update_visual := func() -> void:
+		if btn.is_pressed():
+			bg.texture = t_pressed
+			content.position.y = 4.0
+		elif btn.is_hovered() or btn.has_focus():
+			bg.texture = t_hover
+			content.position.y = 0.0
 		else:
-			lines.append(cur)
-			cur = w
-	if not cur.is_empty():
-		lines.append(cur)
-	return "\n".join(lines)
+			bg.texture = t_normal
+			content.position.y = 0.0
+
+	btn.mouse_entered.connect(update_visual)
+	btn.mouse_exited.connect(update_visual)
+	btn.focus_entered.connect(update_visual)
+	btn.focus_exited.connect(update_visual)
+	btn.button_down.connect(update_visual)
+	btn.button_up.connect(update_visual)
+	btn.pressed.connect(on_pressed)
+
+	return [btn, bg, content]
 
 
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		var mp: Vector2 = _to_base((event as InputEventMouseMotion).position)
-		var ht: int = -1
-		for i: int in range(_tab_rects.size()):
-			if _tab_rects[i].has_point(mp):
-				ht = i
-				break
-		var hc: int = -1
-		for i: int in range(_chip_rects.size()):
-			if _chip_rects[i].has_point(mp) and (i + 1) >= _min_stake and (i + 1) <= _max_stake:
-				hc = i
-				break
-		var hb: bool = _btn_rect.has_point(mp)
-		if ht != _hover_tab or hc != _hover_chip or hb != _hover_btn:
-			_hover_tab = ht
-			_hover_chip = hc
-			_hover_btn = hb
-			queue_redraw()
-	elif event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			var mp: Vector2 = _to_base(mb.position)
-			for i: int in range(_tab_rects.size()):
-				if _tab_rects[i].has_point(mp):
-					opponent_selected.emit(i)
-					accept_event()
-					return
-			for i: int in range(_chip_rects.size()):
-				var n: int = i + 1
-				if _chip_rects[i].has_point(mp) and n >= _min_stake and n <= _max_stake:
-					stake_selected.emit(n)
-					accept_event()
-					return
-			if _btn_rect.has_point(mp):
-				challenge_pressed.emit()
-				accept_event()
-				return
+func _title_label_settings(font_size: int) -> LabelSettings:
+	var ls := LabelSettings.new()
+	ls.font = KantoTheme.font_ui()
+	ls.font_size = font_size
+	ls.font_color = CREAM_TEXT
+	ls.outline_size = 9
+	ls.outline_color = INK
+	ls.shadow_color = INK
+	ls.shadow_offset = Vector2(0, 9)
+	ls.shadow_size = 9
+	return ls
 
 
-func _to_base(p: Vector2) -> Vector2:
-	var sx: float = size.x / 1280.0 if size.x > 0.0 else 1.0
-	var sy: float = size.y / 720.0 if size.y > 0.0 else 1.0
-	return Vector2(p.x / sx, p.y / sy)
-
-
-func _draw() -> void:
-	var sx: float = size.x / 1280.0 if size.x > 0.0 else 1.0
-	var sy: float = size.y / 720.0 if size.y > 0.0 else 1.0
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, sy))
-
-	_draw_backdrop()
-	_draw_title_ribbon()
-	_draw_board(Rect2(34, 136, 214, 550), true, _p_won.size(), _p_won)
-	_draw_board(Rect2(1032, 136, 214, 550), false, _o_won.size(), _o_won)
-	_draw_rival_tabs()
-	_draw_arena()
-	_draw_stake_panel()
-	_draw_challenge_button()
-	if not _error_text.is_empty():
-		draw_string(_px_bold, Vector2(330, 608), _error_text, HORIZONTAL_ALIGNMENT_CENTER, 620, 20, Color("d9453a"))
-
-
-func _draw_backdrop() -> void:
-	# Outer dark frame with 4px checker dither
-	draw_rect(Rect2(0, 0, 1280, 720), Color("24170f"))
-	var dcol: Color = Color("2e1f15")
-	for y: int in range(0, 720, 8):
-		for x: int in range(0, 1280, 8):
-			if x >= 14 and x < 1266 and y >= 14 and y < 706:
-				continue
-			draw_rect(Rect2(x, y, 4, 4), dcol)
-			draw_rect(Rect2(x + 4, y + 4, 4, 4), dcol)
-
-	var play: Rect2 = Rect2(14, 14, 1252, 692)
-	# Hard-banded sunset sky (top 268px of play area)
-	var band_h: float = 268.0 / float(SKY_BANDS.size())
-	for i: int in range(SKY_BANDS.size()):
-		draw_rect(Rect2(play.position.x, play.position.y + float(i) * band_h, play.size.x, ceilf(band_h)), SKY_BANDS[i])
-
-	# Muted pixel skyline (houses + lit windows + utility/palm posts)
-	var horizon_y: float = play.position.y + 268.0
-	var wall_col: Color = Color("c9774f")
-	var roof_col: Color = Color("b0623f")
-	var win_col: Color = Color("ffd58f")
-	var houses: Array = [
-		[40, 90, 56], [140, 110, 68], [265, 80, 52], [360, 120, 62],
-		[500, 96, 58], [620, 116, 72], [755, 88, 54], [860, 118, 66],
-		[995, 92, 56], [1110, 110, 64],
-	]
-	for h: Array in houses:
-		var hx: float = float(h[0])
-		var hw: float = float(h[1])
-		var hh: float = float(h[2])
-		var hy: float = horizon_y - hh
-		draw_rect(Rect2(hx, hy, hw, hh), wall_col)
-		var roof: PackedVector2Array = PackedVector2Array([
-			Vector2(hx - 6, hy), Vector2(hx + hw * 0.5, hy - 22), Vector2(hx + hw + 6, hy)
-		])
-		draw_colored_polygon(roof, roof_col)
-		for wx: float in range(int(hx + 14), int(hx + hw - 18), 24):
-			draw_rect(Rect2(wx, hy + 16, 10, 12), win_col)
-	# Thin utility posts
-	for px: float in [248.0, 488.0, 742.0, 982.0]:
-		draw_rect(Rect2(px, horizon_y - 84, 5, 84), roof_col)
-		draw_rect(Rect2(px - 10, horizon_y - 76, 25, 4), roof_col)
-
-	# Floor: 4px ink line, 8px #cfae73 strip, #e9cf9c with 32px tile grid
-	draw_rect(Rect2(play.position.x, horizon_y, play.size.x, 4), INK)
-	draw_rect(Rect2(play.position.x, horizon_y + 4, play.size.x, 8), Color("cfae73"))
-	var floor_rect: Rect2 = Rect2(play.position.x, horizon_y + 12, play.size.x, play.end.y - (horizon_y + 12))
-	draw_rect(floor_rect, Color("e9cf9c"))
-	var grid_col: Color = Color(0.0, 0.0, 0.0, 0.055)
-	for gx: int in range(int(floor_rect.position.x), int(floor_rect.end.x), 32):
-		draw_line(Vector2(gx, floor_rect.position.y), Vector2(gx, floor_rect.end.y), grid_col, 1.0)
-	for gy: int in range(int(floor_rect.position.y), int(floor_rect.end.y), 32):
-		draw_line(Vector2(floor_rect.position.x, gy), Vector2(floor_rect.end.x, gy), grid_col, 1.0)
-
-	# Play area 4px ink border
-	draw_rect(play, INK, false, 4.0)
-
-
-func _draw_depth_box(rect: Rect2, fill: Color, hi: Color, shade: Color, border: int = 4, shadow_y: int = 7) -> void:
-	if shadow_y > 0:
-		draw_rect(Rect2(rect.position.x, rect.position.y + shadow_y, rect.size.x, rect.size.y), INK)
-	draw_rect(rect, fill)
-	# Inner top/left highlight
-	draw_rect(Rect2(rect.position.x + border, rect.position.y + border, rect.size.x - border * 2, 3), hi)
-	draw_rect(Rect2(rect.position.x + border, rect.position.y + border, 3, rect.size.y - border * 2), hi)
-	# Inner bottom/right shade
-	draw_rect(Rect2(rect.position.x + border, rect.end.y - border - 5, rect.size.x - border * 2, 5), shade)
-	draw_rect(Rect2(rect.end.x - border - 4, rect.position.y + border, 4, rect.size.y - border * 2), shade)
-	# Solid ink border
-	draw_rect(Rect2(rect.position.x + border * 0.5, rect.position.y + border * 0.5, rect.size.x - border, rect.size.y - border), INK, false, float(border))
-
-
-func _draw_outlined_text(font: Font, pos: Vector2, text: String, align: HorizontalAlignment, width: float, sz: int, fill: Color, outline_px: int = 3, shadow_y: int = 0) -> void:
-	if shadow_y > 0:
-		draw_string(font, pos + Vector2(0, shadow_y), text, align, width, sz, INK)
-	for oy: int in range(-outline_px, outline_px + 1):
-		for ox: int in range(-outline_px, outline_px + 1):
-			if ox != 0 or oy != 0:
-				draw_string(font, pos + Vector2(ox, oy), text, align, width, sz, INK)
-	draw_string(font, pos, text, align, width, sz, fill)
-
-
-func _draw_title_ribbon() -> void:
-	var s1: String = "Pogs "
-	var s2: String = "vs "
-	var s3: String = _opp_name_str
-	var title_sz: int = 46
-	var w1: float = _px_title.get_string_size(s1, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
-	var w2: float = _px_title.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
-	var w3: float = _px_title.get_string_size(s3, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
-	while (w1 + w2 + w3) > 470.0 and title_sz > 34:
-		title_sz -= 2
-		w1 = _px_title.get_string_size(s1, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
-		w2 = _px_title.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
-		w3 = _px_title.get_string_size(s3, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x
-	var text_w: float = w1 + w2 + w3
-	var rib_w: float = clampf(maxf(532.0, text_w + 152.0), 532.0, 640.0)
-	var rib_x: float = 640.0 - rib_w * 0.5
-	var rib: Rect2 = Rect2(rib_x, 24, rib_w, 66)
-	# Left & right folded tails (#c25e2a)
-	var l_tail: PackedVector2Array = PackedVector2Array([
-		Vector2(rib_x - 48.0, 36), Vector2(rib_x + 4.0, 36), Vector2(rib_x + 4.0, 96), Vector2(rib_x - 48.0, 96), Vector2(rib_x - 30.0, 66)
-	])
-	var r_tail: PackedVector2Array = PackedVector2Array([
-		Vector2(rib.end.x - 4.0, 36), Vector2(rib.end.x + 48.0, 36), Vector2(rib.end.x + 30.0, 66), Vector2(rib.end.x + 48.0, 96), Vector2(rib.end.x - 4.0, 96)
-	])
-	draw_colored_polygon(l_tail, ORANGE_SH)
-	draw_polyline(l_tail + PackedVector2Array([l_tail[0]]), INK, 3.0)
-	draw_colored_polygon(r_tail, ORANGE_SH)
-	draw_polyline(r_tail + PackedVector2Array([r_tail[0]]), INK, 3.0)
-
-	_draw_depth_box(rib, ORANGE, ORANGE_HI, ORANGE_SH, 4, 7)
-
-	# Tilted pogs on both sides (-12 deg and +12 deg)
-	_draw_tilted_pog(Vector2(rib.position.x + 46.0, 57), deg_to_rad(-12.0), 3.0, 0)
-	_draw_tilted_pog(Vector2(rib.end.x - 46.0, 57), deg_to_rad(12.0), 3.0, 1)
-
-	# "Pogs vs <name>" with gold "vs", 3px ink outline, drop shadow
-	var title_y: float = 72.0 - float(46 - title_sz) * 0.25
-	var tx: float = 640.0 - text_w * 0.5
-	_draw_outlined_text(_px_title, Vector2(tx, title_y), s1, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz, CREAM, 3, 5)
-	_draw_outlined_text(_px_title, Vector2(tx + w1, title_y), s2, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz, GOLD, 3, 5)
-	_draw_outlined_text(_px_title, Vector2(tx + w1 + w2, title_y), s3, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz, CREAM, 3, 5)
-
-
-func _draw_tilted_pog(center: Vector2, angle: float, sc: float, idx: int) -> void:
-	var sx: float = size.x / 1280.0 if size.x > 0.0 else 1.0
-	var sy: float = size.y / 720.0 if size.y > 0.0 else 1.0
-	draw_set_transform(center * Vector2(sx, sy), angle, Vector2(sc * sx, sc * sy))
-	draw_texture(_pog_tex[idx % _pog_tex.size()], Vector2(-8, -8))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(sx, sy))
-
-
-func _draw_board(rect: Rect2, is_you: bool, score: int, won_ids: PackedInt32Array) -> void:
-	_draw_depth_box(rect, WOOD_BASE, WOOD_HI, WOOD_SH, 4, 7)
-	# Corner nails
-	for np: Vector2 in [
-		Vector2(rect.position.x + 9, rect.position.y + 9),
-		Vector2(rect.end.x - 13, rect.position.y + 9),
-		Vector2(rect.position.x + 9, rect.end.y - 13),
-		Vector2(rect.end.x - 13, rect.end.y - 13),
-	]:
-		draw_rect(Rect2(np, Vector2(4, 4)), INK)
-		draw_rect(Rect2(np + Vector2(1, 1), Vector2(2, 2)), WOOD_HI)
-
-	# Header bar (You / rival name Bold white + ink outline/shadow; dynamic size so long names never collide with score)
-	var hdr: Rect2 = Rect2(rect.position.x + 14, rect.position.y + 18, rect.size.x - 28, 42)
-	var h_col: Color = TEAL if is_you else ORANGE
-	var h_hi: Color = TEAL_HI if is_you else ORANGE_HI
-	var h_sh: Color = TEAL_SH if is_you else ORANGE_SH
-	_draw_depth_box(hdr, h_col, h_hi, h_sh, 3, 4)
-	var hdr_name: String = "You" if is_you else _opp_name_str
-	var score_str: String = str(score)
-	var score_w: float = _px_bold.get_string_size(score_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
-	var max_name_w: float = hdr.size.x - score_w - 30.0
-	var hdr_sz: int = 22
-	while _px_bold.get_string_size(hdr_name, HORIZONTAL_ALIGNMENT_LEFT, -1, hdr_sz).x > max_name_w and hdr_sz > 14:
-		hdr_sz -= 1
-	_draw_outlined_text(_px_bold, Vector2(hdr.position.x + 10, hdr.position.y + 29), hdr_name, HORIZONTAL_ALIGNMENT_LEFT, -1, hdr_sz, Color.WHITE, 3, 2)
-	_draw_outlined_text(_px_bold, Vector2(hdr.position.x, hdr.position.y + 31), score_str, HORIZONTAL_ALIGNMENT_RIGHT, hdr.size.x - 10, 28, Color.WHITE, 3, 2)
-
-	# "Pogs won" (SemiBold 26/1.5=17, #3d2a18)
-	draw_string(_px_semibold, Vector2(rect.position.x, rect.position.y + 82), "Pogs won", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, Color("3d2a18"))
-
-	# Recessed socket well (4x6 = 24 circular sockets)
-	var well: Rect2 = Rect2(rect.position.x + 14, rect.position.y + 92, rect.size.x - 28, 368)
-	draw_rect(well, WELL_COL)
-	draw_rect(Rect2(well.position.x, well.position.y, well.size.x, 4), Color("946f3c"))
-	draw_rect(Rect2(well.position.x, well.position.y, 4, well.size.y), Color("946f3c"))
-	draw_rect(well, INK, false, 3.0)
-
-	var cols: int = 4
-	var rows: int = 6
-	var cell_w: float = (well.size.x - 16.0) / float(cols)
-	var cell_h: float = (well.size.y - 16.0) / float(rows)
-	for r: int in range(rows):
-		for c: int in range(cols):
-			var idx: int = r * cols + c
-			var cx: float = well.position.x + 8.0 + (float(c) + 0.5) * cell_w
-			var cy: float = well.position.y + 8.0 + (float(r) + 0.5) * cell_h
-			if idx < won_ids.size():
-				var tex: Texture2D = _pog_tex[won_ids[idx] % _pog_tex.size()]
-				draw_texture_rect(tex, Rect2(cx - 16, cy - 16, 32, 32), false)
-			else:
-				draw_circle(Vector2(cx, cy - 1), 15.0, Color("8a6638"))
-				draw_circle(Vector2(cx, cy + 1), 14.0, SOCKET_COL)
-
-	# Dashed divider & hint (SemiBold 24/1.5=16, #3d2a18)
-	var div_y: float = rect.end.y - 68.0
-	for dx: int in range(int(rect.position.x + 16), int(rect.end.x - 16), 10):
-		draw_rect(Rect2(dx, div_y, 5, 2), Color("7a4a24"))
-	var hint: String = "Win a round to\nstart your stack" if is_you else ("Don't let %s\nfill this up" % _opp_name_str)
-	var lines: PackedStringArray = hint.split("\n")
-	var hint_sz: int = 18
-	for line_txt: String in lines:
-		while _px_semibold.get_string_size(line_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, hint_sz).x > rect.size.x - 20.0 and hint_sz > 13:
-			hint_sz -= 1
-	draw_string(_px_semibold, Vector2(rect.position.x, div_y + 24), lines[0], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, hint_sz, Color("3d2a18"))
-	if lines.size() > 1:
-		draw_string(_px_semibold, Vector2(rect.position.x, div_y + 44), lines[1], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, hint_sz, Color("3d2a18"))
-
-
-func _draw_rival_tabs() -> void:
-	draw_string(_px_semibold, Vector2(268, 111), "Choose your rival", HORIZONTAL_ALIGNMENT_CENTER, 744, 22, INK)
-	var names: Array[String] = _rival_names if _rival_names.size() == 3 else NamePool.rival_names()
-	var ranks: Array[String] = ["Newbie", "Steady", "Sharp"]
-	var pad: float = 9.0
-	var face_w: float = 40.0
-	var face_h: float = 40.0
-	var tab_h: float = face_h + pad * 2.0
-	var gap: float = 14.0
-	var name_sz: int = 24
-	var rank_sz: int = 18
-	var widths: Array[float] = []
-	var total_w: float = 0.0
-	for _attempt: int in range(6):
-		widths.clear()
-		total_w = gap * 2.0
-		for i: int in range(3):
-			var nw: float = _px_semibold.get_string_size(names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz).x
-			var rw: float = 3.0 * 13.0 + 4.0 + _px_med.get_string_size(ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, rank_sz).x
-			var w: float = pad * 2.0 + face_w + 20.0 + maxf(nw, rw)
-			widths.append(w)
-			total_w += w
-		if total_w <= 748.0:
-			break
-		if gap > 10.0:
-			gap = 10.0
-		elif name_sz > 18:
-			name_sz -= 2
-		else:
-			rank_sz = maxi(15, rank_sz - 1)
-	var cur_x: float = 640.0 - total_w * 0.5
-	_tab_rects.clear()
-	for i: int in range(3):
-		var sel: bool = i == _opp_idx
-		var hov: bool = i == _hover_tab and not sel
-		var lift: float = 0.0
-		var r: Rect2 = Rect2(cur_x, 118.0 + lift, widths[i], tab_h)
-		cur_x += widths[i] + gap
-		_tab_rects.append(r)
-		var th: Dictionary = RIVAL_THEMES[i]
-		var fill: Color = th["frame"] if sel else (Color.WHITE if hov else CREAM)
-		var hi: Color = th["frame_hi"] if sel else Color.WHITE
-		var sh: Color = th["frame_sh"] if sel else (th["frame"] if hov else TAN_DARK)
-		if sel:
-			draw_rect(r.grow(3.0), GOLD)  # clear selected outline
-		_draw_depth_box(r, fill, hi, sh, 3, 8 if sel else 5)
-		var f_rect: Rect2 = Rect2(r.position.x + pad, r.position.y + pad, face_w, face_h)
-		draw_rect(f_rect, th["sky"])
-		draw_rect(f_rect, INK, false, 2.0)
-		draw_texture_rect(_char_face_tex(RIVAL_PRESETS[i]), Rect2(f_rect.position + Vector2(3, 3), Vector2(face_w - 6, face_h - 6)), false)
-		var text_x: float = f_rect.end.x + 10.0
-		if sel:
-			_draw_outlined_text(_px_semibold, Vector2(text_x, r.position.y + pad + 16), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz, Color.WHITE, 3, 2)
-		else:
-			draw_string(_px_semibold, Vector2(text_x, r.position.y + pad + 16), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz, INK)
-		for p: int in range(3):
-			var px: float = text_x + float(p) * 13.0
-			var py: float = r.position.y + pad + 22
-			var pcol: Color = (GOLD if sel else ORANGE) if p <= i else Color(0.17, 0.11, 0.08, 0.25)
-			draw_rect(Rect2(px, py, 11, 11), pcol)
-			draw_rect(Rect2(px, py, 11, 11), INK, false, 1.5)
-		if sel:
-			_draw_outlined_text(_px_med, Vector2(text_x + 43.0, r.position.y + pad + 35), ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, rank_sz, Color.WHITE, 2, 1)
-		else:
-			draw_string(_px_med, Vector2(text_x + 43.0, r.position.y + pad + 35), ranks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, rank_sz, INK)
-
-
-func _draw_arena() -> void:
-	# Left fighter card: YOU (250x226)
-	var left_card: Rect2 = Rect2(316, 206, 250, 226)
-	_draw_fighter_card(left_card, true, &"player", "You", "", _p_bag)
-
-	# Right fighter card: OPPONENT (250x226)
-	var right_card: Rect2 = Rect2(714, 206, 250, 226)
-	var opp_preset: StringName = RIVAL_PRESETS[clampi(_opp_idx, 0, RIVAL_PRESETS.size() - 1)]
-	_draw_fighter_card(right_card, false, opp_preset, _opp_name_str, _opp_rank_str, _o_bag)
-
-	# VS 16-point starburst + BETS pill
-	var vc: Vector2 = Vector2(640, 300)
-	var pts: PackedVector2Array = PackedVector2Array()
-	for i: int in range(32):
-		var a: float = float(i) * TAU / 32.0
-		var rad: float = 42.0 if i % 2 == 0 else 28.0
-		pts.append(vc + Vector2(cos(a), sin(a)) * rad)
-	draw_colored_polygon(pts, GOLD)
-	draw_polyline(pts + PackedVector2Array([pts[0]]), INK, 3.0)
-	_draw_outlined_text(_px_bold, Vector2(vc.x - 30, vc.y + 10), "VS", HORIZONTAL_ALIGNMENT_CENTER, 60, 28, CREAM, 3, 2)
-
-	var bet_txt: String = "Bets %d-%d" % [_min_stake, _max_stake]
-	var bet_w: float = _px_bold.get_string_size(bet_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 22.0
-	var bet_pill: Rect2 = Rect2(640.0 - bet_w * 0.5, 362, bet_w, 26)
-	draw_rect(bet_pill, INK)
-	draw_string(_px_bold, Vector2(bet_pill.position.x, bet_pill.position.y + 19), bet_txt, HORIZONTAL_ALIGNMENT_CENTER, bet_pill.size.x, 18, GOLD_HI)
-
-
-func _draw_stage_pattern(r: Rect2, kind: int, col: Color) -> void:
-	if kind == 0:  # vertical stripes
-		var x: float = r.position.x + 8.0
-		while x + 10.0 <= r.end.x:
-			draw_rect(Rect2(x, r.position.y, 10, r.size.y), col)
-			x += 24.0
-	elif kind == 1:  # dots
-		var y: float = r.position.y + 10.0
-		var row: int = 0
-		while y < r.end.y - 6.0:
-			var x: float = r.position.x + 12.0 + (12.0 if row % 2 == 1 else 0.0)
-			while x < r.end.x - 6.0:
-				draw_rect(Rect2(x - 3, y - 3, 6, 6), col)
-				x += 24.0
-			y += 20.0
-			row += 1
-	elif kind == 2:  # diamonds
-		var y: float = r.position.y + 14.0
-		while y < r.end.y - 10.0:
-			var x: float = r.position.x + 16.0
-			while x < r.end.x - 10.0:
-				draw_colored_polygon(PackedVector2Array([Vector2(x, y - 8), Vector2(x + 8, y), Vector2(x, y + 8), Vector2(x - 8, y)]), col)
-				x += 32.0
-			y += 24.0
-
-
-func _draw_fighter_card(rect: Rect2, is_player: bool, preset: StringName, cname: String, rank_badge: String, bag_n: int) -> void:
-	var th: Dictionary = PLAYER_THEME if is_player else RIVAL_THEMES[clampi(_opp_idx, 0, 2)]
-	_draw_depth_box(rect, th["frame_fill"], Color.WHITE, th["frame"], 4, 7)
-	var stage_r: Rect2 = Rect2(rect.position.x + 4, rect.position.y + 4, rect.size.x - 8, 134)
-	var sky_r: Rect2 = Rect2(stage_r.position.x, stage_r.position.y, stage_r.size.x, 94)
-	draw_rect(sky_r, th["sky"])
-	_draw_stage_pattern(sky_r, int(th["pattern"]), th["pattern_col"])
-	draw_rect(Rect2(stage_r.position.x, stage_r.position.y + 94, stage_r.size.x, 40), th["ground"])
-	draw_line(Vector2(stage_r.position.x, stage_r.end.y), Vector2(stage_r.end.x, stage_r.end.y), INK, 3.0)
-
-	var cx: float = stage_r.position.x + stage_r.size.x * 0.5
-	var feet_y: float = stage_r.position.y + 126.0
-	draw_circle(Vector2(cx, feet_y), 16.0, Color(0.17, 0.11, 0.08, 0.22))
-	var btex: Texture2D = _char_body_tex(preset)
-	var bw: float = float(btex.get_width()) * 3.5
-	var bh: float = float(btex.get_height()) * 3.5
-	draw_texture_rect(btex, Rect2(cx - bw * 0.5, feet_y - bh, bw, bh), false)
-
-	var tag_txt: String = "P1" if is_player else "CPU"
-	var tag_w: float = maxf(44.0, _px_bold.get_string_size(tag_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16.0)
-	var tag_r: Rect2 = Rect2(rect.position.x + 12 if is_player else rect.end.x - tag_w - 12, rect.position.y - 10, tag_w, 24)
-	_draw_depth_box(tag_r, th["frame"], th["frame_hi"], th["frame_sh"], 2, 3)
-	_draw_outlined_text(_px_bold, Vector2(tag_r.position.x, tag_r.position.y + 17), tag_txt, HORIZONTAL_ALIGNMENT_CENTER, tag_r.size.x, 18, Color.WHITE, 2, 2)
-
-	var name_y: float = stage_r.end.y + 32.0
-	var name_col: Color = th["name"]
-	if rank_badge.is_empty():
-		draw_string(_px_semibold, Vector2(rect.position.x, name_y), cname, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 28, name_col)
-	else:
-		var name_sz: int = 28
-		var rank_sz: int = 18
-		var nw: float = _px_semibold.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz).x
-		var rw: float = _px_med.get_string_size(rank_badge, HORIZONTAL_ALIGNMENT_LEFT, -1, rank_sz).x + 14.0
-		var max_row_w: float = rect.size.x - 20.0
-		while (nw + 8.0 + rw) > max_row_w and name_sz > 18:
-			name_sz -= 2
-			nw = _px_semibold.get_string_size(cname, HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz).x
-		if (nw + 8.0 + rw) > max_row_w:
-			rank_sz = 16
-			rw = _px_med.get_string_size(rank_badge, HORIZONTAL_ALIGNMENT_LEFT, -1, rank_sz).x + 12.0
-		var bx: float = rect.position.x + (rect.size.x - (nw + 8.0 + rw)) * 0.5
-		draw_string(_px_semibold, Vector2(bx, name_y), cname, HORIZONTAL_ALIGNMENT_LEFT, -1, name_sz, name_col)
-		var br: Rect2 = Rect2(bx + nw + 8, name_y - 20, rw, 24)
-		draw_rect(br, CREAM)
-		draw_rect(br, name_col, false, 2.0)
-		draw_string(_px_med, Vector2(br.position.x, br.position.y + 18), rank_badge, HORIZONTAL_ALIGNMENT_CENTER, br.size.x, rank_sz, INK)
-
-	# Bag row: pog icons + "Pogs: N"
-	var bag_y: float = name_y + 30.0
-	var bag_str: String = "Pogs: %d" % bag_n
-	var bag_w: float = _px_semibold.get_string_size(bag_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-	var icons_w: float = 44.0
-	var start_px: float = rect.position.x + (rect.size.x - (icons_w + 8.0 + bag_w)) * 0.5
-	for k: int in range(3):
-		draw_texture_rect(_pog_tex[k % _pog_tex.size()], Rect2(start_px + float(k) * 11.0, bag_y - 19, 22, 22), false)
-	draw_string(_px_semibold, Vector2(start_px + icons_w + 8.0, bag_y), bag_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
-
-
-func _draw_stake_panel() -> void:
-	var sr: Rect2 = Rect2(330, 496, 620, 88)
-	_draw_depth_box(sr, PAPER, CREAM, TAN_DARK, 4, 7)
-
-	# Left: Stake / pogs per side (Bold 33/1.5=22, SemiBold 24/1.5=16 #5a3d22)
-	draw_string(_px_bold, Vector2(sr.position.x + 22, sr.position.y + 38), "Stake", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, INK)
-	draw_string(_px_semibold, Vector2(sr.position.x + 22, sr.position.y + 60), "pogs per side", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("5a3d22"))
-
-	# Middle: 5 round chips 1..5
-	_chip_rects.clear()
-	for i: int in range(5):
-		var n: int = i + 1
-		var allowed: bool = n >= _min_stake and n <= _max_stake
-		var sel: bool = n == _stake_n
-		var lift: float = -4.0 if sel else (-2.0 if i == _hover_chip else 0.0)
-		var cc: Vector2 = Vector2(sr.position.x + 178.0 + float(i) * 56.0, sr.position.y + 44.0 + lift)
-		_chip_rects.append(Rect2(cc - Vector2(22, 22), Vector2(44, 44)))
-		if sel:
-			draw_circle(cc + Vector2(0, 4), 24.0, INK)
-			draw_circle(cc, 24.0, INK)
-			draw_circle(cc, 21.0, Color.WHITE)
-			draw_circle(cc, 18.0, GOLD)
-			draw_circle(cc, 15.0, GOLD_HI)
-		elif allowed:
-			draw_circle(cc + Vector2(0, 3), 20.0, INK)
-			draw_circle(cc, 20.0, INK)
-			draw_circle(cc + Vector2(0, 2), 17.0, TAN_DARK)
-			draw_circle(cc, 16.0, CREAM)
-		else:
-			draw_circle(cc, 18.0, Color("d6c3a0"))
-			draw_circle(cc, 18.0, Color("9a8564"), false, 2.0)
-			draw_line(cc + Vector2(-10, 10), cc + Vector2(10, -10), Color("8a7554"), 2.5)
-		draw_string(_px_bold, Vector2(cc.x - 16, cc.y + 7), str(n), HORIZONTAL_ALIGNMENT_CENTER, 32, 22, INK if allowed else Color("8a7554"))
-
-	# Dashed vertical divider
-	var vx: float = sr.position.x + 446.0
-	for dy: int in range(int(sr.position.y + 14), int(sr.end.y - 14), 8):
-		draw_rect(Rect2(vx, dy, 2, 4), Color("8a623a"))
-
-	# Right: 2 overlapping pogs + Pot + total (dynamic HBox gap so "10 pogs" never collides)
-	draw_texture_rect(_pog_tex[0], Rect2(vx + 16, sr.position.y + 28, 30, 30), false)
-	draw_texture_rect(_pog_tex[1], Rect2(vx + 32, sr.position.y + 32, 30, 30), false)
-	draw_string(_px_bold, Vector2(vx + 72, sr.position.y + 32), "Pot", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("5a3d22"))
-	var pot_str: String = str(_stake_n * 2)
-	var pot_w: float = _px_bold.get_string_size(pot_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-	draw_string(_px_bold, Vector2(vx + 72, sr.position.y + 64), pot_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, INK)
-	draw_string(_px_semibold, Vector2(vx + 72 + pot_w + 7.0, sr.position.y + 62), "pogs", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("5a3d22"))
-
-
-func _draw_challenge_button() -> void:
-	var br: Rect2 = _btn_rect
-	if _hover_btn:
-		br.position.y -= 2.0
-	_draw_depth_box(br, ORANGE, ORANGE_HI, ORANGE_SH, 4, 8)
-	draw_texture_rect(_pog_tex[1], Rect2(br.position.x + 150, br.position.y + 18, 32, 32), false)
-	_draw_outlined_text(_px_title, Vector2(br.position.x + 194, br.position.y + 44), "CHALLENGE!", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, CREAM, 3, 2)
-
-	# Cream Enter keycap with pixel return arrow (Bold 26/1.5=17)
-	var kr: Rect2 = Rect2(br.position.x + 412, br.position.y + 17, 102, 34)
-	_draw_depth_box(kr, CREAM, Color.WHITE, TAN_DARK, 2, 3)
-	draw_string(_px_bold, Vector2(kr.position.x + 14, kr.position.y + 23), "Enter", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
-	var ax: float = kr.position.x + 82.0
-	var ay: float = kr.position.y + 18.0
-	draw_line(Vector2(ax, ay - 6), Vector2(ax, ay), INK, 2.0)
-	draw_line(Vector2(ax, ay), Vector2(ax - 10, ay), INK, 2.0)
-	draw_line(Vector2(ax - 10, ay), Vector2(ax - 6, ay - 4), INK, 2.0)
-	draw_line(Vector2(ax - 10, ay), Vector2(ax - 6, ay + 4), INK, 2.0)
+func _colored_btn_label_settings(font_size: int) -> LabelSettings:
+	var ls := LabelSettings.new()
+	ls.font = KantoTheme.font_ui()
+	ls.font_size = font_size
+	ls.font_color = Color.WHITE
+	ls.outline_size = 6
+	ls.outline_color = INK
+	ls.shadow_color = INK
+	ls.shadow_offset = Vector2(0, 6)
+	ls.shadow_size = 6
+	return ls
