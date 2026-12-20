@@ -9,19 +9,22 @@ extends Control
 const BULB_COLORS: Array[Color] = [XmasArt.RED, XmasArt.GOLD, XmasArt.BULB_GREEN, XmasArt.BULB_WHITE]
 const BULB_GAP: float = 64.0
 const WIRE: Color = Color("2b1d14")
-const FADE_IN_DELAY: float = 0.06
-const FADE_IN_TIME: float = 0.28
-const REDUCED_FADE_TIME: float = 0.10
+const FADE_IN_DELAY: float = 0.14
+const FADE_IN_TIME: float = 0.36
+const REDUCED_FADE_TIME: float = 0.12
 
 var page: Rect2 = Rect2()
 var trim: bool = true
 var corners: bool = true
 var parol_center: Vector2 = Vector2(-1.0, -1.0)
+## Delay before the border starts fading in once the page becomes visible.
+var fade_in_delay: float = FADE_IN_DELAY
 ## 0 = day, 1 = full night: how brightly the little parol glows.
 var night: float = 0.0
 var _time: float = 0.0
 var _glow: TextureRect = null
 var _fade_tween: Tween = null
+var _fade_gen: int = 0
 
 
 static func attach(host: Control, page_rect: Rect2, with_trim: bool = true) -> XmasFrame:
@@ -62,26 +65,53 @@ func _ready() -> void:
 		_glow.material = add
 		add_child(_glow)
 	else:
+		modulate.a = 0.0
 		visibility_changed.connect(_on_visibility_changed)
-		_play_fade_in()
+		if is_visible_in_tree():
+			_play_fade_in()
+
+
+func restart_fade_in(delay_override: float = -1.0) -> void:
+	if _is_hud():
+		return
+	_play_fade_in(delay_override)
 
 
 func _on_visibility_changed() -> void:
 	if is_visible_in_tree():
 		_play_fade_in()
 	else:
+		_fade_gen += 1
+		if _fade_tween != null and _fade_tween.is_valid():
+			_fade_tween.kill()
+		_fade_tween = null
 		modulate.a = 0.0
 
 
-func _play_fade_in() -> void:
+func _play_fade_in(delay_override: float = -1.0) -> void:
+	_fade_gen += 1
+	var gen: int = _fade_gen
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
+	_fade_tween = null
 	modulate.a = 0.0
-	if not is_inside_tree():
+	if not is_inside_tree() or not is_visible_in_tree():
+		return
+	var calm: int = 0
+	for _i: int in 6:
+		if gen != _fade_gen or not is_inside_tree() or not is_visible_in_tree():
+			return
+		await get_tree().process_frame
+		if gen != _fade_gen or not is_inside_tree() or not is_visible_in_tree():
+			return
+		calm = calm + 1 if get_process_delta_time() < 0.04 else 0
+		if calm >= 2:
+			break
+	if gen != _fade_gen or not is_inside_tree() or not is_visible_in_tree():
 		return
 	var reduced: bool = PanelAnim.reduced_motion()
 	var dur: float = REDUCED_FADE_TIME if reduced else FADE_IN_TIME
-	var delay: float = 0.0 if reduced else FADE_IN_DELAY
+	var delay: float = 0.0 if reduced else (delay_override if delay_override >= 0.0 else fade_in_delay)
 	_fade_tween = create_tween()
 	_fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_fade_tween.set_ignore_time_scale(true)

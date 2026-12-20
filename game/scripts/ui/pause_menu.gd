@@ -129,7 +129,7 @@ func _build_main() -> Control:
 	_vbox.add_theme_constant_override("separation", BTN_STEP - 117)
 	root.add_child(_vbox)
 
-	_resume_btn = _make_pause_btn("resume", BTN_Y0, close)
+	_resume_btn = _make_pause_btn("resume", BTN_Y0, func() -> void: close())
 	var settings := _make_pause_btn("settings", BTN_Y0 + BTN_STEP, func() -> void: _set_view(View.SETTINGS))
 	var controls := _make_pause_btn("controls", BTN_Y0 + BTN_STEP * 2, func() -> void: _set_view(View.CONTROLS))
 	_street_btn = _make_pause_btn("street", BTN_Y0_6 + BTN_STEP_6 * 3, func() -> void:
@@ -203,7 +203,7 @@ func _layout_main_buttons() -> void:
 func _build_settings() -> Control:
 	_settings_view = SettingsView.new()
 	_settings_view.sfx.connect(_sfx)
-	_settings_view.back_pressed.connect(_go_back)
+	_settings_view.back_pressed.connect(func() -> void: _go_back(false))
 	_first_focus.append(_settings_view.first_focus_control())
 	return _settings_view
 
@@ -211,7 +211,7 @@ func _build_settings() -> Control:
 func _build_controls() -> Control:
 	_how_view = HowToPlayView.new()
 	_how_view.sfx.connect(_sfx)
-	_how_view.back_pressed.connect(_go_back)
+	_how_view.back_pressed.connect(func() -> void: _go_back(false))
 	_first_focus.append(_how_view.first_focus_control())
 	return _how_view
 
@@ -226,11 +226,11 @@ func _first_focus_for(v: int) -> Control:
 	return _first_focus[v] if v >= 0 and v < _first_focus.size() else null
 
 
-func _go_back() -> void:
+func _go_back(play_sound: bool = true) -> void:
 	if _close_on_back or _view == View.MAIN:
-		close()
+		close(play_sound)
 	else:
-		_set_view(View.MAIN)
+		_set_view(View.MAIN, play_sound)
 
 
 func _set_view(v: int, sound: bool = true) -> void:
@@ -298,7 +298,7 @@ func is_open() -> bool:
 
 
 func open(initial_view: int = View.MAIN, activity_active: bool = false, round_in_progress: bool = false) -> void:
-	z_index = 200
+	z_index = 1000
 	remove_meta(&"closing")
 	_activity_active = activity_active
 	_activity_in_progress = round_in_progress
@@ -337,13 +337,14 @@ func open_settings() -> void:
 	open(View.SETTINGS)
 
 
-func close() -> void:
+func close(play_sound: bool = true) -> void:
 	if has_meta(&"closing") or not visible:
 		return
 	set_meta(&"closing", true)
 	if _settings_view != null:
 		_settings_view.flush_save()
-	_sfx(&"ui_close")
+	if play_sound:
+		_sfx(&"ui_close")
 	var active_v: Control = _views[_view]
 	var reduced: bool = PanelAnim.reduced_motion()
 	var out_dur: float = PanelAnim.REDUCED_TIME if reduced else PanelAnim.OUT_TIME
@@ -367,4 +368,6 @@ func close() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and not _quit_dialog.visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		_go_back()
+		if _view == View.CONTROLS and _how_view != null and _how_view.is_closing():
+			return
+		_go_back(true)

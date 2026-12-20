@@ -59,6 +59,7 @@ var _credits_panel: Control
 var _credits_view: CreditsView
 var _adt_panel: Control
 var _adt_view: AdtLabView
+var _adt_closed_sfx: bool = false
 var _cheat_step: int = 0  # how many letters of A, D, T have been typed in a row
 var _time: float = 0.0
 var _jeep_x: float = 250.0
@@ -132,6 +133,7 @@ func show_adt_lab() -> void:
 
 
 func hide_panels() -> void:
+	_adt_closed_sfx = false
 	if _settings_view != null:
 		_settings_view.flush_save()
 	_settings_panel.hide()
@@ -179,6 +181,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and (_settings_panel.visible or _how_panel.visible \
 			or _credits_panel.visible or _adt_panel.visible):
 		get_viewport().set_input_as_handled()
+		if _how_panel.visible and _how_view != null and _how_view.is_closing():
+			return
 		sfx.emit(&"ui_close")
 		hide_panels()
 
@@ -527,9 +531,7 @@ func _build_settings() -> Control:
 	root.add_child(dim)
 	_settings_view = SettingsView.new()
 	_settings_view.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
-	_settings_view.back_pressed.connect(func() -> void:
-		sfx.emit(&"ui_close")
-		hide_panels())
+	_settings_view.back_pressed.connect(hide_panels)
 	root.add_child(_settings_view)
 	add_child(root)
 	root.hide()
@@ -545,9 +547,7 @@ func _build_how_to_play() -> Control:
 	root.add_child(dim)
 	_how_view = HowToPlayView.new()
 	_how_view.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
-	_how_view.back_pressed.connect(func() -> void:
-		sfx.emit(&"ui_close")
-		hide_panels())
+	_how_view.back_pressed.connect(hide_panels)
 	root.add_child(_how_view)
 	add_child(root)
 	root.hide()
@@ -562,9 +562,14 @@ func _build_adt_lab() -> Control:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 	_adt_view = AdtLabView.new()
-	_adt_view.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
+	_adt_view.sfx.connect(func(id: StringName) -> void:
+		if id == &"ui_close":
+			_adt_closed_sfx = true
+		sfx.emit(id))
 	_adt_view.back_pressed.connect(func() -> void:
-		sfx.emit(&"ui_close")
+		if not _adt_closed_sfx:
+			sfx.emit(&"ui_close")
+		_adt_closed_sfx = false
 		hide_panels())
 	root.add_child(_adt_view)
 	add_child(root)
@@ -581,9 +586,7 @@ func _build_credits() -> Control:
 	root.add_child(dim)
 	_credits_view = CreditsView.new()
 	_credits_view.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
-	_credits_view.back_pressed.connect(func() -> void:
-		sfx.emit(&"ui_close")
-		hide_panels())
+	_credits_view.back_pressed.connect(hide_panels)
 	root.add_child(_credits_view)
 	add_child(root)
 	root.hide()
