@@ -454,7 +454,7 @@ func _refresh_view() -> void:
 	_layout_icon_text_row(_you_pogs_icon, _you_pogs_label, 383, 866, you_pogs_txt, semi_font)
 
 	# Rival sprite bottom-centered on x=1538, feet at y=729
-	var r_tex: Texture2D = _char_body_tex(RIVAL_PRESETS[_opp_idx])
+	var r_tex: Texture2D = _char_body_tex_for_name(_opp_name_str, RIVAL_PRESETS[_opp_idx])
 	var rw: int = r_tex.get_width() * SPRITE_SCALE
 	var rh: int = r_tex.get_height() * SPRITE_SCALE
 	_rival_sprite.texture = r_tex
@@ -559,6 +559,15 @@ func _char_body_tex(preset: StringName) -> Texture2D:
 		var frames: SpriteFrames = PixelSprites.character_frames(PixelSprites.preset_look(preset))
 		_body_cache[preset] = frames.get_frame_texture(&"idle_down", 0)
 	return _body_cache[preset] as Texture2D
+
+
+func _char_body_tex_for_name(char_name: String, fallback_preset: StringName) -> Texture2D:
+	if char_name.is_empty():
+		return _char_body_tex(fallback_preset)
+	if not _body_cache.has(char_name):
+		var frames: SpriteFrames = CastSheets.frames_for_name(char_name)
+		_body_cache[char_name] = frames.get_frame_texture(&"idle_down", 0)
+	return _body_cache[char_name] as Texture2D
 
 
 func _make_9patch(tex_path: String, rect: Rect2i, ml: int, mt: int, mr: int, mb: int) -> NinePatchRect:

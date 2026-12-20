@@ -1,0 +1,18 @@
+CREAM='#f6efe2'
+RED=('#c8303c','#8a1f2a','#e0646a'); GREEN=('#2f8a5f','#1d5e3f','#63c38d')
+CAST=[
+ dict(n='1',d='Spiky, holiday sweater',skin='medium',hair='Spiky',hair_col='black',top='Sweater',top_col=RED,extra={'1':CREAM,'2':'#2f8a5f'},bottom='Shorts',bot_col=('#4a5a55','#36433f'),shoes='Sneakers',mouth='grin'),
+ dict(n='2',d='Buzz, hoodie, beanie, scarf',skin='tan',hair='Buzz',hair_col='black',top='Hoodie',top_col=('#e0a92e','#b07e1c','#f5cf6a'),bottom='Pants',bot_col=('#3a4660','#283246'),shoes='Tsinelas',mouth='small',acc=['Scarf','Beanie'],extra={'1':CREAM,'3':'#c8303c','4':CREAM,'7':'#2f8a5f','8':'#1d5e3f','9':CREAM,'V':'#3a4660'}),
+ dict(n='3',d='Curly, tee, antlers',skin='deep',hair='Curly',hair_col='black',top='Tee',top_col=('#f3ede2','#c9c0b2','#ffffff'),bottom='Shorts',bot_col=('#7a4a2a','#5a3420'),shoes='Tsinelas',mouth='smile',acc=['Antlers'],extra={'A':'#8a5a36','V':'#c8303c'}),
+ dict(n='4',d='Side part, glasses, jacket',skin='light',hair='Side part',hair_col='darkbrown',top='Jacket',top_col=('#2a3f6a','#1d2b4a','#4a6aa0'),extra={'X':'#f3ede2'},bottom='Pants',bot_col=('#5a5048','#3f3832'),shoes='Sneakers',mouth='flat',acc=['Glasses']),
+ dict(n='5',d='Messy, basketball jersey',skin='tan',hair='Messy',hair_col='darkbrown',top='Jersey',top_col=('#3f6fc0','#2a4e8c','#6f98d8'),extra={'1':CREAM},bottom='Shorts',bot_col=('#2a4e8c','#1d3866'),shoes='Tsinelas',mouth='grin',extra2={'V':'#3f6fc0'}),
+ dict(n='6',d='Bowl cut, striped tee',skin='medium',hair='Bowl',hair_col='black',top='Striped tee',top_col=('#2f8a5f','#1d5e3f','#63c38d'),extra={'1':CREAM},bottom='Shorts',bot_col=('#c9a56a','#a3844f'),shoes='Sneakers',mouth='small'),
+ dict(n='7',d='Cap, orange tee',skin='deep',hair='Messy',hair_col='black',top='Tee',top_col=('#e07a32','#b05a1e','#f0a060'),bottom='Pants',bot_col=('#4a4a52','#34343a'),shoes='Sneakers',mouth='smile',acc=['Cap'],extra={'7':'#2f6f8a','8':'#1f4e63','9':'#1f4e63'}),
+ dict(n='8',d='Curly, cream sweater',skin='light',hair='Curly',hair_col='brown',top='Sweater',top_col=('#efe6d4','#c9bda6','#fffaf0'),extra={'1':'#c8303c','2':'#2f8a5f'},bottom='Pants',bot_col=('#6a4a36','#4e3626'),shoes='Sneakers',mouth='o'),
+ dict(n='9',d='Spiky, polo, earmuffs',skin='medium',hair='Spiky',hair_col='darkbrown',top='Polo',top_col=('#7a2f3c','#561e28','#a04a58'),extra={'1':CREAM,'7':'#e0a92e','8':'#b07e1c'},bottom='Shorts',bot_col=('#3a4660','#283246'),shoes='Tsinelas',mouth='flat',acc=['Earmuffs']),
+ dict(n='10',d='Ponytail, snowflake sweater, holly',skin='light',hair='Ponytail',hair_col='brown',top='Sweater',top_col=GREEN,extra={'1':CREAM,'2':'#c8303c','7':'#c8303c'},bottom='Skirt',bot_col=('#3f4d75','#2c3756'),shoes='Sneakers',mouth='smile',acc=['Holly clip']),
+ dict(n='11',d='Bob, red polo, earmuffs',skin='medium',hair='Bob',hair_col='auburn',top='Polo',top_col=RED,extra={'1':CREAM,'7':CREAM,'8':'#c9c0b2'},bottom='Skirt',bot_col=('#2f8a5f','#1d5e3f'),shoes='Sneakers',mouth='o',acc=['Earmuffs']),
+ dict(n='12',d='Pigtails, tee, headband',skin='tan',hair='Pigtails',hair_col='darkbrown',top='Tee',top_col=('#5aa0c8','#3c7aa0','#8cc4e0'),bottom='Shorts',bot_col=('#3f4d75','#2c3756'),shoes='Tsinelas',mouth='grin',acc=['Headband'],extra={'7':'#c8303c','V':'#2f8a5f'}),
+ dict(n='13',d='Long hair, red jacket',skin='light',hair='Long',hair_col='black',top='Jacket',top_col=RED,extra={'X':CREAM,'3':'#2f8a5f','4':CREAM},bottom='Skirt',bot_col=('#3a3a44','#28282f'),shoes='Sneakers',mouth='small'),
+ dict(n='14',d='Bun, pink hoodie',skin='tan',hair='Bun',hair_col='black',top='Hoodie',top_col=('#e07a96','#b85872','#f4a6ba'),extra={'1':CREAM,'V':'#e07a96'},bottom='Skirt',bot_col=('#3f4d75','#2c3756'),shoes='Tsinelas',mouth='smile'),
+]

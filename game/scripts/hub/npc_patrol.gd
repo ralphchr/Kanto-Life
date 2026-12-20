@@ -32,7 +32,7 @@ func _ready() -> void:
 	position = point_a
 	_target = point_b
 	var look: CharacterLook = PixelSprites.preset_look(npc_id)
-	var height_px: int = PixelSprites.ADULT_HEIGHT if look.is_adult else PixelSprites.KID_HEIGHT
+	var height_px: int = PixelSprites.frame_height(look)
 	_sprite = AnimatedSprite3D.new()
 	_sprite.sprite_frames = PixelSprites.character_frames(look)
 	BlockKit.stand_up(_sprite, height_px, PixelSprites.PIXEL_SIZE)

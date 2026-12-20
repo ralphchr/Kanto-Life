@@ -290,7 +290,7 @@ func _build_ui() -> void:
 func _apply_content(opp_idx: int, opp_name: String, stake_n: int) -> void:
 	var idx: int = clampi(opp_idx, 0, 2)
 	_portrait_bg.color = PORTRAIT_BG_COLORS[idx]
-	var face_tex: Texture2D = _char_face_tex(RIVAL_PRESETS[idx])
+	var face_tex: Texture2D = _char_face_tex(opp_name, RIVAL_PRESETS[idx])
 	var fw: int = face_tex.get_width() * 9
 	var fh: int = face_tex.get_height() * 9
 	_portrait_face.texture = face_tex
@@ -373,9 +373,10 @@ func _tex(path: String) -> Texture2D:
 	return _tex_cache[path] as Texture2D
 
 
-func _char_face_tex(preset: StringName) -> ImageTexture:
-	if not _face_cache.has(preset):
-		var frames: SpriteFrames = PixelSprites.character_frames(PixelSprites.preset_look(preset))
+func _char_face_tex(char_name: String, preset: StringName) -> ImageTexture:
+	var cache_key: String = char_name if not char_name.is_empty() else String(preset)
+	if not _face_cache.has(cache_key):
+		var frames: SpriteFrames = CastSheets.frames_for_name(char_name) if not char_name.is_empty() else PixelSprites.character_frames(PixelSprites.preset_look(preset))
 		var full: Texture2D = frames.get_frame_texture(&"idle_down", 0)
 		var img: Image = full.get_image()
 		var top_y: int = 0
@@ -388,8 +389,11 @@ func _char_face_tex(preset: StringName) -> ImageTexture:
 					break
 			if found:
 				break
-		var crop_h: int = 17
+		var crop_w: int = mini(16, img.get_width())
+		var crop_h: int = mini(17, img.get_height())
+		@warning_ignore("integer_division")
+		var crop_x: int = maxi(0, (img.get_width() - crop_w) / 2)
 		var crop_y: int = clampi(top_y, 0, img.get_height() - crop_h)
-		var sub: Image = img.get_region(Rect2i(4, crop_y, 16, crop_h))
-		_face_cache[preset] = ImageTexture.create_from_image(sub)
-	return _face_cache[preset] as ImageTexture
+		var sub: Image = img.get_region(Rect2i(crop_x, crop_y, crop_w, crop_h))
+		_face_cache[cache_key] = ImageTexture.create_from_image(sub)
+	return _face_cache[cache_key] as ImageTexture

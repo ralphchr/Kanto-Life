@@ -22,7 +22,7 @@ const CLOUD_SPEEDS: Array[float] = [4.0, 9.0]  # far layer, near layer
 ## look, x, animation, feet y
 const STANDERS: Array = [
 	[&"ineng", 230, &"idle_up", 299],
-	[&"buboy", 452, &"idle_right", 300],
+	[&"cg", 452, &"idle_right", 300],
 	[&"tisoy", 474, &"idle_left", 300],
 ]
 ## look, starting x, speed (negative walks left)

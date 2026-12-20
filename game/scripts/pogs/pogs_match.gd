@@ -1480,7 +1480,9 @@ func _enter_stake_phase() -> void:
 	_hint_label.text = _tr_cpp(String(info.get("challenge_splash", "Pick your bet, then press Enter.")))
 	var opp_key: StringName = RIVAL_PRESETS[clampi(_opponent_index, 0, RIVAL_PRESETS.size() - 1)]
 	if _opp_portrait != null:
-		_opp_portrait.texture = PixelSprites.character_frames(PixelSprites.preset_look(opp_key)).get_frame_texture(&"idle_down", 0)
+		var rname: String = _opp_name()
+		var opp_frames: SpriteFrames = CastSheets.frames_for_name(rname) if not rname.is_empty() else PixelSprites.character_frames(PixelSprites.preset_look(opp_key))
+		_opp_portrait.texture = opp_frames.get_frame_texture(&"idle_down", 0)
 	_card_label.text = "%s (%s)" % [_opp_name(), String(info.get("template", ""))]
 	var p_bag: int = int(info.get("player_bag_count", 0))
 	var o_bag: int = int(info.get("opponent_bag_count", 0))
