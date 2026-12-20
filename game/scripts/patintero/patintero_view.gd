@@ -267,7 +267,7 @@ func set_pips(alive: int, tagged: int, lines_crossed: int, lines_total: int) -> 
 
 
 func show_tag_fx(col: int, row: int) -> void:
-	_play_once(Art.tag_slap_frames(), _cell_pos(col, row) + Vector2(0, 4), 200)
+	_play_once(Art.tag_slap_frames(), _cell_pos(col, row) + Vector2(0, 4), 130)
 
 
 func show_role_select() -> void:
@@ -276,6 +276,13 @@ func show_role_select() -> void:
 	_role_overlay.visible = true
 	PanelAnim.pop_in(_role_overlay)
 	_first_card.grab_focus()
+
+
+func restore_overlay_focus() -> void:
+	if _role_overlay != null and _role_overlay.visible and _first_card != null and _first_card.is_visible_in_tree():
+		_first_card.grab_focus()
+	elif _result_overlay != null and _result_overlay.visible and _again_button != null and _again_button.is_visible_in_tree():
+		_again_button.grab_focus()
 
 
 func show_result(won: bool, reward_text: String) -> void:
@@ -324,7 +331,7 @@ func show_dust(col: int, row: int) -> void:
 
 func show_finish_flash(row: int) -> void:
 	var center := Vector2(_cell_pos(0, row).x, _cols * TILE / 2.0)
-	_play_once(Art.finish_flash_frames(_cols * TILE), center, 150, PI / 2.0)
+	_play_once(Art.finish_flash_frames(_cols * TILE), center, 110, PI / 2.0)
 
 
 ## Tile cursor for valid / blocked moves. Call hide_cursor() to remove.
@@ -537,12 +544,12 @@ func _build_court_nodes() -> void:
 	_court_root.add_child(_fx)
 	_cursor = Sprite2D.new()
 	_cursor.visible = false
-	_cursor.z_index = 90
+	_cursor.z_index = 70
 	_court_root.add_child(_cursor)
 	_arrow = Sprite2D.new()
 	_arrow.texture = Art.player_arrow()
 	_arrow.visible = false
-	_arrow.z_index = 120
+	_arrow.z_index = 90
 	_court_root.add_child(_arrow)
 	var bob: Tween = create_tween().set_loops()
 	bob.tween_property(_arrow, "offset", Vector2(0, -3), 0.35)
@@ -694,7 +701,7 @@ func _build_overlay() -> Control:
 	var overlay: Control = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.visible = false
-	overlay.z_index = 300  # above every court sprite (they use z_index)
+	overlay.z_index = 150  # above court sprites/FX (<= 130) and TutorialOverlay button (50), below PauseMenu (200)
 	add_child(overlay)
 	var dim: ColorRect = ColorRect.new()
 	dim.color = Color(KantoTheme.INK, 0.72)

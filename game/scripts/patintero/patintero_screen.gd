@@ -95,6 +95,24 @@ func close() -> void:
 	_on_leave_pressed()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED:
+		call_deferred("_restore_overlay_focus")
+
+
+func _restore_overlay_focus() -> void:
+	if not is_inside_tree() or is_queued_for_deletion() or get_tree().paused:
+		return
+	var vp: Viewport = get_viewport()
+	if vp == null or vp.gui_get_focus_owner() != null:
+		return
+	if _defender_overlay != null and _defender_overlay.visible:
+		if _first_defender_btn != null and _first_defender_btn.is_visible_in_tree():
+			_first_defender_btn.grab_focus()
+	elif _view != null and _view.has_method("restore_overlay_focus"):
+		_view.call("restore_overlay_focus")
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not _playing:
 		return
@@ -371,7 +389,7 @@ func _build_defender_overlay() -> void:
 	_defender_overlay = Control.new()
 	_defender_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_defender_overlay.visible = false
-	_defender_overlay.z_index = 310
+	_defender_overlay.z_index = 160
 	add_child(_defender_overlay)
 
 	var dim: ColorRect = ColorRect.new()
@@ -431,7 +449,7 @@ func _build_error_overlay() -> void:
 	_error_overlay = Control.new()
 	_error_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_error_overlay.visible = false
-	_error_overlay.z_index = 320
+	_error_overlay.z_index = 170
 	add_child(_error_overlay)
 
 	var center: CenterContainer = CenterContainer.new()
