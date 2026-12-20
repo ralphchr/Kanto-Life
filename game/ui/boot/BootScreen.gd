@@ -155,15 +155,26 @@ func _next_face() -> void:
 
 func _finish() -> void:
 	await get_tree().create_timer(0.3).timeout
+	if not is_inside_tree():
+		return
 	var t: Tween = create_tween()
 	t.tween_property(_fade, "color:a", 1.0, 0.3)
 	await t.finished
+	if not is_inside_tree():
+		return
 	var packed: PackedScene = ResourceLoader.load_threaded_get(next_scene) as PackedScene
 	if packed == null:
 		push_error("Boot: failed to unpack " + next_scene)
 		return
 	get_tree().root.set_meta(&"fade_from_boot", true)
 	get_tree().change_scene_to_packed(packed)
+
+
+func _exit_tree() -> void:
+	if not next_scene.is_empty():
+		var st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(next_scene)
+		if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS or st == ResourceLoader.THREAD_LOAD_LOADED:
+			ResourceLoader.load_threaded_get(next_scene)
 
 
 func _tex(tex: Texture2D, pos: Vector2) -> TextureRect:
