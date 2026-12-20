@@ -34,6 +34,24 @@ func _ready() -> void:
 		_quit_dialog.open_dialog("Quit to desktop?", "Close the game?", "Quit", "Back"))
 	_title.call("set_can_continue", SaveStore.exists())
 	SoundBank.play_music(&"bgm_title", self)
+	if get_tree().root.has_meta(&"fade_from_boot"):
+		get_tree().root.remove_meta(&"fade_from_boot")
+		_fade_in_from_boot()
+
+
+func _fade_in_from_boot() -> void:
+	var fade := ColorRect.new()
+	fade.color = Color(0.0, 0.0, 0.0, 1.0)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.z_index = 500
+	add_child(fade)
+	await get_tree().process_frame
+	if not is_instance_valid(fade):
+		return
+	var tw: Tween = create_tween()
+	tw.tween_property(fade, "color:a", 0.0, 0.3)
+	tw.tween_callback(fade.queue_free)
 
 
 ## One sound per press: buttons confirm, closing a panel cancels (the Back button reports both).

@@ -1,0 +1,188 @@
+extends Control
+## Boot loading screen. Shown once when the game opens, before the title screen.
+## Attach to the root Control of an empty scene (boot.tscn) and set that scene as
+## the project's Main Scene. The whole UI is built here, so the scene needs no
+## other nodes. Positions are native 1920x1080.
+
+@export_file("*.tscn") var next_scene: String = "res://scenes/flow/title_flow.tscn"
+@export var min_time: float = 1.5        # seconds the screen stays up at least
+@export var flip_every: float = 1.0      # seconds between pog flips
+@export var version_text: String = "v0.1"
+
+const ASSETS := "res://ui/boot/assets/"
+const FONTS := "res://fonts/pixelify_kanto/"
+
+const CREAM := Color("#fbefd5")
+const GOLD := Color("#f6c445")
+const MUTED := Color("#9fb0c8")
+const DIM := Color("#8a9dba")
+
+const SEG_COUNT := 20
+const SEG_X0 := 543
+const SEG_Y := 747
+const SEG_PITCH := 42
+
+var _faces: Array[Texture2D] = []
+var _face_i: int = 2
+var _segs: Array[TextureRect] = []
+var _lit: int = 0
+var _pog_top: TextureRect
+var _pct: Label
+var _fade: ColorRect
+var _elapsed: float = 0.0
+var _flip_t: float = 0.0
+var _shown: float = 0.0
+var _done: bool = false
+
+
+func _ready() -> void:
+	UiSettings.load_and_apply(false, get_tree())
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	for i: int in range(1, 7):
+		_faces.append(load(ASSETS + "pog_face_%d.png" % i) as Texture2D)
+
+	_tex(load(ASSETS + "bg_boot.png") as Texture2D, Vector2(0, 0))
+	_tex(load(ASSETS + "floor_shadow.png") as Texture2D, Vector2(876, 585))
+	_tex(load(ASSETS + "pog_base.png") as Texture2D, Vector2(858, 339))
+	_pog_top = _tex(_faces[_face_i], Vector2(858, 315))
+	_pog_top.pivot_offset = Vector2(102, 99)
+	_tex(load(ASSETS + "bar_track.png") as Texture2D, Vector2(525, 729))
+
+	var seg_tex: Texture2D = load(ASSETS + "seg_on.png") as Texture2D
+	for i: int in SEG_COUNT:
+		var s: TextureRect = _tex(seg_tex, Vector2(SEG_X0 + SEG_PITCH * i, SEG_Y))
+		s.pivot_offset = Vector2(18, 18)
+		s.visible = false
+		_segs.append(s)
+
+	# "Loading 60%": two labels in a centred row so the number can be gold.
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 15)
+	row.position = Vector2(0, 650)
+	row.size = Vector2(1920, 51)
+	add_child(row)
+	row.add_child(_label("Loading", "Bold", 42, CREAM))
+	_pct = _label("0%", "Bold", 42, GOLD)
+	_pct.custom_minimum_size = Vector2(123, 0)  # fits "100%", so "Loading" doesn't shift
+	row.add_child(_pct)
+
+	var by: Label = _label("A game by", "Medium", 30, MUTED)
+	by.position = Vector2(0, 929)
+	by.size = Vector2(1920, 40)
+	by.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(by)
+
+	var studio: Label = _label("RCB Collectibles", "Bold", 36, CREAM)
+	studio.position = Vector2(0, 971)
+	studio.size = Vector2(1920, 44)
+	studio.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(studio)
+
+	var ver: Label = _label(version_text, "Medium", 27, DIM)
+	ver.position = Vector2(1478, 1011)
+	ver.size = Vector2(400, 33)
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(ver)
+
+	_fade = ColorRect.new()
+	_fade.color = Color(0, 0, 0, 0)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_fade)
+
+	ResourceLoader.load_threaded_request(next_scene)
+
+
+func _process(delta: float) -> void:
+	_elapsed += delta
+
+	_flip_t += delta
+	if _flip_t >= flip_every:
+		_flip_t = 0.0
+		_flip()
+
+	if _done:
+		return
+
+	var progress: Array = []
+	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(next_scene, progress)
+	var real: float = 0.0
+	match status:
+		ResourceLoader.THREAD_LOAD_LOADED:
+			real = 1.0
+		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			real = float(progress[0]) if progress.size() > 0 else 0.0
+		_:
+			push_error("Boot: could not load " + next_scene)
+			set_process(false)
+			return
+
+	# The bar never runs ahead of real loading, and never fills faster than min_time.
+	var target: float = minf(real, clampf(_elapsed / min_time, 0.0, 1.0))
+	_shown = move_toward(_shown, target, delta * 1.5)
+	_update_bar()
+
+	if status == ResourceLoader.THREAD_LOAD_LOADED and _shown >= 1.0:
+		_done = true
+		_finish()
+
+
+func _update_bar() -> void:
+	var n: int = int(floor(_shown * SEG_COUNT + 0.0001))
+	while _lit < n:
+		var s: TextureRect = _segs[_lit]
+		s.visible = true
+		s.scale = Vector2(1.25, 1.25)
+		create_tween().tween_property(s, "scale", Vector2.ONE, 0.12)
+		_lit += 1
+	_pct.text = "%d%%" % int(round(_shown * 100.0))
+
+
+func _flip() -> void:
+	var t: Tween = create_tween()
+	t.tween_property(_pog_top, "scale:x", 0.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	t.tween_callback(_next_face)
+	t.tween_property(_pog_top, "scale:x", 1.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _next_face() -> void:
+	_face_i = (_face_i + 1) % _faces.size()
+	_pog_top.texture = _faces[_face_i]
+
+
+func _finish() -> void:
+	await get_tree().create_timer(0.3).timeout
+	var t: Tween = create_tween()
+	t.tween_property(_fade, "color:a", 1.0, 0.3)
+	await t.finished
+	var packed: PackedScene = ResourceLoader.load_threaded_get(next_scene) as PackedScene
+	if packed == null:
+		push_error("Boot: failed to unpack " + next_scene)
+		return
+	get_tree().root.set_meta(&"fade_from_boot", true)
+	get_tree().change_scene_to_packed(packed)
+
+
+func _tex(tex: Texture2D, pos: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = tex
+	r.stretch_mode = TextureRect.STRETCH_KEEP
+	r.position = pos
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(r)
+	return r
+
+
+func _label(text: String, weight: String, px: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	var ls := LabelSettings.new()
+	ls.font = load(FONTS + "PixelifyKanto-%s.ttf" % weight) as Font
+	ls.font_size = px
+	ls.font_color = color
+	l.label_settings = ls
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
