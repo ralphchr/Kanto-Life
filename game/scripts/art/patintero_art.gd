@@ -1108,27 +1108,17 @@ static func result_banner(won: bool) -> ImageTexture:
 
 # ================================================================== role cards
 
-## Illustrated role card, 208x232. Title band + a little scene on asphalt.
-static func role_card(attacker: bool) -> ImageTexture:
-	var key: String = "card_%s" % attacker
+## 192x176 illustrated scene on asphalt (without the old title banner), for the Pick your side cards.
+static func role_scene(attacker: bool) -> ImageTexture:
+	var key: String = "role_scene_%s" % attacker
 	if _frames_cache.has(key):
 		return _frames_cache[key]
-	var W: int = 208
-	var H: int = 232
-	var team: StringName = &"attacker" if attacker else &"defender"
-	var c: Color = team_color(team)
-	var img: Image = _img(W, H)
-	_fill(img, 1, 0, W - 2, H, INK)
-	_fill(img, 0, 1, W, H - 2, INK)
-	_fill(img, 2, 2, W - 4, H - 4, PAPER)
-	_fill(img, 2, 2, W - 4, 2, PAPER.lightened(0.4))
-	_fill(img, 2, H - 5, W - 4, 3, PAPER.darkened(0.25))
-	_fill(img, 6, 6, W - 12, 36, INK)
-	_fill(img, 8, 8, W - 16, 32, c)
-	_fill(img, 8, 8, W - 16, 3, c.lightened(0.3))
-	_fill(img, 8, 36, W - 16, 4, c.darkened(0.3))
-	_text(img, "ATTACKER" if attacker else "DEFENDER", 15, Color("fff6e0"), 3, INK)
-	# scene
+	var tex: ImageTexture = _tex(_role_scene_image(attacker))
+	_frames_cache[key] = tex
+	return tex
+
+
+static func _role_scene_image(attacker: bool) -> Image:
 	var scene: Image = _img(192, 176)
 	for y: int in range(176):
 		for x: int in range(192):
@@ -1167,6 +1157,30 @@ static func role_card(attacker: bool) -> ImageTexture:
 		var puff: Image = _scaled(dust_puff_frames().get_frame_texture(&"default", 1).get_image(), 2)
 		for px: int in [36, 156]:
 			scene.blend_rect(puff, Rect2i(Vector2i.ZERO, puff.get_size()), Vector2i(px - 24, 150))
+	return scene
+
+
+## Illustrated role card, 208x232. Title band + a little scene on asphalt.
+static func role_card(attacker: bool) -> ImageTexture:
+	var key: String = "card_%s" % attacker
+	if _frames_cache.has(key):
+		return _frames_cache[key]
+	var W: int = 208
+	var H: int = 232
+	var team: StringName = &"attacker" if attacker else &"defender"
+	var c: Color = team_color(team)
+	var img: Image = _img(W, H)
+	_fill(img, 1, 0, W - 2, H, INK)
+	_fill(img, 0, 1, W, H - 2, INK)
+	_fill(img, 2, 2, W - 4, H - 4, PAPER)
+	_fill(img, 2, 2, W - 4, 2, PAPER.lightened(0.4))
+	_fill(img, 2, H - 5, W - 4, 3, PAPER.darkened(0.25))
+	_fill(img, 6, 6, W - 12, 36, INK)
+	_fill(img, 8, 8, W - 16, 32, c)
+	_fill(img, 8, 8, W - 16, 3, c.lightened(0.3))
+	_fill(img, 8, 36, W - 16, 4, c.darkened(0.3))
+	_text(img, "RUNNER" if attacker else "GUARD", 15, Color("fff6e0"), 3, INK)
+	var scene: Image = _role_scene_image(attacker)
 	_fill(img, 6, 46, 196, 180, INK)
 	img.blit_rect(scene, Rect2i(0, 0, 192, 176), Vector2i(8, 48))
 	_fill(img, 8, 48, 192, 2, Color(INK, 0.35))

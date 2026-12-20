@@ -193,9 +193,9 @@ func _handle_spot(spot_id: StringName) -> void:
 	if spot_id == &"court":
 		_begin_activity()
 		var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
-		await fx.play_in(&"flash", "Patintero at the court!")
+		await fx.play_in(&"fade")
 		_open_patintero()
-		await fx.play_out(&"flash")
+		await fx.play_out(&"fade")
 		fx.queue_free()
 		return
 	if spot_id == &"shed":
