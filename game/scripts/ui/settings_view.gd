@@ -56,6 +56,7 @@ var _reset_btn: Button = null
 var _eraser_icon: TextureRect = null
 var _reset_lbl: Label = null
 var _page_tex: TextureRect = null
+var _xmas_frame: XmasFrame = null
 var _title_tex: TextureRect = null
 var _audio_chip: TextureRect = null
 var _display_chip: TextureRect = null
@@ -85,7 +86,8 @@ func _ready() -> void:
 
 	_page_tex = _add_tex("settings_page.png", 294, 28)
 	_register_anim(_page_tex)
-	XmasFrame.attach(self, Rect2(345.0, 81.0, 1230.0, 933.0))
+	_xmas_frame = XmasFrame.attach(self, Rect2(345.0, 81.0, 1230.0, 933.0))
+	_xmas_frame.fade_in_delay = OPEN_PAGE_TIME
 	_title_tex = _add_tex("settings_title.png", 773, 16)
 	_register_anim(_title_tex)
 	_audio_chip = _add_tex("label_audio.png", 472, 220)
@@ -541,6 +543,8 @@ func _play_open() -> void:
 	if not is_inside_tree():
 		return
 	var reduced: bool = PanelAnim.reduced_motion()
+	if is_instance_valid(_xmas_frame):
+		_xmas_frame.restart_fade_in(0.0 if reduced else OPEN_PAGE_TIME)
 	_open_tween = _new_tween(true)
 
 	if reduced:

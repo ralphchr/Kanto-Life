@@ -367,8 +367,14 @@ func _start_key_idle() -> void:
 		_tween.tween_interval(0.5)
 
 
+func is_closing() -> bool:
+	return _closing
+
+
 ## Quick reverse: everything fades and the page sinks, then back_pressed lets the owner hide us.
 func _play_close() -> void:
+	if _closing:
+		return
 	if _calm():
 		back_pressed.emit()
 		return
@@ -376,6 +382,7 @@ func _play_close() -> void:
 		_tween.kill()
 	_closing = true
 	_tween = create_tween().set_parallel(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_tween.set_ignore_time_scale(true)
 	for i: int in _items.size():
 		if i == 0:
 			_tween.tween_property(_items[0], "position:y", _rest[0].y + 24.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
