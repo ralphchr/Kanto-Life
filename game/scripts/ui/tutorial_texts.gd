@@ -26,11 +26,11 @@ const GAMES: Dictionary = {
 	&"patintero": {
 		"name": "Patintero",
 		"steps": [
-			["Pick your role", "Choose Attacker to run across the court, or Defender to guard a chalk line. The computer plays everyone else on both teams."],
-			["Attackers", "Walk with WASD or the arrow keys, one tile at a time. Run past all the chalk lines to the finish and then come back. Crossing a line makes you pause for a moment."],
-			["Defenders", "Pick a line, then slide along it with WASD or the arrow keys. The Patotot guards the center line left and right, and the other lines move up and down. Touch a runner to tag them out."],
-			["Win or lose", "Attackers win when one runner finishes the round trip. Defenders win when every runner is tagged, or when the 90 seconds run out."],
-			["Pesos", "You earn ₱20 for each win, for the first 3 wins of the day. After that Patintero pays nothing until tomorrow."],
+			["Pick your side", "Choose Runner to cross the court, or Guard to protect a chalk line. The computer plays everyone else on both teams."],
+			["Runners", "Move with WASD or the arrow keys, one tile at a time. Cross all 3 chalk lines to the finish, then make it back. Crossing a line makes you pause for a moment."],
+			["Guards", "Pick a line, then slide along it with WASD or the arrow keys. The Patotot guards the center line left and right, and the other guards slide up and down. Touch a runner to tag them out."],
+			["Win or lose", "Runners win when one runner finishes the round trip. Guards win when every runner is tagged, or when the 90 seconds run out."],
+			["Prize", "You earn 20 coins for each win, for the first 3 paid wins of the day. After that Patintero is just for fun until tomorrow."],
 		],
 	},
 	&"store": {

@@ -11,10 +11,10 @@ const DIR_LEFT: int = 2
 const DIR_UP: int = 3
 const DIR_DOWN: int = 4
 
-## Presentation pacing (matches C++ kPatinteroTickMs 1:1 so TIME LEFT tracks real seconds).
+## Presentation pacing (matches C++ kPatinteroTickMs 1:1 so timer tracks real seconds).
 const TICK_PACE_MULTIPLIER: float = 1.0
 const START_TELEGRAPH_TIME: float = 0.45  # brief readable beat after whistle before first tick
-const TAG_HIT_PAUSE_TIME: float = 0.28    # readable catch freeze when an attacker is tagged
+const TAG_HIT_PAUSE_TIME: float = 0.28    # readable catch freeze when a runner is tagged
 
 const STEP_PATHS: Array[String] = [
 	"res://assets/audio/sfx/steps/step_walk_1.wav",
@@ -26,12 +26,14 @@ const STEP_PATHS: Array[String] = [
 ]
 const STEP_VOLUME_DB: float = -8.0
 
+const UI_DIR := "res://ui/patintero/"
+const FONT_DIR := "res://fonts/pixelify_kanto/"
+
 @onready var _view: Control = $PatinteroView
 @onready var _tick_timer: Timer = $TickTimer
 
 var _session: Object = null
 var _game_state: Object = null
-# A key press is shown on screen at once (view.preview_move); the rules still move the player on the next tick.
 var _buffered_dir: int = DIR_NONE:
 	set(value):
 		_buffered_dir = value
@@ -54,12 +56,14 @@ var _error_overlay: Control = null
 
 func _ready() -> void:
 	KantoTheme.apply(self)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	SoundBank.crossfade_music(&"patintero", self)
 	_load_step_samples()
 
 	_view.connect("role_chosen", _on_role_chosen)
 	_view.connect("leave_pressed", _on_leave_pressed)
 	_view.connect("again_pressed", _on_again_pressed)
+	_view.connect("how_to_play_pressed", _on_how_to_play_pressed)
 	_tick_timer.timeout.connect(_on_tick_timeout)
 
 	_build_defender_overlay()
@@ -78,8 +82,7 @@ func _ready() -> void:
 	_configure_court()
 	_populate_defender_choices()
 	_refresh_reward_hud()
-	_view.call("show_role_select")
-	TutorialOverlay.attach(self, &"patintero", 275.0, 976.0, 260.0)  # sits in the bottom bar, between the hint and Leave
+	_view.call("show_intro", 3, 4)
 
 
 ## Called by hub.gd before or after adding this scene to bind the shared KantoGameState.
@@ -90,25 +93,20 @@ func set_game_state(gs: Object) -> void:
 		_refresh_reward_hud()
 
 
-## Allows hub.gd Esc handling to close this overlay cleanly.
 func close() -> void:
 	_on_leave_pressed()
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_UNPAUSED:
-		call_deferred("_restore_overlay_focus")
+	if what == NOTIFICATION_UNPAUSED and is_inside_tree():
+		_restore_active_overlay_focus.call_deferred()
 
 
-func _restore_overlay_focus() -> void:
-	if not is_inside_tree() or is_queued_for_deletion() or get_tree().paused:
+func _restore_active_overlay_focus() -> void:
+	if not is_inside_tree() or get_tree().paused:
 		return
-	var vp: Viewport = get_viewport()
-	if vp == null or vp.gui_get_focus_owner() != null:
-		return
-	if _defender_overlay != null and _defender_overlay.visible:
-		if _first_defender_btn != null and _first_defender_btn.is_visible_in_tree():
-			_first_defender_btn.grab_focus()
+	if _defender_overlay != null and _defender_overlay.visible and _first_defender_btn != null:
+		_first_defender_btn.grab_focus()
 	elif _view != null and _view.has_method("restore_overlay_focus"):
 		_view.call("restore_overlay_focus")
 
@@ -153,6 +151,11 @@ func _refresh_reward_hud() -> void:
 	_view.call("set_reward", int(info.get("reward_pesos", 20)), int(info.get("wins_left", 3)))
 
 
+func _on_how_to_play_pressed() -> void:
+	SoundBank.play_sfx(&"ui_click", self)
+	TutorialOverlay.open_for(self, &"patintero")
+
+
 func _on_role_chosen(is_attacker: bool) -> void:
 	if _session == null:
 		return
@@ -185,6 +188,7 @@ func _start_match(is_attacker: bool, defender_index: int) -> void:
 	_last_my_id = -1
 	_last_my_tile = Vector2i(-1, -1)
 	_configure_court()
+	_view.call("show_gameplay_hud")
 
 	var snap: Dictionary = _session.call("start_match", is_attacker, defender_index)
 	_apply_snapshot(snap, false)
@@ -390,37 +394,84 @@ func _build_defender_overlay() -> void:
 	_defender_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_defender_overlay.visible = false
 	_defender_overlay.z_index = 160
+	_defender_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_defender_overlay)
 
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(KantoTheme.INK, 0.72)
+	var dim := ColorRect.new()
+	dim.color = Color("#121418", 0.74)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_defender_overlay.add_child(dim)
 
-	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_defender_overlay.add_child(center)
+	var plate := NinePatchRect.new()
+	plate.texture = load(UI_DIR + "shared/plate_asphalt_9slice.png") as Texture2D
+	plate.patch_margin_left = 30
+	plate.patch_margin_top = 30
+	plate.patch_margin_right = 30
+	plate.patch_margin_bottom = 39
+	plate.axis_stretch_horizontal = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
+	plate.axis_stretch_vertical = NinePatchRect.AXIS_STRETCH_MODE_TILE_FIT
+	plate.position = Vector2(210, 290)
+	plate.size = Vector2(1500, 480)
+	_defender_overlay.add_child(plate)
 
-	var panel: PaperPage = PaperPage.new()
-	panel.title = "Choose your line"
-	center.add_child(panel)
-
-	var col: VBoxContainer = VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	panel.add_child(col)
+	var f_bold: Font = load(FONT_DIR + "PixelifyKanto-Bold.ttf") as Font
+	var title := Label.new()
+	title.text = "Choose your line"
+	var tls := LabelSettings.new()
+	tls.font = f_bold
+	tls.font_size = 48
+	tls.font_color = Color.WHITE
+	tls.outline_size = 6
+	tls.outline_color = Color("#2b1d14")
+	tls.shadow_color = Color("#2b1d14")
+	tls.shadow_offset = Vector2(0, 6)
+	tls.shadow_size = 6
+	title.label_settings = tls
+	title.position = Vector2(0, 42)
+	title.size = Vector2(1500, 62)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	plate.add_child(title)
 
 	_defender_list = HBoxContainer.new()
-	_defender_list.add_theme_constant_override("separation", 16)
-	col.add_child(_defender_list)
+	_defender_list.position = Vector2(60, 140)
+	_defender_list.size = Vector2(1380, 190)
+	_defender_list.alignment = BoxContainer.ALIGNMENT_CENTER
+	_defender_list.add_theme_constant_override("separation", 20)
+	plate.add_child(_defender_list)
 
-	var back_btn: Button = Button.new()
-	back_btn.theme_type_variation = &"TealButton"
-	back_btn.text = "Back to Role Select"
-	back_btn.add_theme_font_override("font", KantoTheme.font_ui())
-	back_btn.add_theme_font_size_override("font_size", 26)
-	back_btn.custom_minimum_size = Vector2(0, 64)
+	var back_btn := Button.new()
+	back_btn.position = Vector2(560, 358)
+	back_btn.size = Vector2(380, 81)
+	back_btn.text = "Back to Pick your side"
+	back_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	back_btn.add_theme_font_override("font", load(FONT_DIR + "PixelifyKanto-SemiBold.ttf") as Font)
+	back_btn.add_theme_font_size_override("font_size", 30)
+	back_btn.add_theme_color_override("font_color", Color("#f3efe4"))
+	back_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	back_btn.add_theme_color_override("font_pressed_color", Color.WHITE)
+	var sb_n := _dark_btn_style("normal")
+	var sb_h := _dark_btn_style("hover")
+	var sb_p := _dark_btn_style("pressed")
+	back_btn.add_theme_stylebox_override("normal", sb_n)
+	back_btn.add_theme_stylebox_override("hover", sb_h)
+	back_btn.add_theme_stylebox_override("focus", sb_h)
+	back_btn.add_theme_stylebox_override("pressed", sb_p)
 	back_btn.pressed.connect(_on_defender_back)
-	col.add_child(back_btn)
+	plate.add_child(back_btn)
+
+
+func _dark_btn_style(state: String) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = load(UI_DIR + "shared/btn_dark_9slice_%s.png" % state) as Texture2D
+	sb.texture_margin_left = 12.0
+	sb.texture_margin_top = 15.0
+	sb.texture_margin_right = 12.0
+	sb.texture_margin_bottom = 21.0
+	sb.content_margin_left = 20.0
+	sb.content_margin_right = 20.0
+	sb.content_margin_top = 16.0 if state != "pressed" else 22.0
+	sb.content_margin_bottom = 20.0 if state != "pressed" else 14.0
+	return sb
 
 
 func _populate_defender_choices() -> void:
@@ -428,16 +479,30 @@ func _populate_defender_choices() -> void:
 		child.queue_free()
 	_first_defender_btn = null
 
+	var sb_n := _dark_btn_style("normal")
+	var sb_h := _dark_btn_style("hover")
+	var sb_p := _dark_btn_style("pressed")
+	var f_semi: Font = load(FONT_DIR + "PixelifyKanto-SemiBold.ttf") as Font
+
 	var choices: Array = _session.call("get_defender_choices")
 	for item: Variant in choices:
 		var c: Dictionary = item as Dictionary
-		var pick_btn: Button = Button.new()
+		var pick_btn := Button.new()
 		pick_btn.text = "%s\n%s" % [c["title"], c["description"]]
-		pick_btn.custom_minimum_size = Vector2(330, 170)
-		pick_btn.add_theme_font_override("font", KantoTheme.font_ui())
-		pick_btn.add_theme_font_size_override("font_size", 26)
+		pick_btn.custom_minimum_size = Vector2(320, 172)
+		pick_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		pick_btn.add_theme_font_override("font", f_semi)
+		pick_btn.add_theme_font_size_override("font_size", 28)
+		pick_btn.add_theme_color_override("font_color", Color("#f3efe4"))
+		pick_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+		pick_btn.add_theme_color_override("font_focus_color", Color.WHITE)
+		pick_btn.add_theme_color_override("font_pressed_color", Color.WHITE)
+		pick_btn.add_theme_stylebox_override("normal", sb_n)
+		pick_btn.add_theme_stylebox_override("hover", sb_h)
+		pick_btn.add_theme_stylebox_override("focus", sb_h)
+		pick_btn.add_theme_stylebox_override("pressed", sb_p)
 		pick_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		pick_btn.accessibility_name = "%s defender. %s" % [c["title"], c["description"]]
+		pick_btn.accessibility_name = "%s guard. %s" % [c["title"], c["description"]]
 		pick_btn.pressed.connect(_on_defender_picked.bind(int(c["index"]), String(c["title"])))
 		_defender_list.add_child(pick_btn)
 
@@ -452,16 +517,16 @@ func _build_error_overlay() -> void:
 	_error_overlay.z_index = 170
 	add_child(_error_overlay)
 
-	var center: CenterContainer = CenterContainer.new()
+	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_error_overlay.add_child(center)
 
-	var panel: PanelContainer = PanelContainer.new()
+	var panel := PanelContainer.new()
 	center.add_child(panel)
 
-	var lbl: Label = Label.new()
+	var lbl := Label.new()
 	lbl.text = "PatinteroSession C++ class is not registered.\nRebuild the game extension with scons -j8."
 	lbl.add_theme_font_override("font", KantoTheme.font_ui_semibold())
-	lbl.add_theme_font_size_override("font_size", 26)
+	lbl.add_theme_font_size_override("font_size", 28)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(lbl)
