@@ -405,7 +405,12 @@ static void test_pogs_rules() {
           "flip_probability clamps to min_p (0.05)");
     CHECK(kanto::flip_probability(0.5, 0.5, none, 0) > kanto::flip_probability(0.5, 0.5, none, 3),
           "top_bonus fades over depth");
-    CHECK(approx_eq(kanto::sweet_spot_width(none, true), 0.30),
+    CHECK(approx_eq(kanto::sweet_spot_width(none, false), 0.12),
+          "Default sweet spot base width is 0.12");
+    CHECK(kanto::sweet_spot_width(bigat, false) < kanto::sweet_spot_width(none, false) &&
+          kanto::sweet_spot_width(none, false) < kanto::sweet_spot_width(gilid, false),
+          "Sweet spot width orders bigat < none < gilid");
+    CHECK(approx_eq(kanto::sweet_spot_width(none, true), 0.18),
           "Softdrinks buff widens sweet spot +50%");
 
     int p_pogs[3] = {1, 2, 3};

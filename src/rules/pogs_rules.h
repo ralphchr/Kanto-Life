@@ -32,7 +32,7 @@ struct PogsTuning {
 
     double bigat_strength = 0.10;
     double gilid_penalty = 0.05;
-    double sweet_spot_base_width = 0.20;
+    double sweet_spot_base_width = 0.12;
     double bigat_narrow = 0.40;
     double gilid_widen = 0.60;
     double softdrinks_multiplier = 1.50;
