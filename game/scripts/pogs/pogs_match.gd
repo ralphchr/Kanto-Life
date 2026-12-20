@@ -8,10 +8,14 @@ enum Phase { RIVAL_SELECT, STAKE, CHALLENGE_BANNER, BATO_BATO_PIK, REVEAL, PLAYE
 
 const RIVAL_PRESETS: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
 const HAND_NAMES: Array[String] = ["Rock", "Scissors", "Paper"]
-const AIM_ZONE: float = 0.2  # width of the green good zone (fraction of the bar)
-const AIM_SPEED: float = 1.55  # was 2.2
-const POWER_SPEED: float = 1.85  # was 2.6
-const RPS_RESULT_TIME: float = 2.10  # was 1.8
+const AIM_ZONE: float = 0.11  # width of the green good zone (fraction of the bar)
+const AIM_SPEED: float = 3.8
+const POWER_SPEED: float = 5.0
+const METER_RIVAL_SPEED_MULT: Array[float] = [1.0, 1.15, 1.30]
+const RPS_RESULT_TIME: float = 3.20
+const RPS_RESULT_MIN_HOLD: float = 0.55
+const RPS_RESULT_OPEN_TIME: float = 0.22
+const RPS_RESULT_CLOSE_TIME: float = 0.30
 const OPPONENT_AIM_DELAY: float = 1.45  # was 1.1
 const POST_SLAM_BEAT: float = 1.45  # was 1.0
 const REVEAL_START_DELAY: float = 0.85  # was 0.65
@@ -45,7 +49,7 @@ var _power_t: float = 0.0
 var _locked_aim: float = 0.0
 var _locked_aim_offset: Vector2 = Vector2.ZERO
 var _sweet_spot_center: float = 0.5
-var _sweet_spot_width: float = 0.2
+var _sweet_spot_width: float = 0.12
 var _sfx_player: AudioStreamPlayer = null
 
 var _title_label: Label
@@ -97,6 +101,11 @@ var _rr_opp_icon: TextureRect
 var _rr_opp_name: Label
 var _rr_outcome_lbl: Label
 var _rr_chosen_idx: int = -1
+var _round_plate_tween: Tween = null
+var _rps_reveal_elapsed: float = 0.0
+var _rps_reveal_outcome: int = 0
+var _rps_reveal_p_idx: int = 0
+var _rps_reveal_closing: bool = false
 var _hand_buttons: Array[Button] = []
 var _hand_name_labels: Array[Label] = []
 var _hand_hint_labels: Array[Label] = []
@@ -1289,7 +1298,7 @@ func _show_only_panel(active: Control) -> void:
 		_buboy_chip.visible = (_phase == Phase.BATO_BATO_PIK or _phase == Phase.REVEAL or _phase == Phase.OPPONENT_TURN)
 	_hint_label.visible = (not in_pre_match and active != _result_panel)
 	if _hint_sub_label != null:
-		_hint_sub_label.visible = (_phase == Phase.BATO_BATO_PIK)
+		_hint_sub_label.visible = (_phase == Phase.BATO_BATO_PIK or _phase == Phase.REVEAL)
 	_update_step_tracker()
 	if not show_stage and _flip_counter_panel != null:
 		_flip_counter_panel.visible = false
@@ -1606,9 +1615,17 @@ func _snapshot_album_before() -> void:
 func _enter_rps_phase() -> void:
 	_phase = Phase.BATO_BATO_PIK
 	_rr_chosen_idx = -1
+	_rps_reveal_elapsed = 0.0
+	_rps_reveal_closing = false
+	_kill_round_plate_tween()
 	_hint_label.text = "Pick your hand!"
+	if _hint_sub_label != null:
+		_hint_sub_label.text = "press 1, 2 or 3"
+		_hint_sub_label.visible = true
 	if _round_plate != null:
 		_round_plate.visible = false
+		_round_plate.modulate.a = 1.0
+		_round_plate.scale = Vector2.ONE
 	_buboy_dots = 3
 	_buboy_dot_timer = 0.0
 	_set_opp_status("%s is picking..." % _opp_name())
@@ -1624,6 +1641,12 @@ func _set_hands_enabled(on: bool) -> void:
 	for i: int in range(_hand_buttons.size()):
 		_hand_buttons[i].disabled = not on
 		_update_hand_card_visual(i)
+
+
+func _kill_round_plate_tween() -> void:
+	if _round_plate_tween != null and _round_plate_tween.is_valid():
+		_round_plate_tween.kill()
+	_round_plate_tween = null
 
 
 func _show_round_result_plate(p_idx: int, o_idx: int, outcome: int) -> void:
@@ -1649,40 +1672,61 @@ func _show_round_result_plate(p_idx: int, o_idx: int, outcome: int) -> void:
 		_rr_outcome_lbl.text = "Tie! Pick again"
 		_hint_label.text = "Tie! Same hand!"
 	if _hint_sub_label != null:
-		_hint_sub_label.visible = false
+		_hint_sub_label.text = "Space / click to continue"
+		_hint_sub_label.visible = true
 	_set_opp_status("%s picked %s" % [_opp_name(), HAND_NAMES[o_idx]])
+	_kill_round_plate_tween()
+	var reduced: bool = PanelAnim.reduced_motion()
+	_round_plate.modulate.a = 0.0
+	_round_plate.scale = Vector2.ONE if reduced else Vector2(0.88, 0.88)
 	_round_plate.visible = true
 	await get_tree().process_frame
+	if not is_inside_tree() or not is_instance_valid(_round_plate) or _phase != Phase.REVEAL or _rps_reveal_closing:
+		return
+	_round_plate.pivot_offset = _round_plate.size * 0.5
+	var open_dur: float = PanelAnim.REDUCED_TIME if reduced else RPS_RESULT_OPEN_TIME
+	_round_plate_tween = create_tween().set_parallel(true)
+	_round_plate_tween.tween_property(_round_plate, "modulate:a", 1.0, open_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if not reduced:
+		_round_plate_tween.tween_property(_round_plate, "scale", Vector2.ONE, open_dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _hide_round_result_plate() -> void:
+	if _round_plate == null or not is_instance_valid(_round_plate) or not _round_plate.visible:
+		return
+	_kill_round_plate_tween()
+	var reduced: bool = PanelAnim.reduced_motion()
+	_round_plate.pivot_offset = _round_plate.size * 0.5
+	var close_dur: float = PanelAnim.REDUCED_TIME if reduced else RPS_RESULT_CLOSE_TIME
+	_round_plate_tween = create_tween().set_parallel(true)
+	_round_plate_tween.tween_property(_round_plate, "modulate:a", 0.0, close_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	if not reduced:
+		_round_plate_tween.tween_property(_round_plate, "scale", Vector2(0.90, 0.90), close_dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await _round_plate_tween.finished
+	_round_plate_tween = null
 	if is_instance_valid(_round_plate):
-		_round_plate.pivot_offset = _round_plate.size * 0.5
-		_round_plate.scale = Vector2(0.9, 0.9)
-		create_tween().tween_property(_round_plate, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-func _on_rps_hand_pressed(hand_index: int) -> void:
-	if _phase != Phase.BATO_BATO_PIK:
-		return
-	var res: Dictionary = _session.call("play_bato_bato_pik", hand_index)
-	_sound(&"pogs_rps_pick")
-	get_tree().create_timer(0.15).timeout.connect(_sound.bind(&"pogs_rps_reveal"))  # after the pick, not on top
-	var outcome: int = int(res.get("result", 0))
-	var p_idx: int = int(res.get("player_hand", hand_index))
-	var o_idx: int = int(res.get("opponent_hand", 0))
-
-	_phase = Phase.REVEAL
-	_rr_chosen_idx = p_idx
-	_set_hands_enabled(false)
-	_show_round_result_plate(p_idx, o_idx, outcome)
-	await get_tree().create_timer(RPS_RESULT_TIME).timeout
-	if not is_inside_tree():
-		return
-	if _round_plate != null:
 		_round_plate.visible = false
+		_round_plate.modulate.a = 1.0
+		_round_plate.scale = Vector2.ONE
+
+
+func _dismiss_round_result_plate() -> void:
+	if _phase != Phase.REVEAL or _rps_reveal_closing:
+		return
+	_rps_reveal_closing = true
+	var outcome: int = _rps_reveal_outcome
+	var p_idx: int = _rps_reveal_p_idx
+	await _hide_round_result_plate()
+	if not is_inside_tree() or _phase != Phase.REVEAL:
+		_rps_reveal_closing = false
+		return
+	_rps_reveal_closing = false
 	_rr_chosen_idx = -1
 	if outcome == 0:
 		_phase = Phase.BATO_BATO_PIK
 		_hint_label.text = "Pick your hand!"
 		if _hint_sub_label != null:
+			_hint_sub_label.text = "press 1, 2 or 3"
 			_hint_sub_label.visible = true
 		_set_opp_status("%s is picking..." % _opp_name())
 		_set_hands_enabled(true)
@@ -1696,14 +1740,60 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 		_enter_opponent_turn()
 
 
+func _on_rps_hand_pressed(hand_index: int) -> void:
+	if _phase != Phase.BATO_BATO_PIK:
+		return
+	var res: Dictionary = _session.call("play_bato_bato_pik", hand_index)
+	_sound(&"pogs_rps_pick")
+	get_tree().create_timer(0.15).timeout.connect(_sound.bind(&"pogs_rps_reveal"))  # after the pick, not on top
+	var outcome: int = int(res.get("result", 0))
+	var p_idx: int = int(res.get("player_hand", hand_index))
+	var o_idx: int = int(res.get("opponent_hand", 0))
+
+	_phase = Phase.REVEAL
+	_phase_enter_frame = Engine.get_process_frames()
+	_rr_chosen_idx = p_idx
+	_rps_reveal_elapsed = 0.0
+	_rps_reveal_outcome = outcome
+	_rps_reveal_p_idx = p_idx
+	_rps_reveal_closing = false
+	_release_stale_focus()
+	_set_hands_enabled(false)
+	_show_round_result_plate(p_idx, o_idx, outcome)
+
+
+func _meter_speed_mult() -> float:
+	return METER_RIVAL_SPEED_MULT[clampi(_opponent_index, 0, METER_RIVAL_SPEED_MULT.size() - 1)]
+
+
+func _random_edge_phase() -> float:
+	return (-PI * 0.5) if (randi() % 2 == 0) else (PI * 0.5)
+
+
+func _calc_aim_accuracy(n: float) -> float:
+	var dist: float = absf(n - 0.5)
+	var half_z: float = AIM_ZONE * 0.5
+	if dist <= half_z:
+		return lerpf(1.0, 0.88, dist / maxf(0.0001, half_z))
+	return clampf(pow(maxf(0.0, 1.0 - dist * 2.0), 1.85), 0.0, 0.85)
+
+
+func _calc_power_accuracy(n: float) -> float:
+	var dist: float = absf(n - _sweet_spot_center)
+	var half_w: float = _sweet_spot_width * 0.5
+	if dist <= half_w:
+		return 1.0
+	return clampf(pow(maxf(0.0, 1.0 - (dist - half_w) * 2.6), 1.6), 0.0, 1.0)
+
+
 func _enter_player_aim() -> void:
 	_phase = Phase.PLAYER_AIM
 	_phase_enter_frame = Engine.get_process_frames()
-	_aim_t = 0.0
-	_power_t = 0.0
+	_aim_t = _random_edge_phase()
+	_power_t = _random_edge_phase()
 	_sweet_spot_width = float(_session.call("get_sweet_spot_width"))
 	_sweet_spot_center = 0.5
-	_hint_label.text = "Space / E / click para i-lock ang AIM!"
+	_hint_label.text = "Press Space, E, or click to lock AIM!"
 	_aim_value.text = "lock the cursor in the green zone"
 	_aim_row.modulate.a = 1.0
 	_power_row.modulate.a = 0.45
@@ -1712,18 +1802,21 @@ func _enter_player_aim() -> void:
 	_set_slam_btn_textures("btn_lock_aim")
 	_show_only_panel(_slam_panel)
 	_layout_bars()
+	var n: float = _norm(_aim_t)
+	_aim_cursor.position.x = n * maxf(1.0, _aim_track.size.x - _aim_cursor.size.x)
 	_stage.start_aim_guide()
-	_stage.update_aim_guide(_norm(_aim_t), 0.5, absf(_norm(_aim_t) - 0.5) <= AIM_ZONE * 0.5)
+	_stage.update_aim_guide(n, 0.5, absf(n - 0.5) <= AIM_ZONE * 0.5)
 	_slam_button.grab_focus()
 
 
 func _enter_player_power() -> void:
 	_phase = Phase.PLAYER_POWER
 	_phase_enter_frame = Engine.get_process_frames()
-	_power_t = 0.0
+	_power_t = _random_edge_phase()
 	_aim_row.modulate.a = 0.45
 	_power_row.modulate.a = 1.0
 	_power_needle.visible = true
+	_power_needle.position.x = _norm(_power_t) * maxf(1.0, _power_track.size.x - _power_needle.size.x)
 	_aim_value.text = "AIM locked: %d%%" % roundi(_locked_aim * 100.0)
 	_set_slam_btn_textures("btn_slam")
 	_hint_label.text = "Hit the gold sweet spot for POWER!"
@@ -1736,6 +1829,10 @@ func _norm(t: float) -> float:
 
 
 func _process(delta: float) -> void:
+	if _phase == Phase.REVEAL and not _rps_reveal_closing:
+		_rps_reveal_elapsed += delta
+		if _rps_reveal_elapsed >= RPS_RESULT_TIME:
+			_dismiss_round_result_plate()
 	if (_phase == Phase.BATO_BATO_PIK or _phase == Phase.OPPONENT_TURN) and _buboy_status_label != null:
 		_buboy_dot_timer += delta
 		if _buboy_dot_timer >= 0.38:
@@ -1744,12 +1841,12 @@ func _process(delta: float) -> void:
 			var dots: String = ".".repeat(_buboy_dots)
 			_set_opp_status(("%s is picking%s" if _phase == Phase.BATO_BATO_PIK else "%s is aiming%s") % [_opp_name(), dots])
 	if _phase == Phase.PLAYER_AIM:
-		_aim_t += delta * AIM_SPEED
+		_aim_t += delta * AIM_SPEED * _meter_speed_mult()
 		var n: float = _norm(_aim_t)
 		_aim_cursor.position.x = n * maxf(1.0, _aim_track.size.x - _aim_cursor.size.x)
 		_stage.update_aim_guide(n, 0.5, absf(n - 0.5) <= AIM_ZONE * 0.5)
 	elif _phase == Phase.PLAYER_POWER:
-		_power_t += delta * POWER_SPEED
+		_power_t += delta * POWER_SPEED * _meter_speed_mult()
 		_power_needle.position.x = _norm(_power_t) * maxf(1.0, _power_track.size.x - _power_needle.size.x)
 
 
@@ -1776,6 +1873,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		return
+	if _phase == Phase.REVEAL:
+		if not _rps_reveal_closing and _rps_reveal_elapsed >= RPS_RESULT_MIN_HOLD \
+				and Engine.get_process_frames() != _phase_enter_frame \
+				and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact") \
+				or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
+			_sound(&"ui_click")
+			_dismiss_round_result_plate()
+			get_viewport().set_input_as_handled()
+		return
 	if (_phase == Phase.FLIP_ANIM or _phase == Phase.OPPONENT_TURN) \
 			and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
 		_stage.set_fast_forward(true)
@@ -1799,15 +1905,13 @@ func _on_slam_button_pressed() -> void:
 	if _phase == Phase.PLAYER_AIM:
 		_sound(&"pogs_aim_lock")
 		var n: float = _norm(_aim_t)
-		_locked_aim = clampf(1.0 - absf(n - 0.5) * 2.0, 0.0, 1.0)
+		_locked_aim = _calc_aim_accuracy(n)
 		_locked_aim_offset = Vector2((n - 0.5) * 2.0, sin(_aim_t * 0.7) * 0.45)
 		_enter_player_power()
 	elif _phase == Phase.PLAYER_POWER:
 		_sound(&"pogs_power_lock")
 		_stage.hide_aim_guide()
-		var dist: float = absf(_norm(_power_t) - _sweet_spot_center)
-		var half_w: float = _sweet_spot_width * 0.5
-		var power_acc: float = 1.0 if dist <= half_w else clampf(1.0 - (dist - half_w) * 2.0, 0.0, 1.0)
+		var power_acc: float = _calc_power_accuracy(_norm(_power_t))
 		_phase = Phase.FLIP_ANIM
 		var stack_before: PackedInt32Array = _session.call("get_stack_ids")
 		var out: Dictionary = _session.call("player_slam", _locked_aim, power_acc)
@@ -2031,6 +2135,7 @@ func _on_play_again_pressed() -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	_kill_round_plate_tween()
 
 
 # Only Exit closes the screen: the hub frees this overlay on match_finished.
@@ -2056,6 +2161,12 @@ func leave_immediately() -> void:
 	Engine.time_scale = 1.0
 	if _challenge_banner != null:
 		_challenge_banner.stop()
+	_kill_round_plate_tween()
+	_rps_reveal_closing = false
+	if _round_plate != null and is_instance_valid(_round_plate):
+		_round_plate.visible = false
+		_round_plate.modulate.a = 1.0
+		_round_plate.scale = Vector2.ONE
 	if _flip_counter_tween != null:
 		_flip_counter_tween.kill()
 		_flip_counter_tween = null
