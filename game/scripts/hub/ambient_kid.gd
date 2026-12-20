@@ -54,8 +54,9 @@ static func patrol_position(points: PackedVector3Array, distance: float) -> Vect
 
 
 func _ready() -> void:
-	BlockKit.stand_up(_sprite, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
-	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
+	var height_px: int = PixelSprites.frame_height(look)
+	BlockKit.stand_up(_sprite, height_px, PixelSprites.PIXEL_SIZE)
+	BlockKit.add_shadow(self, height_px, PixelSprites.PIXEL_SIZE)
 	_sprite.sprite_frames = PixelSprites.character_frames(look)
 	_sprite.animation = &"idle_down"
 	_sprite.speed_scale = HubPlayer.walk_scale(WALK_SPEED) if act == Act.HOP else 1.0

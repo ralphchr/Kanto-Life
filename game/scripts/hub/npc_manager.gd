@@ -93,6 +93,17 @@ const SCHEDULES: Array[Dictionary] = [
 			{"from": 0.82, "to": 1.0, "waypoints": [Vector3(-10.0, 0.0, -1.6)], "idle": &"look", "pause": 3.0},
 		],
 	},
+	{
+		"id": &"cg",
+		"speed": 1.45,
+		"home": Vector3(-13.5, 0.0, -2.1),
+		"shelter": Vector3(2.4, 0.0, -1.9),
+		"lines": ["Merry Christmas, kanto!", "Check out the parols tonight!", "Anyone up for pogs?"],
+		"schedule": [
+			{"from": 0.0, "to": 0.50, "waypoints": [Vector3(-2.5, 0.0, -1.6), Vector3(1.8, 0.0, -1.6)], "idle": &"wave", "pause": 2.8},
+			{"from": 0.50, "to": 1.0, "waypoints": [Vector3(-4.2, 0.0, 0.9), Vector3(3.4, 0.0, 0.9)], "idle": &"wave", "pause": 2.5},
+		],
+	},
 ]
 
 var _npcs: Array[RoutineNpc] = []

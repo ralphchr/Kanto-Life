@@ -9,7 +9,7 @@ extends CharacterBody3D
 
 ## Ground covered by one 4-frame walk cycle (two steps), units. The animation speed follows
 ## ground speed through it, so the feet never skate.
-const STRIDE: float = 1.65
+const STRIDE: float = 1.35
 const RAMP_UP: float = 0.1
 const RAMP_DOWN: float = 0.08
 ## Below this ground speed the idle pose shows.
@@ -23,7 +23,7 @@ var _sprite_base_y: float = 0.0
 
 ## AnimatedSprite3D speed_scale that matches a walk cycle to a ground speed.
 static func walk_scale(ground_speed: float) -> float:
-	return ground_speed / STRIDE * float(PixelSprites.WALK_FRAMES) / PixelSprites.WALK_FPS
+	return ground_speed / STRIDE * float(CastSheets.WALK_FRAMES) / CastSheets.WALK_FPS
 
 
 func _ready() -> void:
@@ -32,10 +32,12 @@ func _ready() -> void:
 	var placeholder: Node3D = get_node_or_null("Sprite") as Node3D
 	if placeholder != null:
 		placeholder.visible = false
+	var look: CharacterLook = PixelSprites.preset_look(&"player")
+	var height_px: int = PixelSprites.frame_height(look)
 	_anim_sprite = AnimatedSprite3D.new()
-	_anim_sprite.sprite_frames = PixelSprites.character_frames(PixelSprites.preset_look(&"player"))
-	BlockKit.stand_up(_anim_sprite, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
-	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
+	_anim_sprite.sprite_frames = PixelSprites.character_frames(look)
+	BlockKit.stand_up(_anim_sprite, height_px, PixelSprites.PIXEL_SIZE)
+	BlockKit.add_shadow(self, height_px, PixelSprites.PIXEL_SIZE)
 	_sprite_base_y = _anim_sprite.position.y
 	_anim_sprite.add_to_group(&"char_sprites")
 	add_child(_anim_sprite)

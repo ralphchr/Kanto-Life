@@ -37,9 +37,9 @@ func setup(store_x: float) -> void:
 	add_child(_carolers)
 	_carolers.position = Vector3(store_x + 3.8, y, z)
 	var shirts: Array[Color] = [XmasArt.RED, XmasArt.GREEN, XmasArt.GOLD]
-	var festive: Array[StringName] = [&"santa", &"reindeer", &"santa"]
+	var caroler_sheets: Array[int] = [1, 7, 10]
 	for i: int in range(3):
-		var kid: AmbientKid = _make_kid(Vector3(i * 0.62, 0.0, 0.0 if i != 1 else 0.18), shirts[i], festive[i], i)
+		var kid: AmbientKid = _make_kid(Vector3(i * 0.62, 0.0, 0.0 if i != 1 else 0.18), shirts[i], caroler_sheets[i], i)
 		_carolers.add_child(kid)
 		_kids.append(kid)
 	_build_can(_kids[2])
@@ -48,12 +48,12 @@ func setup(store_x: float) -> void:
 	add_child(_hanger)
 	_hanger.position = Vector3(store_x - 6.2, y, z)
 	_build_ladder()
-	_hanger_kid = _make_kid(Vector3(0.0, 0.62, 0.0), XmasArt.GREEN, &"scarf", 3)
+	_hanger_kid = _make_kid(Vector3(0.0, 0.62, 0.0), XmasArt.GREEN, 13, 3)
 	_hanger.add_child(_hanger_kid)
 
 	add_child(_sparkler)
 	_sparkler.position = Vector3(store_x + 8.2, y, -1.45)
-	var sparkler_kid: AmbientKid = _make_kid(Vector3.ZERO, XmasArt.RED, &"reindeer", 1)
+	var sparkler_kid: AmbientKid = _make_kid(Vector3.ZERO, XmasArt.RED, 5, 4)
 	_sparkler.add_child(sparkler_kid)
 	_build_sparks()
 	set_hour(12.0)
@@ -102,11 +102,11 @@ func _ambient_sound() -> void:
 	SoundBank.play_sfx(pool[randi() % pool.size()], self)
 
 
-func _make_kid(at: Vector3, shirt: Color, festive: StringName, index: int) -> AmbientKid:
+func _make_kid(at: Vector3, shirt: Color, cast_idx: int, index: int) -> AmbientKid:
 	var skins: Array[Color] = [Color("c68a5a"), Color("a86a42"), Color("d9a679"), Color("8a5a38")]
 	var kid: AmbientKid = AmbientKid.new()
 	kid.look = CharacterLook.make(skins[index % 4], Color("1e1612"), shirt, Color("2f4a7a"), index % 3)
-	kid.look.festive = festive
+	kid.look.sheet_path = CastSheets.kid_path(cast_idx)
 	kid.act = AmbientKid.Act.WAIT
 	kid.path = PackedVector3Array([at])
 	kid.name = "XmasKid%d" % index

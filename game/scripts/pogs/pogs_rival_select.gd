@@ -52,6 +52,7 @@ var _card_tweens: Array[Tween] = [null, null, null]
 var _count_chips: Array[NinePatchRect] = []
 var _count_labels: Array[Label] = []
 var _name_labels: Array[Label] = []
+var _face_rects: Array[TextureRect] = []
 
 var _back_btn: Button
 var _back_bg: NinePatchRect
@@ -217,6 +218,7 @@ func _build_ui() -> void:
 	_count_chips.clear()
 	_count_labels.clear()
 	_name_labels.clear()
+	_face_rects.clear()
 	for i: int in range(3):
 		_build_card(i)
 
@@ -279,7 +281,8 @@ func _build_card(idx: int) -> void:
 	pbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip.add_child(pbg)
 
-	var face_tex: Texture2D = _char_face_tex(RIVAL_PRESETS[idx])
+	var rname: String = _rival_names[idx] if idx < _rival_names.size() else ""
+	var face_tex: Texture2D = _char_face_tex(rname, RIVAL_PRESETS[idx])
 	var face_w: int = face_tex.get_width() * 10
 	var face_h: int = face_tex.get_height() * 10
 	var face := TextureRect.new()
@@ -291,6 +294,7 @@ func _build_card(idx: int) -> void:
 	face.size = Vector2(face_w, face_h)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip.add_child(face)
+	_face_rects.append(face)
 
 	# Portrait frame ON TOP of clipped portrait (115, 19, 214, 237), draw_center = false
 	var pframe := _make_9patch(
@@ -491,6 +495,13 @@ func _refresh_cards() -> void:
 			name_sz -= 2
 		_name_labels[i].add_theme_font_size_override("font_size", name_sz)
 		_name_labels[i].text = rname
+		if i < _face_rects.size():
+			var face_tex: Texture2D = _char_face_tex(rname, RIVAL_PRESETS[i])
+			var face_w: int = face_tex.get_width() * 10
+			var face_h: int = face_tex.get_height() * 10
+			_face_rects[i].texture = face_tex
+			_face_rects[i].position = Vector2(floori((180.0 - float(face_w)) * 0.5), floori((186.0 - float(face_h)) * 0.5))
+			_face_rects[i].size = Vector2(face_w, face_h)
 	_layout_choose_button()
 
 
@@ -527,9 +538,10 @@ func _tex(path: String) -> Texture2D:
 	return _tex_cache[path] as Texture2D
 
 
-func _char_face_tex(preset: StringName) -> ImageTexture:
-	if not _face_cache.has(preset):
-		var frames: SpriteFrames = PixelSprites.character_frames(PixelSprites.preset_look(preset))
+func _char_face_tex(char_name: String, preset: StringName) -> ImageTexture:
+	var cache_key: String = char_name if not char_name.is_empty() else String(preset)
+	if not _face_cache.has(cache_key):
+		var frames: SpriteFrames = CastSheets.frames_for_name(char_name) if not char_name.is_empty() else PixelSprites.character_frames(PixelSprites.preset_look(preset))
 		var full: Texture2D = frames.get_frame_texture(&"idle_down", 0)
 		var img: Image = full.get_image()
 		var top_y: int = 0
@@ -542,11 +554,14 @@ func _char_face_tex(preset: StringName) -> ImageTexture:
 					break
 			if found:
 				break
-		var crop_h: int = 17
+		var crop_w: int = mini(16, img.get_width())
+		var crop_h: int = mini(17, img.get_height())
+		@warning_ignore("integer_division")
+		var crop_x: int = maxi(0, (img.get_width() - crop_w) / 2)
 		var crop_y: int = clampi(top_y, 0, img.get_height() - crop_h)
-		var sub: Image = img.get_region(Rect2i(4, crop_y, 16, crop_h))
-		_face_cache[preset] = ImageTexture.create_from_image(sub)
-	return _face_cache[preset] as ImageTexture
+		var sub: Image = img.get_region(Rect2i(crop_x, crop_y, crop_w, crop_h))
+		_face_cache[cache_key] = ImageTexture.create_from_image(sub)
+	return _face_cache[cache_key] as ImageTexture
 
 
 func _make_9patch(tex_path: String, rect: Rect2i, ml: int, mt: int, mr: int, mb: int, draw_center: bool = true) -> NinePatchRect:

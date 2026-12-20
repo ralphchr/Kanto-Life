@@ -151,8 +151,10 @@ func _ambient_kids() -> void:
 func _kid(parent: Node3D, act: AmbientKid.Act, points: PackedVector3Array, index: int, head_start: float, prop: Texture2D = null) -> AmbientKid:
 	var skins: Array[Color] = [Color("c68a5a"), Color("a86a42"), Color("d9a679"), Color("8a5a38")]
 	var shirts: Array[Color] = [PixelTextures.YELLOW, PixelTextures.GREEN, PixelTextures.PINK, PixelTextures.BLUE]
+	var cast_indices: Array[int] = [2, 5, 7, 13]
 	var kid: AmbientKid = AmbientKid.new()
 	kid.look = CharacterLook.make(skins[index % 4], Color("1e1612"), shirts[index % 4], Color("2f4a7a"), index % 3)
+	kid.look.sheet_path = CastSheets.kid_path(cast_indices[index % cast_indices.size()])
 	kid.act = act
 	kid.path = points
 	kid.head_start = head_start

@@ -168,26 +168,27 @@ func _overlay(tex: Texture2D, pos: Vector3) -> Sprite3D:
 
 func _build_sprite() -> void:
 	var look: CharacterLook = PixelSprites.preset_look(&"player")
+	var height_px: int = PixelSprites.frame_height(look)
 	_head_y = clampi(PixelSprites.HEAD_TOP + clampi(-look.height_offset, -3, 3) + (1 if look.posture == 2 else 0), 2, 9)
 	var base: Image = _sit_base(look)
 	var skin: Color = PixelShade.skin_ramp(look.skin)[1]
 	var frames: SpriteFrames = SpriteFrames.new()
 	if frames.has_animation(&"default"):
 		frames.remove_animation(&"default")
-	_add_anim(frames, &"look", [_head_shift(base, 0, 0), _head_shift(base, -2, 0), _head_shift(base, -2, 0),
-		_head_shift(base, 0, 0), _head_shift(base, 2, 0), _head_shift(base, 2, 0)], 2.0)
-	_add_anim(frames, &"nap", [_nap(base, 1, 1, skin), _nap(base, 2, 2, skin)], 1.0)
+	_add_anim(frames, &"look", [_head_shift(base, 0, 0), _head_shift(base, -1, 0), _head_shift(base, -1, 0),
+		_head_shift(base, 0, 0), _head_shift(base, 1, 0), _head_shift(base, 1, 0)], 2.0)
+	_add_anim(frames, &"nap", [_nap(base, 1, 1, skin), _nap(base, 1, 2, skin)], 1.0)
 	_add_anim(frames, &"laugh", [_laugh(base, 0, skin), _laugh(base, -1, skin)], 6.0)
 	_add_anim(frames, &"eat", [_eat(base, false, skin), _eat(base, true, skin), _eat(base, true, skin), _eat(base, false, skin)], 2.5)
-	_add_anim(frames, &"wave", [_wave(base, 0, skin), _wave(base, 2, skin)], 4.0)
+	_add_anim(frames, &"wave", [_wave(base, 0, skin), _wave(base, 1, skin)], 4.0)
 	_sprite = AnimatedSprite3D.new()
 	_sprite.sprite_frames = frames
-	BlockKit.stand_up(_sprite, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
+	BlockKit.stand_up(_sprite, height_px, PixelSprites.PIXEL_SIZE)
 	_sprite.position.y += SEAT_LIFT
 	_sprite.add_to_group(&"char_sprites")
 	_sprite.visible = false
 	add_child(_sprite)
-	BlockKit.add_shadow(self, PixelSprites.KID_HEIGHT, PixelSprites.PIXEL_SIZE)
+	BlockKit.add_shadow(self, height_px, PixelSprites.PIXEL_SIZE)
 
 
 func _add_anim(frames: SpriteFrames, anim: StringName, images: Array[Image], fps: float) -> void:
@@ -200,14 +201,15 @@ func _add_anim(frames: SpriteFrames, anim: StringName, images: Array[Image], fps
 ## The standing front view with the legs squashed and the body lowered: a kid sitting down.
 func _sit_base(look: CharacterLook) -> Image:
 	var src: Image = PixelSprites._frame(look, "down", false, 0)
-	var hip: int = _head_y + 25
+	var hip: int = mini(_head_y + 25, src.get_height() - 10)
 	var out: Image = Image.create(src.get_width(), src.get_height(), false, Image.FORMAT_RGBA8)
 	out.blit_rect(src, Rect2i(0, 0, src.get_width(), hip), Vector2i(0, SIT_DROP))
 	var row: int = hip + SIT_DROP
 	for r: int in range(src.get_height() - hip):
 		if r % 4 == 3 and r < LEG_ROWS_CUT * 4:
 			continue
-		out.blit_rect(src, Rect2i(0, hip + r, src.get_width(), 1), Vector2i(0, row))
+		if row < out.get_height():
+			out.blit_rect(src, Rect2i(0, hip + r, src.get_width(), 1), Vector2i(0, row))
 		row += 1
 	return out
 
@@ -223,7 +225,7 @@ func _head_rows() -> int:
 ## Moves everything from the top of the sprite down to the neck by (dx, dy).
 func _head_shift(base: Image, dx: int, dy: int) -> Image:
 	var out: Image = base.duplicate()
-	var rect: Rect2i = Rect2i(0, 0, base.get_width(), _head_rows())
+	var rect: Rect2i = Rect2i(0, 0, base.get_width(), mini(_head_rows(), base.get_height()))
 	out.fill_rect(rect, Color(0, 0, 0, 0))
 	out.blit_rect(base, rect, Vector2i(dx, dy))
 	return out
@@ -231,6 +233,11 @@ func _head_shift(base: Image, dx: int, dy: int) -> Image:
 
 func _shut_eyes(img: Image, skin: Color) -> void:
 	var ey: int = _eye_y()
+	if img.get_width() <= CastSheets.FW:
+		for ex: int in [5, 10]:
+			PixelPaint.rect(img, ex, ey, 2, 2, skin)
+			PixelPaint.rect(img, ex, ey + 1, 2, 1, DARK)
+		return
 	for ex: int in [8, 13]:
 		PixelPaint.rect(img, ex, ey - 1, 3, 3, skin)
 		PixelPaint.rect(img, ex, ey + 1, 3, 1, DARK)
@@ -246,25 +253,30 @@ func _laugh(base: Image, dy: int, skin: Color) -> Image:
 	var img: Image = base.duplicate()
 	var ey: int = _eye_y()
 	_shut_eyes(img, skin)
-	PixelPaint.rect(img, 10, ey + 3, 4, 3, skin)  # clear the small mouth
-	PixelPaint.rect(img, 10, ey + 3, 4, 2, Color("6a2420"))
-	PixelPaint.rect(img, 10, ey + 3, 4, 1, Color("f4ecd8"))
+	var mx: int = 7 if img.get_width() <= CastSheets.FW else 10
+	PixelPaint.rect(img, mx, ey + 3, 4, 3, skin)  # clear the small mouth
+	PixelPaint.rect(img, mx, ey + 3, 4, 2, Color("6a2420"))
+	PixelPaint.rect(img, mx, ey + 3, 4, 1, Color("f4ecd8"))
 	var out: Image = img.duplicate()
-	var rect: Rect2i = Rect2i(0, 0, img.get_width(), _head_y + 25 + SIT_DROP)
+	var rect: Rect2i = Rect2i(0, 0, img.get_width(), mini(_head_y + 25 + SIT_DROP, img.get_height()))
 	out.fill_rect(rect, Color(0, 0, 0, 0))
 	out.blit_rect(img, rect, Vector2i(0, dy))
 	return out
 
 
 func _arm(img: Image, to: Vector2i, skin: Color) -> void:
-	var shoulder: Vector2i = Vector2i(17, _head_y + 13 + SIT_DROP + 2)
-	PixelPaint.line(img, shoulder, to, DARK, 4)
+	var sx: int = 13 if img.get_width() <= CastSheets.FW else 17
+	var shoulder: Vector2i = Vector2i(sx, _head_y + 13 + SIT_DROP + 2)
+	PixelPaint.line(img, shoulder, to, DARK, 3 if img.get_width() <= CastSheets.FW else 4)
 	PixelPaint.line(img, shoulder, to, skin, 2)
 
 
 func _eat(base: Image, bite: bool, skin: Color) -> Image:
 	var img: Image = base.duplicate()
-	var hand: Vector2i = Vector2i(14, _eye_y() + 4) if bite else Vector2i(15, _head_y + 13 + SIT_DROP + 3)
+	var narrow: bool = img.get_width() <= CastSheets.FW
+	var hx_bite: int = 10 if narrow else 14
+	var hx_rest: int = 12 if narrow else 15
+	var hand: Vector2i = Vector2i(hx_bite, _eye_y() + 4) if bite else Vector2i(hx_rest, _head_y + 13 + SIT_DROP + 3)
 	_arm(img, hand, skin)
 	var snack_w: int = 3 if bite else 4
 	PixelPaint.rect(img, hand.x - 1, hand.y - 2, snack_w + 2, 5, DARK)
@@ -272,13 +284,14 @@ func _eat(base: Image, bite: bool, skin: Color) -> Image:
 	PixelPaint.rect(img, hand.x, hand.y - 1, snack_w, 1, Color("f0c47a"))
 	PixelPaint.rect(img, hand.x, hand.y + 1, snack_w, 1, BREAD_EDGE)
 	if bite:
-		PixelPaint.rect(img, 11, _eye_y() + 3, 2, 1, DARK)  # chewing
+		PixelPaint.rect(img, 8 if narrow else 11, _eye_y() + 3, 2, 1, DARK)  # chewing
 	return img
 
 
 func _wave(base: Image, wiggle: int, skin: Color) -> Image:
 	var img: Image = base.duplicate()
-	var hand: Vector2i = Vector2i(20 + wiggle, _head_y + SIT_DROP + 6)
+	var narrow: bool = img.get_width() <= CastSheets.FW
+	var hand: Vector2i = Vector2i((14 + wiggle) if narrow else (20 + wiggle), _head_y + SIT_DROP + 6)
 	_arm(img, hand, skin)
 	PixelPaint.rect(img, hand.x - 1, hand.y - 2, 4, 4, DARK)
 	PixelPaint.rect(img, hand.x, hand.y - 1, 2, 2, skin)
