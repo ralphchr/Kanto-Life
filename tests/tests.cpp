@@ -932,13 +932,19 @@ static void test_patintero_movement_per_tick() {
     using Role = kanto::PatinteroRole;
     using Dir = kanto::PatinteroDir;
     const Role roles[] = {Role::Attacker, Role::Defender};
-    const Dir inputs[] = {Dir::Up, Dir::Left, Dir::Right, Dir::Down, Dir::None};
+    const Dir inputs[] = {
+        Dir::Up, Dir::Down, Dir::Left, Dir::Right,
+        Dir::UpLeft, Dir::DownLeft, Dir::DownRight, Dir::UpRight,
+        Dir::None,
+    };
 
     auto check_step = [](const auto& previous, const auto& current) {
-        int distance = std::abs(current.row - previous.row) + std::abs(current.col - previous.col);
+        int dr = std::abs(current.row - previous.row);
+        int dc = std::abs(current.col - previous.col);
+        int chebyshev = dr > dc ? dr : dc;
         const std::string label = "Patintero player " + std::to_string(current.id) +
                                   " moves at most one tile per tick";
-        CHECK(distance <= 1, label.c_str());
+        CHECK(chebyshev <= 1, label.c_str());
     };
 
     for (Role role : roles) {
@@ -967,15 +973,16 @@ static void test_patintero_rules() {
         match.set_defender_pos(2, 9, 0);
         CHECK(match.step_tick(Dir::Up).tagged_count == 1 && match.controlled_actor_id() == 3,
               "Patintero first tag hands control to the surviving runner");
+        // Guard cannot tag again for 2 seconds (kPatinteroTagRecoveryTicks = 14 ticks = 2100 ms).
         match.set_attacker_state(2, 10, 0);
-        match.step_tick(Dir::Up);
-        for (int tick = 0; tick < 6; ++tick) {
+        match.step_tick(Dir::Up);  // Tick 1 after tag: runner steps onto (9, 0), guard is recovering.
+        for (int tick = 2; tick < kanto::kPatinteroTagRecoveryTicks; ++tick) {
             match.step_tick(Dir::None);
         }
-        CHECK(match.attacker(2).alive && match.attacker(2).row == 9,
-              "Patintero guard gives the next runner time to escape after a tag");
+        CHECK(match.attacker(2).alive && match.attacker(2).row == 9 && match.attacker(2).col == 0,
+              "Patintero guard cannot tag again during 2-second recovery cooldown");
         CHECK(match.step_tick(Dir::None).tagged_count == 1 && match.is_over(),
-              "Patintero guard can tag again after eight ticks");
+              "Patintero guard can tag again once 2-second cooldown finishes");
     }
     {
         using Dir = kanto::PatinteroDir;
@@ -1043,17 +1050,17 @@ static void test_patintero_rules() {
               "Patintero center defender cannot enter row 12 start zone");
     }
 
-    // 2. Tagging on same or line-adjacent tile, and safe spaces/zones
+    // 2. Tagging on same line AND same tile ONLY (adjacent tiles are safe)
     {
         kanto::PatinteroRules r;
         r.reset(kanto::PatinteroRole::Attacker, false, 3);
         r.set_defender_pos(2, 9, 3);  // row 9, col 3
         const auto& row_def = r.defender(2);
         CHECK(kanto::PatinteroRules::defender_tags_tile(row_def, 9, 3),
-              "Patintero row defender tags attacker on same tile");
-        CHECK(kanto::PatinteroRules::defender_tags_tile(row_def, 9, 2) &&
-                  kanto::PatinteroRules::defender_tags_tile(row_def, 9, 4),
-              "Patintero row defender tags attacker on adjacent tile along its line");
+              "Patintero row defender tags attacker on same line and same tile");
+        CHECK(!kanto::PatinteroRules::defender_tags_tile(row_def, 9, 2) &&
+                  !kanto::PatinteroRules::defender_tags_tile(row_def, 9, 4),
+              "Patintero row defender does not tag adjacent tiles along its line");
         CHECK(!kanto::PatinteroRules::defender_tags_tile(row_def, 8, 3) &&
                   !kanto::PatinteroRules::defender_tags_tile(row_def, 10, 3) &&
                   !kanto::PatinteroRules::defender_tags_tile(row_def, 9, 5),
@@ -1061,10 +1068,11 @@ static void test_patintero_rules() {
 
         r.set_defender_pos(3, 6, 3);  // center col 3, row 6
         const auto& center_def = r.defender(3);
-        CHECK(kanto::PatinteroRules::defender_tags_tile(center_def, 6, 3) &&
-                  kanto::PatinteroRules::defender_tags_tile(center_def, 5, 3) &&
-                  kanto::PatinteroRules::defender_tags_tile(center_def, 7, 3),
-              "Patintero center defender tags same or vertical-adjacent tile on col 3");
+        CHECK(kanto::PatinteroRules::defender_tags_tile(center_def, 6, 3),
+              "Patintero center defender tags attacker on same line and same tile");
+        CHECK(!kanto::PatinteroRules::defender_tags_tile(center_def, 5, 3) &&
+                  !kanto::PatinteroRules::defender_tags_tile(center_def, 7, 3),
+              "Patintero center defender does not tag vertical-adjacent tiles");
         CHECK(!kanto::PatinteroRules::defender_tags_tile(center_def, 6, 2) &&
                   !kanto::PatinteroRules::defender_tags_tile(center_def, 6, 4),
               "Patintero center defender does not tag off col 3");
@@ -1075,6 +1083,66 @@ static void test_patintero_rules() {
         r.set_defender_pos(3, 11, 3);
         CHECK(!kanto::PatinteroRules::defender_tags_tile(r.defender(3), 12, 3),
               "Patintero start zone (row 12) stays safe from center defender");
+    }
+
+    // 2b. 8-way player movement (cardinal + all 4 diagonals) and guard diagonal line-sliding
+    {
+        using Dir = kanto::PatinteroDir;
+        struct MoveCase {
+            Dir dir;
+            int expected_dr;
+            int expected_dc;
+            const char* name;
+        };
+        const MoveCase cases[] = {
+            {Dir::Left,       0, -1, "W (screen up) moves col -1"},
+            {Dir::Right,      0, +1, "S (screen down) moves col +1"},
+            {Dir::Down,      +1,  0, "A (screen left) moves row +1"},
+            {Dir::Up,        -1,  0, "D (screen right) moves row -1"},
+            {Dir::UpLeft,    -1, -1, "W+D (top-right diagonal) moves row -1, col -1"},
+            {Dir::DownLeft,  +1, -1, "W+A (top-left diagonal) moves row +1, col -1"},
+            {Dir::DownRight, +1, +1, "S+A (bottom-left diagonal) moves row +1, col +1"},
+            {Dir::UpRight,   -1, +1, "S+D (bottom-right diagonal) moves row -1, col +1"},
+        };
+        for (const auto& tc : cases) {
+            kanto::PatinteroRules r;
+            r.reset(kanto::PatinteroRole::Attacker, true, 3);
+            r.set_defender_pos(0, 3, 6);
+            r.set_defender_pos(1, 6, 6);
+            r.set_defender_pos(2, 9, 6);
+            r.set_defender_pos(3, 1, 3);
+            r.set_attacker_state(0, 12, 1, false, false);
+            r.set_attacker_state(2, 12, 5, false, false);
+            r.set_attacker_state(1, 7, 2, false, true);
+            r.step_tick(tc.dir);
+            CHECK(r.attacker(1).row == 7 + tc.expected_dr &&
+                      r.attacker(1).col == 2 + tc.expected_dc,
+                  tc.name);
+        }
+
+        // Edge wall-slide: pressing W+D at top sideline (col 0) still glides right (row -1).
+        kanto::PatinteroRules edge;
+        edge.reset(kanto::PatinteroRole::Attacker, true, 3);
+        edge.set_defender_pos(0, 3, 6);
+        edge.set_defender_pos(1, 6, 6);
+        edge.set_defender_pos(2, 9, 6);
+        edge.set_defender_pos(3, 1, 3);
+        edge.set_attacker_state(0, 12, 1, false, false);
+        edge.set_attacker_state(2, 12, 5, false, false);
+        edge.set_attacker_state(1, 7, 0, false, true);
+        edge.step_tick(Dir::UpLeft);
+        CHECK(edge.attacker(1).row == 6 && edge.attacker(1).col == 0,
+              "Patintero diagonal input slides along top court edge");
+
+        // Guard diagonal line-sliding: row guard responds to W+D (UpLeft -> Left) and center guard to W+D (UpLeft -> Up).
+        kanto::PatinteroRules gr;
+        gr.reset(kanto::PatinteroRole::Defender, false, 2);
+        gr.set_defender_pos(2, 9, 3);
+        CHECK(gr.try_move_defender(2, Dir::UpLeft) && gr.defender(2).row == 9 && gr.defender(2).col == 2,
+              "Patintero row guard slides up along its line on W+D");
+        gr.set_defender_pos(3, 6, 3);
+        CHECK(gr.try_move_defender(3, Dir::UpLeft) && gr.defender(3).row == 5 && gr.defender(3).col == 3,
+              "Patintero center guard slides right along its line on W+D");
     }
 
     // 3. Round trip 12 -> 0 -> 12 wins for attackers, and Linya pips stay 3/3 on return
@@ -1115,11 +1183,11 @@ static void test_patintero_rules() {
     {
         kanto::PatinteroRules r;
         r.reset(kanto::PatinteroRole::Defender, false, 2);  // player controls row-9 defender
-        r.set_defender_pos(2, 9, 4);                        // starts at (9, 4), does not cover (9, 2) yet
+        r.set_defender_pos(2, 9, 3);                        // starts at (9, 3), does not cover (9, 2)
         r.set_attacker_state(0, 12, 1, false, false);       // already tagged
         r.set_attacker_state(2, 12, 5, false, false);       // already tagged
         r.set_attacker_state(1, 10, 2, false, true);        // AI steps Up onto uncovered (9, 2)
-        r.step_tick(kanto::PatinteroDir::Left);             // defender slides to (9, 3), tagging (9, 2)
+        r.step_tick(kanto::PatinteroDir::Left);             // defender slides onto (9, 2), tagging exact tile
         CHECK(r.alive_attacker_count() == 0 &&
                   r.tagged_attacker_count() == 3 &&
                   r.outcome() == kanto::PatinteroOutcome::DefendersWin &&

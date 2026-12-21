@@ -28,6 +28,22 @@ void dir_delta(PatinteroDir dir, int& dr, int& dc) {
         case PatinteroDir::Right:
             dc = 1;
             break;
+        case PatinteroDir::UpLeft:
+            dr = -1;
+            dc = -1;
+            break;
+        case PatinteroDir::DownLeft:
+            dr = 1;
+            dc = -1;
+            break;
+        case PatinteroDir::DownRight:
+            dr = 1;
+            dc = 1;
+            break;
+        case PatinteroDir::UpRight:
+            dr = -1;
+            dc = 1;
+            break;
         case PatinteroDir::None:
         default:
             break;
@@ -145,11 +161,11 @@ bool PatinteroRules::is_horizontal_line_row(int row) {
 
 bool PatinteroRules::defender_tags_tile(const PatinteroDefender& def, int att_row, int att_col) {
     if (def.line_type == DefenderLineType::HorizontalRow) {
-        return att_row == def.row && abs_int(att_col - def.col) <= 1;
+        return att_row == def.row && att_col == def.col;
     }
     return att_col == def.col &&
            att_row >= def.min_coord && att_row <= def.max_coord &&
-           abs_int(att_row - def.row) <= 1;
+           att_row == def.row;
 }
 
 PatinteroTickEvents PatinteroRules::step_tick(PatinteroDir player_input) {
@@ -249,6 +265,19 @@ void PatinteroRules::move_attackers(PatinteroTickEvents& events) {
         int next_row = att.row + dr;
         int next_col = att.col + dc;
 
+        // Wall-slide diagonal player input along the valid court edge axis if one axis hits a boundary.
+        if (is_player && dr != 0 && dc != 0 && !court_.in_bounds(next_row, next_col)) {
+            if (court_.in_bounds(att.row + dr, att.col)) {
+                next_row = att.row + dr;
+                next_col = att.col;
+                dir = (dr < 0) ? PatinteroDir::Up : PatinteroDir::Down;
+            } else if (court_.in_bounds(att.row, att.col + dc)) {
+                next_row = att.row;
+                next_col = att.col + dc;
+                dir = (dc < 0) ? PatinteroDir::Left : PatinteroDir::Right;
+            }
+        }
+
         bool can_move = (dir != PatinteroDir::None) && court_.in_bounds(next_row, next_col);
         if (can_move && !is_player && is_occupied_by_other_attacker(i, next_row, next_col)) {
             can_move = false;
@@ -340,10 +369,13 @@ bool PatinteroRules::try_move_defender(int index, PatinteroDir dir) {
     PatinteroDefender& def = defenders_[index];
     if (def.line_type == DefenderLineType::HorizontalRow) {
         int next_col = def.col;
-        if (dir == PatinteroDir::Left) {
+        PatinteroDir move_dir = PatinteroDir::None;
+        if (dir == PatinteroDir::Left || dir == PatinteroDir::UpLeft || dir == PatinteroDir::DownLeft) {
             --next_col;
-        } else if (dir == PatinteroDir::Right) {
+            move_dir = PatinteroDir::Left;
+        } else if (dir == PatinteroDir::Right || dir == PatinteroDir::UpRight || dir == PatinteroDir::DownRight) {
             ++next_col;
+            move_dir = PatinteroDir::Right;
         } else {
             return false;  // Horizontal defender cannot leave its row.
         }
@@ -352,16 +384,19 @@ bool PatinteroRules::try_move_defender(int index, PatinteroDir dir) {
         }
         def.col = next_col;
         def.row = def.locked_coord;
-        def.facing = dir;
+        def.facing = move_dir;
         return true;
     }
 
     // Center-column defender: locked to col 3, rows [min_coord, max_coord].
     int next_row = def.row;
-    if (dir == PatinteroDir::Up) {
+    PatinteroDir move_dir = PatinteroDir::None;
+    if (dir == PatinteroDir::Up || dir == PatinteroDir::UpLeft || dir == PatinteroDir::UpRight) {
         --next_row;
-    } else if (dir == PatinteroDir::Down) {
+        move_dir = PatinteroDir::Up;
+    } else if (dir == PatinteroDir::Down || dir == PatinteroDir::DownLeft || dir == PatinteroDir::DownRight) {
         ++next_row;
+        move_dir = PatinteroDir::Down;
     } else {
         return false;  // Center defender cannot leave col 3.
     }
@@ -370,7 +405,7 @@ bool PatinteroRules::try_move_defender(int index, PatinteroDir dir) {
     }
     def.row = next_row;
     def.col = def.locked_coord;
-    def.facing = dir;
+    def.facing = move_dir;
     return true;
 }
 
@@ -385,8 +420,8 @@ void PatinteroRules::check_tags(PatinteroTickEvents& events) {
         for (int j = 0; j < kPatinteroDefenderCount; ++j) {
             if (defenders_[j].tag_recovery_ticks == 0 && defender_tags_tile(defenders_[j], att.row, att.col)) {
                 tagged = true;
-                // One tag per reach. A teammate can get past while this guard recovers.
-                defenders_[j].tag_recovery_ticks = 8;
+                // Guard cannot tag again for 2 seconds (kPatinteroTagRecoveryTicks).
+                defenders_[j].tag_recovery_ticks = kPatinteroTagRecoveryTicks;
                 if (player_role_ != PatinteroRole::Defender || j != controlled_defender_index_) {
                     defenders_[j].rest_ticks = 7;
                 }
@@ -532,12 +567,12 @@ int PatinteroRules::blocking_defender_for_tile(int row, int col) const {
             (player_role_ == PatinteroRole::Defender && controlled_defender_index_ == j)) {
             continue;
         }
-        // A guard two tiles away can close the gap with one step during the crossing.
-        if (def.line_type == DefenderLineType::HorizontalRow && row == def.row && abs_int(col - def.col) == 2) {
+        // A guard one tile away can close onto this tile with one step during the crossing.
+        if (def.line_type == DefenderLineType::HorizontalRow && row == def.row && abs_int(col - def.col) == 1) {
             return j;
         }
         if (def.line_type == DefenderLineType::CenterColumn && col == def.col &&
-            row >= def.min_coord && row <= def.max_coord && abs_int(row - def.row) == 2) {
+            row >= def.min_coord && row <= def.max_coord && abs_int(row - def.row) == 1) {
             return j;
         }
     }
@@ -613,6 +648,17 @@ int PatinteroRules::controlled_actor_id() const {
     }
     if (player_role_ == PatinteroRole::Defender) {
         return defenders_[controlled_defender_index_].id;
+    }
+    return 0;
+}
+
+int PatinteroRules::controlled_rest_ticks() const {
+    if (player_role_ == PatinteroRole::Attacker) {
+        const auto& att = attackers_[controlled_attacker_index_];
+        return att.pause_ticks + att.rest_ticks;
+    }
+    if (player_role_ == PatinteroRole::Defender) {
+        return defenders_[controlled_defender_index_].rest_ticks;
     }
     return 0;
 }
