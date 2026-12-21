@@ -387,7 +387,8 @@ func place_player(id: int, team: StringName, col: int, row: int, facing: StringN
 		spr.sprite_frames = Art.character_frames(team, variation)
 		spr.set_meta(&"team", team)
 		spr.position = target
-		spr.scale = Vector2(1.12, 1.12)
+		spr.scale = Vector2.ONE
+		spr.offset = Vector2(0.0, -9.0)
 		_players.add_child(spr)
 		_sprites[id] = spr
 	elif spr.get_meta(&"tile_target", target) != target:
@@ -687,7 +688,7 @@ func _build_court_nodes() -> void:
 	_holder.add_child(_frame)
 
 	_court_root = Control.new()
-	_court_root.clip_contents = true
+	_court_root.clip_contents = false
 	_court_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_holder.add_child(_court_root)
 
@@ -1013,8 +1014,8 @@ func _update_you_tag_pos() -> void:
 	if spr == null or not is_instance_valid(spr):
 		return
 	var screen_pos: Vector2 = _holder.position + Vector2(FRAME_PAD, FRAME_PAD) + spr.position * _scale
-	# Sprite is 24px tall scaled by 1.12 * _scale; head is ~12 * 1.12 * _scale above sprite center.
-	var head_y: float = screen_pos.y - 12.0 * 1.12 * _scale
+	# Sprite is 24x43 with offset.y = -9 at scale 1.0; top of hair (~y=4) is ~26.5 * _scale above center.
+	var head_y: float = screen_pos.y - 26.5 * _scale
 	_you_tag.position = Vector2(
 		roundf(screen_pos.x - _you_tag.size.x * 0.5),
 		roundf(head_y - 18.0 - _you_tag.size.y)
@@ -1121,8 +1122,8 @@ func _make_intro_chip(is_runner: bool, text: String) -> Array:
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	spr.position = Vector2(15, 18)
-	spr.size = Vector2(48, 48)
+	spr.position = Vector2(15, 4)
+	spr.size = Vector2(48, 76)
 	spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(spr)
 

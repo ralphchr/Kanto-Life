@@ -204,6 +204,43 @@ static func waving(look: CharacterLook, pose: int) -> Image:
 	var src: Image = PixelPaint.character(look, &"idle_down")
 	var img: Image = Image.create_empty(src.get_width() + 8, src.get_height(), false, Image.FORMAT_RGBA8)
 	PixelPaint.stamp(img, src, Vector2i(4, 0))
+	if src.get_width() <= CastSheets.FW:
+		# B1 cast sprite (18x41): flat colors, darker-shade edges, no black outline.
+		var shoulder_y: int = 16 if look.is_adult else 19
+		var skin: Color = look.skin
+		var skin_sh: Color = skin.darkened(0.22)
+		var sleeve: Color = look.shirt
+		var sleeve_sh: Color = sleeve.darkened(0.22)
+		# Sample actual right sleeve & arm skin if opaque so every outfit matches exactly.
+		var sample_sl: Color = src.get_pixel(14, shoulder_y + 1)
+		if sample_sl.a > 0.5:
+			sleeve = sample_sl
+			sleeve_sh = sleeve.darkened(0.22)
+		var sample_sk: Color = src.get_pixel(9, 10 if look.is_adult else 13)
+		if sample_sk.a > 0.5:
+			skin = sample_sk
+			skin_sh = skin.darkened(0.22)
+		# Erase hanging right arm (x=18..19 in expanded canvas).
+		for y: int in range(shoulder_y + 2, mini(shoulder_y + 11, img.get_height())):
+			for x: int in [18, 19]:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+		# Draw raised sleeve & arm going up past the shoulder with B1 flat shade edges.
+		PixelPaint.rect(img, 18, shoulder_y, 2, 2, sleeve)
+		PixelPaint.px(img, 19, shoulder_y + 1, sleeve_sh)
+		var arm_pts: Array[Vector2i] = [
+			Vector2i(19, shoulder_y - 1),
+			Vector2i(19, shoulder_y - 2),
+			Vector2i(20, shoulder_y - 3),
+			Vector2i(20 + pose, shoulder_y - 4),
+			Vector2i(20 + pose, shoulder_y - 5),
+			Vector2i(20 + pose, shoulder_y - 6),
+		]
+		for p: Vector2i in arm_pts:
+			PixelPaint.px(img, p.x, p.y, skin)
+			PixelPaint.px(img, p.x + 1, p.y, skin_sh)
+		PixelPaint.px(img, 20 + pose, shoulder_y - 7, skin)
+		PixelPaint.px(img, 21 + pose, shoulder_y - 7, skin_sh)
+		return img
 	var torso: int = 13
 	var length: int = 9 if look.is_adult else 5
 	# erase the hanging arm, then draw it going up past the head
@@ -315,15 +352,18 @@ static func _intro_hero() -> Image:
 	var img: Image = _blank()
 	var side: Image = PixelPaint.character(PixelSprites.preset_look(&"player"), &"idle_right")
 	var kid: Image = Image.create_empty(side.get_width() + 4, side.get_height(), false, Image.FORMAT_RGBA8)
-	var pack: Color = Color("3f6fa8")
+	var pack: Color = Color("3f6fc0")
+	var pack_hi: Color = Color("6f98d8")
+	var pack_sh: Color = Color("2a4e8c")
 	PixelPaint.stamp(kid, side, Vector2i(4, 0))
-	# backpack behind the shoulders, with a strap over the shirt
-	PixelPaint.rect(kid, 3, 12, 7, 9, SceneKit.INK)
-	PixelPaint.rect(kid, 4, 13, 5, 7, pack)
-	PixelPaint.rect(kid, 4, 13, 5, 2, pack.lightened(0.25))
-	PixelPaint.rect(kid, 4, 17, 4, 2, pack.darkened(0.25))
-	PixelPaint.rect(kid, 5, 16, 2, 1, Color("f2c14e"))
-	PixelPaint.rect(kid, 9, 13, 2, 1, pack.darkened(0.35))
+	# B1 flat-shaded backpack behind the shoulders (no black outline), with strap over the shirt.
+	var by: int = 18 if side.get_width() <= CastSheets.FW else 12
+	var bx: int = 6 if side.get_width() <= CastSheets.FW else 3
+	PixelPaint.rect(kid, bx, by, 5, 9, pack_sh)
+	PixelPaint.rect(kid, bx + 1, by + 1, 3, 7, pack)
+	PixelPaint.rect(kid, bx + 1, by + 1, 1, 6, pack_hi)
+	PixelPaint.rect(kid, bx + 2, by + 4, 2, 1, Color("f5cf6a"))
+	PixelPaint.rect(kid, bx + 5, by + 1, 2, 2, pack_sh)
 	var feet: Vector2i = Vector2i(176, 300)
 	var shadow_c: Color = Color("3a1430", 0.45)
 	_long_shadow(img, PixelPaint.scaled(kid, 3), feet, -0.9, 0.14, shadow_c)
@@ -485,10 +525,10 @@ static func _crowd(img: Image) -> void:
 	var shade: Color = Color(Color("2a1848"), 0.35)
 	var rimc: Color = Color(Color("ffc070"), 0.85)
 	var looks: Array[CharacterLook] = [
-		CharacterLook.make(Color("b8784a"), Color("c8c0b8"), Color("7a5aa8"), Color("4a3a6a"), 1, true),
-		CharacterLook.make(Color("a8704a"), Color("1e1612"), Color("f0f0e0"), Color("5a5a6a"), 0, true),
-		CharacterLook.make(Color("d09a6a"), Color("2a1a12"), Color("e8a030"), Color("6a3a3a"), 1, true),
-		CharacterLook.make(Color("c68a5a"), Color("1e1612"), Color("4f8fe0"), Color("2a2a4a"), 2, true),
+		PixelSprites.preset_look(&"crowd_0"),
+		PixelSprites.preset_look(&"crowd_1"),
+		PixelSprites.preset_look(&"crowd_2"),
+		PixelSprites.preset_look(&"crowd_3"),
 	]
 	# x, feet y, look
 	var spots: Array[Vector3i] = [Vector3i(30, 264, 0), Vector3i(66, 272, 1), Vector3i(124, 262, 2), Vector3i(536, 264, 3),
@@ -531,6 +571,23 @@ static func _happy(look: CharacterLook, cheer: int) -> Image:
 	var base: Image = PixelPaint.character(look) if cheer < 0 else waving(look, cheer)
 	var img: Image = base.duplicate() as Image
 	var ox: int = 0 if cheer < 0 else 4
+	var is_cast: bool = (base.get_width() - ox * 2) <= CastSheets.FW
+	if is_cast:
+		var eye_y: int = 9 if look.is_adult else 12
+		var eye_col: Color = Color("2a1a14")
+		var skin: Color = img.get_pixel(9 + ox, eye_y)
+		if skin.a < 0.5:
+			skin = look.skin
+		for ex: int in [7, 11]:
+			PixelPaint.rect(img, ex + ox, eye_y, 1, 2, skin)
+			PixelPaint.px(img, ex + ox, eye_y, eye_col)
+			PixelPaint.px(img, ex + ox - 1, eye_y + 1, eye_col)
+			PixelPaint.px(img, ex + ox + 1, eye_y + 1, eye_col)
+		# Bright B1 grin (matches Bparts.MOUTH['grin'])
+		PixelPaint.px(img, 7 + ox, eye_y + 3, Color("9a4a3c"))
+		PixelPaint.rect(img, 8 + ox, eye_y + 3, 3, 1, Color("fff8ec"))
+		PixelPaint.px(img, 11 + ox, eye_y + 3, Color("9a4a3c"))
+		return img
 	var eye: int = 8
 	for x: int in [5, 10]:
 		PixelPaint.rect(img, x + ox, eye, 1, 2, look.skin)

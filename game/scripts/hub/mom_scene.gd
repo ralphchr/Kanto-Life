@@ -127,12 +127,14 @@ func _set_line(text: String) -> void:
 
 
 func _spawn_mom(hub: Node, pos: Vector3) -> void:
+	var look: CharacterLook = PixelSprites.preset_look(&"mom")
+	var height_px: int = PixelSprites.frame_height(look)
 	_mom_sprite = AnimatedSprite3D.new()
-	_mom_sprite.sprite_frames = PixelSprites.character_frames(PixelSprites.preset_look(&"mom"))
+	_mom_sprite.sprite_frames = PixelSprites.character_frames(look)
 	_mom_sprite.pixel_size = PixelSprites.PIXEL_SIZE
 	_mom_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_mom_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_mom_sprite.offset = Vector2(0.0, float(PixelSprites.ADULT_HEIGHT) * 0.5)
+	_mom_sprite.offset = Vector2(0.0, float(height_px) * 0.5)
 	_mom_sprite.position = pos
 	hub.add_child(_mom_sprite)
 

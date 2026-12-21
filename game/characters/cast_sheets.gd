@@ -1,7 +1,7 @@
 class_name CastSheets
 extends RefCounted
-## Central registry and SpriteFrames builder for the 15 cast sprite sheets
-## (res://characters/sprites/kid_01.png .. kid_14.png and cg_santa.png).
+## Central registry and SpriteFrames builder for the cast sprite sheets
+## (res://characters/sprites/kid_01.png .. kid_14.png, cg_santa.png, and adult_*.png).
 ## Every sheet is 72x164 px: 4 columns x 4 rows of 18x41 px frames.
 ## Row order: down (0), left (1), right (2), up (3). Column 1 is the standing idle pose.
 
@@ -63,8 +63,7 @@ const NAME_SHEETS: Dictionary = {
 	"Zhea": SPRITE_DIR + "kid_13.png",
 }
 
-## Preset IDs in PixelSprites / Hub / Title mapped to the 15 cast sheets.
-## Adult presets (aling_nena, mom, lola, tambay, tito, mang_tonyo, vendor) stay on PixelSprites.
+## Preset IDs in PixelSprites / Hub / Title / Story mapped to cast sheets.
 const PRESET_SHEETS: Dictionary = {
 	&"cg": CG_SHEET,
 	&"player": SPRITE_DIR + "kid_01.png",
@@ -77,6 +76,17 @@ const PRESET_SHEETS: Dictionary = {
 	&"customer_1": SPRITE_DIR + "kid_11.png",
 	&"customer_2": SPRITE_DIR + "kid_09.png",
 	&"customer_3": SPRITE_DIR + "kid_02.png",
+	&"aling_nena": SPRITE_DIR + "adult_aling_nena.png",
+	&"mom": SPRITE_DIR + "adult_mom.png",
+	&"lola": SPRITE_DIR + "adult_lola.png",
+	&"mang_tonyo": SPRITE_DIR + "adult_mang_tonyo.png",
+	&"vendor": SPRITE_DIR + "adult_vendor.png",
+	&"tambay": SPRITE_DIR + "adult_tambay.png",
+	&"tito": SPRITE_DIR + "adult_tito.png",
+	&"crowd_0": SPRITE_DIR + "adult_crowd_0.png",
+	&"crowd_1": SPRITE_DIR + "adult_crowd_1.png",
+	&"crowd_2": SPRITE_DIR + "adult_crowd_2.png",
+	&"crowd_3": SPRITE_DIR + "adult_crowd_3.png",
 }
 
 static var _image_cache: Dictionary = {}
