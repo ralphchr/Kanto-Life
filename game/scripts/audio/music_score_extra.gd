@@ -32,6 +32,7 @@ const IDS: Array[StringName] = [
 	&"bgm_bunot_swerte",
 	&"bgm_bunot_papel",
 	&"bgm_bunot_premyo",
+	&"bgm_loading",
 ]
 
 
@@ -79,6 +80,8 @@ static func meta(id: StringName) -> Dictionary:
 			return {"bpm": 104.0, "bars": 16, "swing": 0.52, "tail": 0.0, "loop": true, "key": "G minor", "form": "A(1-8) B(9-16), paper suspense"}
 		&"bgm_bunot_premyo":
 			return {"bpm": 116.0, "bars": 16, "swing": 0.56, "tail": 0.0, "loop": true, "key": "C major", "form": "A(1-8) B(9-16), bright prize"}
+		&"bgm_loading":
+			return {"bpm": 96.0, "bars": 16, "swing": 0.54, "tail": 0.0, "loop": true, "key": "F major", "form": "A(1-8) B(9-16), warm loading anticipation"}
 	return {}
 
 
@@ -105,6 +108,7 @@ static func build(id: StringName) -> void:
 		&"bgm_bunot_swerte": _bunot_swerte()
 		&"bgm_bunot_papel": _bunot_papel()
 		&"bgm_bunot_premyo": _bunot_premyo()
+		&"bgm_loading": _loading()
 
 
 # ---- Title / menu
@@ -464,3 +468,24 @@ static func _bunot_premyo() -> void:
 	MusicScore._sparkle(ch, 0, 16, 1, 79, 0.45, [[2.0, 1, 0], [3.0, 3, 0]])
 	MusicScore._jingle(8, 16, [1.0, 3.0], 0.55, 1)
 	MusicScore._dyn([[0, 8, 0.92, 1.0], [8, 16, 1.08, 0.96]])
+
+
+# ---- Loading screen
+
+static func _loading() -> void:
+	var ch: Array = MusicScore._chart("Fmaj7 Dm7 Gm7 C7 | Fmaj7 Am7 Bbmaj7 C7 | Bbmaj7 C7 Am7 Dm7 | Gm7 C7 Fmaj7 C7")
+	var a: String = "A5.2 C6.2 F6.2 E6.2 | D6.3 C6.1 A5.4 | G5.2 A5.2 Bb5.2 D6.2 | C6.6 r.2"
+	var b: String = "A5.2 C6.1 D6.1 F6.2 E6.2 | E6.2 C6.2 A5.4 | D6.2 C6.2 Bb5.2 A5.2 | G5.6 r.2"
+	var c: String = "D6.2 F6.2 D6.2 Bb5.2 | C6.2 E6.2 G6.2 E6.2 | C6.2 A5.2 E5.2 A5.2 | D6.6 r.2"
+	var d: String = "Bb5.2 D6.2 C6.2 Bb5.2 | A5.2 G5.2 E5.2 G5.2 | F5.4 A5.4 | G5.4 C6.2 r.2"
+	MusicScore._mel(MusicVoices.KALIMBA, 0, a + " | " + b, 0.84)
+	MusicScore._mel(MusicVoices.BELL, 0, a + " | " + b, 0.28, 12)
+	MusicScore._mel(MusicVoices.MARIMBA, 8, c + " | " + d, 0.80)
+	MusicScore._mel(MusicVoices.KALIMBA, 8, c + " | " + d, 0.34, 12)
+	MusicScore._arp(MusicVoices.GUITAR, ch, 0, 16, [0, 2, 1, 2, 3, 2, 1, 2], 0.5, 0.44, 48)
+	MusicScore._pad(ch, 0, 16, 0.42, 53)
+	MusicScore._walk(MusicVoices.BASS, ch, 0, 16, 0.68, 1)
+	MusicScore._hits(MusicVoices.SHAKER, 0.0, 0, 16, SH_LIGHT, 0.7, 0.85)
+	MusicScore._music_box(ch, 0, 8, 0.32)
+	MusicScore._sparkle(ch, 8, 16, 2, 77, 0.36, [[2.0, 1, 0], [3.5, 2, 0]])
+	MusicScore._dyn([[0, 8, 0.86, 0.96], [8, 16, 1.0, 0.88]])

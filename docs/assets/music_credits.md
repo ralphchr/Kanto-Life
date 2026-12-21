@@ -37,6 +37,7 @@ All background music in Kanto Life is original and synthesized directly inside t
 | Bunot-Bunot | `bgm_bunot_swerte` | `bgm_bunot_swerte.ogg` | A minor | 108 | 16 | Curious suspenseful pizzicato and kalimba | CC0 1.0 |
 | Bunot-Bunot | `bgm_bunot_papel` | `bgm_bunot_papel.ogg` | G minor | 104 | 16 | Whimsical tick-tock paper mystery | CC0 1.0 |
 | Bunot-Bunot | `bgm_bunot_premyo` | `bgm_bunot_premyo.ogg` | C major | 116 | 16 | Hopeful lucky-draw marimba and sparkles | CC0 1.0 |
+| Loading Screen | `bgm_loading` | `bgm_loading.ogg` | F major | 96 | 16 | Warm midnight kalimba, music box, and guitar anticipation | CC0 1.0 |
 
 ## Story Stingers (2 one-shot tracks)
 

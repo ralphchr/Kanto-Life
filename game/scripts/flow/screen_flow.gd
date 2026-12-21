@@ -22,6 +22,7 @@ static func change_scene(tree: SceneTree, path: String) -> void:
 	var loader: LoadingScreen = LoadingScreen.new()
 	tree.root.add_child(loader)
 	loader.add_child(InputBlocker.new())
+	SoundBank.crossfade_music(&"bgm_loading", loader, 0.6)
 	await loader.play_in()
 
 	ResourceLoader.load_threaded_request(path)
