@@ -33,7 +33,7 @@ func _ready() -> void:
 	_title.connect("quit_pressed", func() -> void:
 		_quit_dialog.open_dialog("Quit to desktop?", "Close the game?", "Quit", "Back"))
 	_title.call("set_can_continue", SaveStore.exists())
-	SoundBank.play_music(&"bgm_title", self)
+	SoundBank.crossfade_music(&"bgm_title", self, 1.2)
 	if get_tree().root.has_meta(&"fade_from_boot"):
 		get_tree().root.remove_meta(&"fade_from_boot")
 		_fade_in_from_boot()

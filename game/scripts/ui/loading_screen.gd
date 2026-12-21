@@ -41,10 +41,10 @@ class _BackdropDraw extends Control:
 	func _draw() -> void:
 		var w: float = size.x
 		var h: float = size.y
-		# Christmas-break night sky bands
-		draw_rect(Rect2(0.0, 0.0, w, h), XmasArt.MIDNIGHT)
-		draw_rect(Rect2(0.0, 0.0, w, h * 0.55), Color("0f1a45"))
-		draw_rect(Rect2(0.0, h * 0.55, w, h * 0.22), XmasArt.NIGHT_BLUE)
+		# Christmas-break night sky bands (50% darker deep midnight blue)
+		draw_rect(Rect2(0.0, 0.0, w, h), XmasArt.MIDNIGHT.darkened(0.5))
+		draw_rect(Rect2(0.0, 0.0, w, h * 0.55), Color("0f1a45").darkened(0.5))
+		draw_rect(Rect2(0.0, h * 0.55, w, h * 0.22), XmasArt.NIGHT_BLUE.darkened(0.5))
 
 		# Subtle scrolling diagonal pixel stripes in background
 		var stripe_w: float = 48.0
