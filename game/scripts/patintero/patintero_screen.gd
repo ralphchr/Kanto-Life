@@ -5,11 +5,15 @@ extends Control
 signal closed
 
 const DIR_NONE: int = 0
-# The court is drawn clockwise: screen right is up a row in the rules grid.
-const DIR_RIGHT: int = 1
-const DIR_LEFT: int = 2
-const DIR_UP: int = 3
-const DIR_DOWN: int = 4
+# Screen directions mapped 1:1 to C++ kanto::PatinteroDir (court drawn with Start on left, Finish on right).
+const DIR_RIGHT: int = 1       # D     -> grid Up        (dr=-1, dc= 0)
+const DIR_LEFT: int = 2        # A     -> grid Down      (dr=+1, dc= 0)
+const DIR_UP: int = 3          # W     -> grid Left      (dr= 0, dc=-1)
+const DIR_DOWN: int = 4        # S     -> grid Right     (dr= 0, dc=+1)
+const DIR_UP_RIGHT: int = 5    # W + D -> grid UpLeft    (dr=-1, dc=-1)
+const DIR_UP_LEFT: int = 6     # W + A -> grid DownLeft  (dr=+1, dc=-1)
+const DIR_DOWN_LEFT: int = 7   # S + A -> grid DownRight (dr=+1, dc=+1)
+const DIR_DOWN_RIGHT: int = 8  # S + D -> grid UpRight   (dr=-1, dc=+1)
 
 ## Presentation pacing (matches C++ kPatinteroTickMs 1:1 so timer tracks real seconds).
 const TICK_PACE_MULTIPLIER: float = 1.0
@@ -34,11 +38,8 @@ const FONT_DIR := "res://fonts/pixelify_kanto/"
 
 var _session: Object = null
 var _game_state: Object = null
-var _buffered_dir: int = DIR_NONE:
-	set(value):
-		_buffered_dir = value
-		if value != DIR_NONE and _playing:
-			_view.call("preview_move", value)
+var _tap_dir: int = DIR_NONE
+var _my_rest_ticks: int = 0
 var _playing: bool = false
 var _last_timer_sec: int = -1
 var _step_samples: Array[AudioStream] = []
@@ -114,17 +115,22 @@ func _restore_active_overlay_focus() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _playing:
 		return
-	if event.is_action_pressed("move_up", false):
-		_buffered_dir = DIR_UP
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("move_down", false):
-		_buffered_dir = DIR_DOWN
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("move_left", false):
-		_buffered_dir = DIR_LEFT
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("move_right", false):
-		_buffered_dir = DIR_RIGHT
+	var pressed_up: bool = event.is_action_pressed("move_up", false)
+	var pressed_down: bool = event.is_action_pressed("move_down", false)
+	var pressed_left: bool = event.is_action_pressed("move_left", false)
+	var pressed_right: bool = event.is_action_pressed("move_right", false)
+	if pressed_up or pressed_down or pressed_left or pressed_right:
+		var combined: int = _held_input_dir()
+		if combined != DIR_NONE:
+			_tap_dir = combined
+		elif pressed_up:
+			_tap_dir = DIR_UP
+		elif pressed_down:
+			_tap_dir = DIR_DOWN
+		elif pressed_left:
+			_tap_dir = DIR_LEFT
+		elif pressed_right:
+			_tap_dir = DIR_RIGHT
 		get_viewport().set_input_as_handled()
 
 
@@ -183,7 +189,8 @@ func _on_defender_back() -> void:
 
 func _start_match(is_attacker: bool, defender_index: int) -> void:
 	_tick_timer.stop()
-	_buffered_dir = DIR_NONE
+	_tap_dir = DIR_NONE
+	_my_rest_ticks = 0
 	_last_timer_sec = -1
 	_last_my_id = -1
 	_last_my_tile = Vector2i(-1, -1)
@@ -208,24 +215,52 @@ func _on_tick_timeout() -> void:
 	_apply_snapshot(snap, true)
 
 
-func _consume_input_dir() -> int:
-	if _buffered_dir != DIR_NONE:
-		var chosen: int = _buffered_dir
-		_buffered_dir = DIR_NONE
-		return chosen
-	if Input.is_action_pressed("move_up"):
-		return DIR_UP
-	if Input.is_action_pressed("move_down"):
-		return DIR_DOWN
-	if Input.is_action_pressed("move_left"):
-		return DIR_LEFT
-	if Input.is_action_pressed("move_right"):
+static func screen_vec_to_dir(sx: int, sy: int) -> int:
+	if sx > 0 and sy < 0:
+		return DIR_UP_RIGHT
+	if sx < 0 and sy < 0:
+		return DIR_UP_LEFT
+	if sx < 0 and sy > 0:
+		return DIR_DOWN_LEFT
+	if sx > 0 and sy > 0:
+		return DIR_DOWN_RIGHT
+	if sx > 0:
 		return DIR_RIGHT
+	if sx < 0:
+		return DIR_LEFT
+	if sy < 0:
+		return DIR_UP
+	if sy > 0:
+		return DIR_DOWN
+	return DIR_NONE
+
+
+func _held_input_dir() -> int:
+	var sx: int = (1 if Input.is_action_pressed("move_right") else 0) - (1 if Input.is_action_pressed("move_left") else 0)
+	var sy: int = (1 if Input.is_action_pressed("move_down") else 0) - (1 if Input.is_action_pressed("move_up") else 0)
+	return screen_vec_to_dir(sx, sy)
+
+
+func _consume_input_dir() -> int:
+	# During rest cooldown ticks, keep any quick tap in _tap_dir without locking a held key into C++.
+	if _my_rest_ticks > 0:
+		return DIR_NONE
+	var held: int = _held_input_dir()
+	if held != DIR_NONE:
+		_tap_dir = DIR_NONE
+		return held
+	if _tap_dir != DIR_NONE:
+		var tapped: int = _tap_dir
+		_tap_dir = DIR_NONE
+		return tapped
 	return DIR_NONE
 
 
 func _apply_snapshot(snap: Dictionary, play_fx: bool) -> void:
 	var my_id: int = int(snap.get("my_player_id", 2))
+	if _last_my_id != -1 and my_id != _last_my_id:
+		_tap_dir = DIR_NONE
+	_my_rest_ticks = int(snap.get("my_rest_ticks", 0))
 	var cur_my_tile: Vector2i = Vector2i(-1, -1)
 	var actors: Array = snap.get("actors", [])
 	for item: Variant in actors:
@@ -358,7 +393,8 @@ func _pause_for_tag() -> void:
 func _on_again_pressed() -> void:
 	_tick_timer.stop()
 	_playing = false
-	_buffered_dir = DIR_NONE
+	_tap_dir = DIR_NONE
+	_my_rest_ticks = 0
 	_defender_overlay.visible = false
 	_refresh_reward_hud()
 	_view.call("show_role_select")

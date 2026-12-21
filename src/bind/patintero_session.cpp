@@ -121,7 +121,7 @@ Dictionary PatinteroSession::start_match(bool p_is_attacker, int p_defender_inde
 
 Dictionary PatinteroSession::step_tick(int p_input_dir) {
     kanto::PatinteroDir dir = kanto::PatinteroDir::None;
-    if (p_input_dir >= 0 && p_input_dir <= 4) {
+    if (p_input_dir >= 0 && p_input_dir <= 8) {
         dir = static_cast<kanto::PatinteroDir>(p_input_dir);
     }
 
@@ -262,6 +262,7 @@ Dictionary PatinteroSession::build_snapshot(const kanto::PatinteroTickEvents* ev
     snap["actors"] = actors;
     snap["events"] = ev_dict;
     snap["my_player_id"] = rules_.controlled_actor_id();
+    snap["my_rest_ticks"] = rules_.controlled_rest_ticks();
     snap["remaining_seconds"] = rules_.remaining_seconds();
     snap["alive"] = rules_.alive_attacker_count();
     snap["tagged"] = rules_.tagged_attacker_count();
@@ -281,8 +282,12 @@ Dictionary PatinteroSession::build_snapshot(const kanto::PatinteroTickEvents* ev
 StringName PatinteroSession::dir_to_facing(kanto::PatinteroDir dir) {
     switch (dir) {
         case kanto::PatinteroDir::Up:
+        case kanto::PatinteroDir::UpLeft:
+        case kanto::PatinteroDir::UpRight:
             return StringName("up");
         case kanto::PatinteroDir::Down:
+        case kanto::PatinteroDir::DownLeft:
+        case kanto::PatinteroDir::DownRight:
             return StringName("down");
         case kanto::PatinteroDir::Left:
             return StringName("left");

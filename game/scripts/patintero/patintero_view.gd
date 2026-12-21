@@ -20,6 +20,10 @@ const DIR_RIGHT: int = 1  # same numbers as patintero_screen.gd (screen directio
 const DIR_LEFT: int = 2
 const DIR_UP: int = 3
 const DIR_DOWN: int = 4
+const DIR_UP_RIGHT: int = 5
+const DIR_UP_LEFT: int = 6
+const DIR_DOWN_LEFT: int = 7
+const DIR_DOWN_RIGHT: int = 8
 const FRAME_PAD: int = 6
 
 const COL_CHALK: Color = Color("#f3efe4")

@@ -21,6 +21,9 @@ constexpr int kPatinteroDefenderCount = 4;
 constexpr int kPatinteroTickMs = 150;
 constexpr int kPatinteroDurationMs = 90000;
 constexpr int kPatinteroRewardPesos = 20;
+constexpr int kPatinteroTagRecoveryMs = 2000;
+constexpr int kPatinteroTagRecoveryTicks =
+    (kPatinteroTagRecoveryMs + kPatinteroTickMs - 1) / kPatinteroTickMs;  // 14 ticks (2100 ms >= 2000 ms)
 
 // Movement cooldowns (rest ticks after each step; 1 step every rest_ticks + 1 ticks).
 constexpr int kPlayerAttackerRestTicks = 2;
@@ -41,10 +44,14 @@ enum class PatinteroTile {
 
 enum class PatinteroDir {
     None = 0,
-    Up,
-    Down,
-    Left,
-    Right,
+    Up,         // dr = -1, dc =  0  (screen Right: D)
+    Down,       // dr = +1, dc =  0  (screen Left: A)
+    Left,       // dr =  0, dc = -1  (screen Up: W)
+    Right,      // dr =  0, dc = +1  (screen Down: S)
+    UpLeft,     // dr = -1, dc = -1  (screen Top-Right: W+D)
+    DownLeft,   // dr = +1, dc = -1  (screen Top-Left: W+A)
+    DownRight,  // dr = +1, dc = +1  (screen Bottom-Left: S+A)
+    UpRight,    // dr = -1, dc = +1  (screen Bottom-Right: S+D)
 };
 
 enum class PatinteroRole {
@@ -132,7 +139,7 @@ public:
     PatinteroTickEvents step_tick(PatinteroDir player_input, GameState& game_state);
 
     // Checks whether a defender at (def.row, def.col) tags an attacker at (att_row, att_col)
-    // under the locked line-only same-or-adjacent rule.
+    // under the locked line-only same-tile rule.
     static bool defender_tags_tile(const PatinteroDefender& def, int att_row, int att_col);
 
     // Returns true if row is one of the horizontal defender lines (3, 6, 9).
@@ -152,6 +159,7 @@ public:
     int tagged_attacker_count() const;
     int lines_crossed_pips() const;
     int controlled_actor_id() const;  // 0 when both teams use AI.
+    int controlled_rest_ticks() const;
     int controlled_attacker_index() const { return controlled_attacker_index_; }
     int controlled_defender_index() const { return controlled_defender_index_; }
 
