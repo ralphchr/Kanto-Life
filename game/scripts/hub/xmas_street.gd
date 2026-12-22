@@ -227,6 +227,7 @@ func _ground_glow(at: Vector3, radius: float, color: Color, alpha: float) -> voi
 	var glow: MeshInstance3D = _quad(Vector2.ONE * radius * 2.0, material)
 	glow.position = at
 	glow.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	add_child(glow)
 	_glows.append({"mat": material, "alpha": alpha, "phase": at.x})
 
 
