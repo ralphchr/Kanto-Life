@@ -68,13 +68,13 @@ func _ready() -> void:
 		_grid.add_child(slot)
 	add_child(_grid)
 
-	_hint_lbl = _make_label("Items from the tindahan will show up here", 711, 747, 573, 36, f_semi, 28, COL_MUTED)
+	_hint_lbl = _make_label("Items from the store will show up here", 711, 740, 573, 36, f_semi, 28, COL_MUTED)
 	set_items(_items)
 
 	# Back button (rect 808, 816 -> texture at rect - (11, 12))
 	_back_btn = TextureButton.new()
 	_back_btn.name = "BackBtn"
-	_back_btn.position = Vector2(808 - 11, 816 - 12)
+	_back_btn.position = Vector2(808 - 11, 832 - 12)
 	_back_btn.size = Vector2(337, 112)
 	_back_btn.texture_normal = load(SHARED_DIR + "btn_back_normal.png") as Texture2D
 	_back_btn.texture_hover = XmasUiArt.glow_texture(load(SHARED_DIR + "btn_back_hover.png") as Texture2D)
