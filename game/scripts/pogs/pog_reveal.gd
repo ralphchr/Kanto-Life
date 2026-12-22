@@ -64,7 +64,8 @@ class _LightBurst extends Control:
 	func _process(delta: float) -> void:
 		if not visible:
 			return
-		rot += delta * 0.55
+		if not PanelAnim.reduced_motion():
+			rot += delta * 0.55
 		queue_redraw()
 
 	func _draw() -> void:
@@ -297,6 +298,13 @@ func _start_sequence() -> void:
 	_card_holder.scale = Vector2.ONE if _is_new else Vector2(0.85, 0.85)
 	_card_holder.rotation = 0.0
 
+	if PanelAnim.reduced_motion():  # no spin or shake: a short wait, then the face fades in
+		_tw = create_tween()
+		_tw.tween_interval(0.2)
+		_tw.tween_callback(_flip_to_front)
+		_tw.tween_property(_card_front, "modulate:a", 1.0, PanelAnim.REDUCED_TIME).from(0.0)
+		return
+
 	if not _is_new:
 		_tw = create_tween()
 		_tw.tween_interval(0.12)
@@ -333,7 +341,7 @@ func _process(delta: float) -> void:
 		_card_base_pos = _card_holder.position
 	if _shake_amp > 0.1:
 		_card_holder.rotation = randf_range(-0.04, 0.04) * (_shake_amp * 0.1)
-	elif _revealed and _rarity_index >= 2:
+	elif _revealed and _rarity_index >= 2 and not PanelAnim.reduced_motion():
 		var m: Vector2 = get_local_mouse_position()
 		var center: Vector2 = size * 0.5
 		var norm: Vector2 = Vector2(clampf((m.x - center.x) / 400.0, -1.0, 1.0), clampf((m.y - center.y) / 300.0, -1.0, 1.0))
@@ -342,7 +350,7 @@ func _process(delta: float) -> void:
 		_holo_mat.set_shader_parameter("tilt", norm)
 	else:
 		_card_holder.rotation = lerpf(_card_holder.rotation, 0.0, delta * 10.0)
-		if _holo_overlay.visible:
+		if _holo_overlay.visible and not PanelAnim.reduced_motion():
 			_holo_mat.set_shader_parameter("time_sec", _time)
 
 
