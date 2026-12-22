@@ -393,49 +393,113 @@ static func _kind_for(l: bool, r: bool, u: bool, d: bool) -> StringName:
 
 ## One assembled court: cols*32 x rows*32 px. Row 0 is the far end (finish), the last row the start zone.
 ## `line_rows` are full-width defender lines, `center_col` gets a vertical line between the first and last line row.
-static func court_texture(cols: int, rows: int, line_rows: Array, center_col: int) -> ImageTexture:
-	var key: String = "court_%d_%d_%s_%d" % [cols, rows, str(line_rows), center_col]
+static func court_texture(cols: int, rows: int, line_rows: Array, center_col: int,
+		center_min: int = 1, center_max: int = 11) -> ImageTexture:
+	var key: String = "court_%d_%d_%s_%d_%d_%d" % [cols, rows, str(line_rows), center_col, center_min, center_max]
 	if _frames_cache.has(key):
 		return _frames_cache[key]
-	var img: Image = _img(cols * TILE, rows * TILE)
-	var first: int = 9999
-	var last: int = -1
-	for row: Variant in line_rows:
-		first = mini(first, int(row))
-		last = maxi(last, int(row))
-	for r: int in range(rows):
-		for c: int in range(cols):
-			var salt: int = c * 13 + r * 7 + 1
-			var kind: StringName = &"road_a"
-			var on_line: bool = line_rows.has(r)
-			var on_center: bool = c == center_col and r >= first and r <= last
-			if r == 0:
-				kind = &"end_zone"
-			elif r == rows - 1:
-				kind = &"start_zone"
-			elif on_line and on_center:
-				kind = _kind_for(true, true, r > first, r < last)
-			elif on_line:
-				kind = &"line_h"
-			elif on_center:
-				kind = &"line_v"
-			var cell: Image = _tile_image(kind, salt)
-			if kind == &"road_a":
-				cell = _asphalt(1 + _hash(c, r, 4) % 2 if _hash(c, r, 6) % 6 == 0 else 0)
-				var roll: int = _hash(c, r, 5) % 100
-				var detail: StringName = &""
-				if roll < 9:
-					detail = &"detail_pebbles"
-				elif roll < 11:
-					detail = &"detail_cap"
-				elif roll < 20:
-					detail = &"detail_dust"
-				if detail != &"":
-					cell.blend_rect(_tile_image(detail, 0), Rect2i(0, 0, TILE, TILE), Vector2i.ZERO)
-			img.blit_rect(cell, Rect2i(0, 0, TILE, TILE), Vector2i(c * TILE, r * TILE))
+	var w: int = cols * TILE
+	var h: int = rows * TILE
+	var img: Image = _img(w, h)
+	# One continuous road: big soft patches plus grain, so no 32 px tile visibly repeats.
+	for y: int in range(h):
+		for x: int in range(w):
+			var c: Color = ASPHALT.darkened(0.1)
+			@warning_ignore("integer_division")
+			var patch: int = _hash((x + _hash(y / 5, 1, 3) % 5) / 26, (y + _hash(x / 5, 2, 3) % 5) / 26, 8) % 5
+			c = c.darkened(0.035 * patch)
+			var grain: int = _hash(x, y, 11) % 100
+			if grain < 10:
+				c = c.lightened(0.09)
+			elif grain < 24:
+				c = c.darkened(0.09)
+			elif grain < 26:
+				c = c.lightened(0.2)
+			img.set_pixel(x, y, c)
+	for crack: int in range(7):
+		var at := Vector2i(_hash(crack, 1, 21) % w, 40 + _hash(crack, 2, 21) % (h - 80))
+		for step: int in range(14 + _hash(crack, 3, 21) % 16):
+			_px(img, at.x, at.y, ASPHALT.darkened(0.48))
+			_px(img, at.x + 1, at.y, ASPHALT.lightened(0.06))
+			at += Vector2i(_hash(crack, step, 22) % 3 - 1, 1 if step % 3 != 0 else 0)
+	for i: int in range(26):
+		var detail: StringName = &"detail_dust" if i % 3 == 0 else &"detail_pebbles"
+		if i == 4:
+			detail = &"detail_cap"
+		var spot := Vector2i(_hash(i, 1, 31) % (w - TILE), TILE + _hash(i, 2, 31) % (h - TILE * 3))
+		img.blend_rect(_tile_image(detail, 0), Rect2i(0, 0, TILE, TILE), spot)
+	for c: int in range(cols):
+		img.blit_rect(_tile_image(&"end_zone", c * 13 + 1), Rect2i(0, 0, TILE, TILE), Vector2i(c * TILE, 0))
+		img.blit_rect(_tile_image(&"start_zone", c * 13 + rows), Rect2i(0, 0, TILE, TILE), Vector2i(c * TILE, h - TILE))
 	for r: int in range(rows):
 		img.blend_rect(_curb(true), Rect2i(0, 0, TILE, TILE), Vector2i(0, r * TILE))
 		img.blend_rect(_curb(false), Rect2i(0, 0, TILE, TILE), Vector2i((cols - 1) * TILE, r * TILE))
+	@warning_ignore("integer_division")
+	var half: int = TILE / 2
+	for row: Variant in line_rows:
+		_chalk_stroke(img, Rect2i(1, int(row) * TILE + half - 2, w - 2, 5), int(row))
+	_chalk_stroke(img, Rect2i(center_col * TILE + 12, center_min * TILE, 5, (center_max - center_min + 1) * TILE), 40)
+	var tex: ImageTexture = _tex(img)
+	_frames_cache[key] = tex
+	return tex
+
+
+## A hand-drawn chalk line with a shadow (down and right on screen, where the court is turned a quarter).
+static func _chalk_stroke(img: Image, area: Rect2i, salt: int) -> void:
+	for y: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			var shade := Vector2i(x + 2, y - 2)
+			if shade.x < img.get_width() and shade.y >= 0:
+				img.set_pixelv(shade, img.get_pixelv(shade).darkened(0.3))
+	var flat: bool = area.size.x > area.size.y
+	for y: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			var across: int = (y - area.position.y) if flat else (x - area.position.x)
+			var h: int = _hash(x, y, 70 + salt) % 100
+			if (across == 0 or across == 4) and h < 38:
+				continue  # ragged edge
+			var c: Color = CHALK
+			if h < 8:
+				c = CHALK.darkened(0.3)
+			elif h < 30:
+				c = CHALK.darkened(0.1)
+			elif across >= 3:
+				c = CHALK.darkened(0.07)
+			img.set_pixel(x, y, c)
+
+
+## Soft oval under a player.
+static func contact_shadow() -> ImageTexture:
+	if _frames_cache.has("shadow"):
+		return _frames_cache["shadow"]
+	var img: Image = _img(22, 10)
+	for y: int in range(10):
+		for x: int in range(22):
+			var d: float = Vector2((x + 0.5 - 11.0) / 11.0, (y + 0.5 - 5.0) / 5.0).length()
+			if d <= 1.0:
+				img.set_pixel(x, y, Color(INK, 0.42 if d < 0.65 else 0.2))
+	var tex: ImageTexture = _tex(img)
+	_frames_cache["shadow"] = tex
+	return tex
+
+
+## A sagging string of Christmas banderitas, `width` px wide and 16 px tall.
+static func banderitas(width: int) -> ImageTexture:
+	var key: String = "banderitas_%d" % width
+	if _frames_cache.has(key):
+		return _frames_cache[key]
+	var img: Image = _img(maxi(width, 1), 16)
+	var colors: Array[Color] = [DEFEND, GOLD, ATTACK, Color("3f9e62"), PAPER]
+	for x: int in range(width):
+		var sag: int = int(round(sin(float(x % 112) / 112.0 * PI) * 5.0))
+		_px(img, x, sag, INK)
+		var flag: int = x % 14
+		if flag >= 2 and flag <= 10:
+			@warning_ignore("integer_division")
+			var color: Color = colors[(x / 14) % colors.size()]
+			var drop: int = 9 - absi(flag - 6) * 2
+			for y: int in range(drop):
+				_px(img, x, sag + 1 + y, color.darkened(0.22) if flag > 6 else color)
 	var tex: ImageTexture = _tex(img)
 	_frames_cache[key] = tex
 	return tex
@@ -893,7 +957,7 @@ static func line_pips(crossed: int, total: int, scale: int = 2) -> ImageTexture:
 	return _tex(_scaled(img, scale))
 
 
-## PANALO! / TALO! ribbon, 240x72.
+## YOU WIN! / YOU LOSE ribbon, 240x72.
 static func result_banner(won: bool) -> ImageTexture:
 	var key: String = "banner_%s" % won
 	if _frames_cache.has(key):
@@ -918,8 +982,8 @@ static func result_banner(won: bool) -> ImageTexture:
 	for x: int in range(34, 206, 8):
 		_fill(img, x, 9, 4, 2, fill.lightened(0.2))
 	PixelTextures.outline(img, INK)
-	var word: String = "PANALO!" if won else "TALO!"
-	_text(img, word, 15, Color("fff6e0"), 5, INK)
+	var word: String = "YOU WIN!" if won else "YOU LOSE"
+	_text(img, word, 17, Color("fff6e0"), 4, INK)
 	var tex: ImageTexture = _tex(img)
 	_frames_cache[key] = tex
 	return tex
