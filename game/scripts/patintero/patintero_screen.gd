@@ -38,8 +38,6 @@ const FONT_DIR := "res://fonts/pixelify_kanto/"
 
 var _session: Object = null
 var _game_state: Object = null
-var _tap_dir: int = DIR_NONE
-var _my_rest_ticks: int = 0
 var _playing: bool = false
 var _asking_leave: bool = false
 var _last_timer_sec: int = -1
@@ -129,22 +127,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not _asking_leave:
 			_on_how_to_play_pressed()
 		return
-	var pressed_up: bool = event.is_action_pressed("move_up", false)
-	var pressed_down: bool = event.is_action_pressed("move_down", false)
-	var pressed_left: bool = event.is_action_pressed("move_left", false)
-	var pressed_right: bool = event.is_action_pressed("move_right", false)
-	if pressed_up or pressed_down or pressed_left or pressed_right:
-		var combined: int = _held_input_dir()
-		if combined != DIR_NONE:
-			_tap_dir = combined
-		elif pressed_up:
-			_tap_dir = DIR_UP
-		elif pressed_down:
-			_tap_dir = DIR_DOWN
-		elif pressed_left:
-			_tap_dir = DIR_LEFT
-		elif pressed_right:
-			_tap_dir = DIR_RIGHT
+	# _process reads the held keys; the press is taken here so it cannot also move button focus
+	if event.is_action_pressed("move_up") or event.is_action_pressed("move_down") \
+			or event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
 		get_viewport().set_input_as_handled()
 
 
@@ -221,8 +206,6 @@ func _on_defender_back() -> void:
 
 func _start_match(is_attacker: bool, defender_index: int) -> void:
 	_tick_timer.stop()
-	_tap_dir = DIR_NONE
-	_my_rest_ticks = 0
 	_last_timer_sec = -1
 	_last_my_id = -1
 	_last_my_tile = Vector2i(-1, -1)
@@ -242,9 +225,14 @@ func _start_match(is_attacker: bool, defender_index: int) -> void:
 func _on_tick_timeout() -> void:
 	if not _playing or _session == null:
 		return
-	var dir: int = _consume_input_dir()
-	var snap: Dictionary = _session.call("step_tick", dir)
-	_apply_snapshot(snap, true)
+	_apply_snapshot(_session.call("step_tick"), true)
+
+
+## The player's character moves for as long as a key is held, so a tap moves it only a little.
+func _process(delta: float) -> void:
+	if not _playing or _session == null or _tick_timer.is_stopped() or _tick_timer.paused:
+		return
+	_apply_snapshot(_session.call("move_player", _held_input_dir(), delta), true)
 
 
 static func screen_vec_to_dir(sx: int, sy: int) -> int:
@@ -273,26 +261,8 @@ func _held_input_dir() -> int:
 	return screen_vec_to_dir(sx, sy)
 
 
-func _consume_input_dir() -> int:
-	# During rest cooldown ticks, keep any quick tap in _tap_dir without locking a held key into C++.
-	if _my_rest_ticks > 0:
-		return DIR_NONE
-	var held: int = _held_input_dir()
-	if held != DIR_NONE:
-		_tap_dir = DIR_NONE
-		return held
-	if _tap_dir != DIR_NONE:
-		var tapped: int = _tap_dir
-		_tap_dir = DIR_NONE
-		return tapped
-	return DIR_NONE
-
-
 func _apply_snapshot(snap: Dictionary, play_fx: bool) -> void:
 	var my_id: int = int(snap.get("my_player_id", 2))
-	if _last_my_id != -1 and my_id != _last_my_id:
-		_tap_dir = DIR_NONE
-	_my_rest_ticks = int(snap.get("my_rest_ticks", 0))
 	var cur_my_tile: Vector2i = Vector2i(-1, -1)
 	var actors: Array = snap.get("actors", [])
 	for item: Variant in actors:
@@ -310,6 +280,8 @@ func _apply_snapshot(snap: Dictionary, play_fx: bool) -> void:
 			actor_row,
 			a["facing"],
 			a["state"],
+			Vector2(float(a["col_offset"]), float(a["row_offset"])),
+			actor_id == my_id,
 		)
 
 	var player_moved: bool = (
@@ -425,8 +397,6 @@ func _pause_for_tag() -> void:
 func _on_again_pressed() -> void:
 	_tick_timer.stop()
 	_playing = false
-	_tap_dir = DIR_NONE
-	_my_rest_ticks = 0
 	_defender_overlay.visible = false
 	_refresh_reward_hud()
 	_view.call("show_role_select")
