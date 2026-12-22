@@ -278,6 +278,14 @@ bool GameState::album_has(int design_id) const {
     return album_.has(design_id);
 }
 
+int GameState::owned_copies(int design_id) const {
+    int copies = 0;
+    for (int i = 0; i < bag_.size(); ++i) {
+        if (bag_[i] == design_id) ++copies;
+    }
+    return copies == 0 && album_.has(design_id) ? 1 : copies;
+}
+
 int GameState::album_count() const {
     return album_.count();
 }

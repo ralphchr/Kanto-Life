@@ -370,14 +370,10 @@ func show_bubble(who_index: int, text: String) -> void:
 
 func show_error(text: String) -> void:
 	_error_label.text = text
-	var is_good: bool = text.begins_with("Blind pack:") or text.begins_with("Bought")
+	var is_good: bool = text.begins_with("Bought")
 	_error_label.add_theme_color_override("font_color", GOOD_TEXT if is_good else BAD_TEXT)
 	_error_label.modulate.a = 1.0
 	_error_label.show()
-	# Several blind packs name up to 15 pogs: the header grows so none of them is cut off.
-	var holder: Control = _error_label.get_parent()
-	var font: Font = _error_label.get_theme_font("font")
-	holder.custom_minimum_size.y = maxf(MESSAGE_HEIGHT, font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_RIGHT, holder.size.x, 26).y)
 	if _error_tween != null:
 		_error_tween.kill()
 	_error_tween = create_tween()
@@ -396,7 +392,6 @@ func clear_message() -> void:
 	if _error_tween != null:
 		_error_tween.kill()
 	_error_label.hide()
-	(_error_label.get_parent() as Control).custom_minimum_size.y = MESSAGE_HEIGHT
 
 
 ## Pops the SOLD OUT stamp on an item's card.

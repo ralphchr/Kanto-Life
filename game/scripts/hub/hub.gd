@@ -464,6 +464,9 @@ func _open_store() -> void:
 	store_ui.set_meta(&"is_activity", true)
 	store_ui.call("set_store_session", _store_session)
 	store_ui.connect("closed", _close_overlay)
+	store_ui.connect("purchased", func() -> void:
+		if _game_state != null:
+			SaveStore.save(_game_state))
 	_overlay_root.add_child(store_ui)
 	_active_overlay = store_ui
 	MusicPlayer.play_context(&"store", self)

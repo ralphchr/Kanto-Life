@@ -88,6 +88,13 @@ struct PilaEvents {
     bool cut = false;      // the arriving kid singit to the front
 };
 
+// One opened blind pack, as the album and bag stood just before it.
+struct BlindPack {
+    int collected_before = 0;  // different designs in the album
+    int ids[3]{};
+    int owned_before[3]{};     // GameState::owned_copies of each id
+};
+
 // The catalog array keeps the shelf order; a HashTable maps each item id to its place in that array.
 // This class is pure C++ and never includes Godot headers.
 class StoreRules {
@@ -100,6 +107,7 @@ class StoreRules {
     Deque<StoreCustomer> line_;
     Vector<StoreTransaction> history_;
     Vector<int> last_pack_pogs_;
+    Vector<BlindPack> last_packs_;
     std::mt19937 rng_;
     int last_restock_day_;
     int customers_seen_ = 0;
@@ -135,6 +143,8 @@ public:
     bool checkout(std::string& reason);
     // O(1): the pog design ids opened by the last successful checkout (empty if it had no blind pack).
     const Vector<int>& last_pack_pogs() const { return last_pack_pogs_; }
+    // O(1): the same pogs grouped by pack, for the opening animation.
+    const Vector<BlindPack>& last_packs() const { return last_packs_; }
     // O(n): resets daily stock, keeping purchased one-time slammers unavailable.
     void restock();
     // O(n): restocks if GameState day advanced; call when reentering store.

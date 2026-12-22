@@ -1,11 +1,15 @@
 extends Control
 ## Store UI controller. The hub supplies a persistent C++ StoreSession.
 signal closed
+signal purchased  ## after every successful checkout, before any pack is shown
 
 const VIEW_SCENE: PackedScene = preload("res://scenes/store/store_view.tscn")
 var _session: Object = null
 var _view: Control = null
 var _pila_names: Dictionary = {}  # kid id -> name
+var _opening_packs: bool = false
+var _drumroll: AudioStreamPlayer = null
+var _flip_rarity: String = ""  # best card turned over this frame
 
 func set_store_session(session: Object) -> void:
 	_session = session
@@ -99,16 +103,68 @@ func _on_undo() -> void:
 	_refresh_all()
 
 func _on_buy() -> void:
+	if _opening_packs:
+		return
 	var error_text: String = str(_session.call("checkout"))
 	if not error_text.is_empty():
 		_view.show_error(error_text)
 	else:
-		var pack_names: Array = _session.call("get_last_pack_names")
-		if not pack_names.is_empty():
-			_view.show_error("Blind pack: " + ", ".join(pack_names) + "!")
-		else:
+		purchased.emit()  # saved first, so quitting mid-animation keeps the pogs
+		var packs: Array = _session.call("get_last_packs")
+		if packs.is_empty():
 			_view.show_error("Bought! Thank you!")
+		else:
+			_view.clear_message()
+			_open_packs(packs)
 	_refresh_all()
+
+
+## One pack after another. The layer is a child, so closing the store drops the whole show with it.
+func _open_packs(packs: Array) -> void:
+	_opening_packs = true
+	set_process(false)  # the pila waits
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.layer = 105
+	add_child(layer)
+	for pack: Dictionary in packs:
+		var cards: Array = pack["cards"]
+		for card: Dictionary in cards:
+			card["art"] = PogFaces.texture_for(int(card["number"]), int(card["rarity_index"]), 6)
+		var opening: BlindPackOpening = BlindPackOpening.new()
+		opening.cards = cards
+		opening.collected_before = int(pack["collected_before"])
+		opening.pack_landed.connect(func() -> void: SoundBank.play_sfx(&"album_stamp", self))
+		opening.pack_torn.connect(func() -> void: SoundBank.play_sfx(&"store_bag", self))
+		opening.rare_started.connect(func() -> void: _drumroll = SoundBank.play_sfx(&"bunot_drumroll", self))
+		opening.card_flipped.connect(_on_card_flipped)
+		layer.add_child(opening)
+		await opening.finished
+		_stop_drumroll()
+	layer.queue_free()
+	set_process(true)
+	_opening_packs = false
+
+
+## Skipping turns several cards in one frame: one sound, for the best of them.
+func _on_card_flipped(rarity: String) -> void:
+	if _flip_rarity.is_empty():
+		_play_flip.call_deferred()
+	var order: Array = BlindPackOpening.RARITIES.keys()
+	if order.find(rarity) > order.find(_flip_rarity):
+		_flip_rarity = rarity
+
+
+func _play_flip() -> void:
+	if _flip_rarity in ["Rare", "Legendary"]:
+		_stop_drumroll()
+	SoundBank.play_sfx(StringName("pog_tink_" + _flip_rarity.to_lower()), self)
+	_flip_rarity = ""
+
+
+func _stop_drumroll() -> void:
+	if is_instance_valid(_drumroll):
+		_drumroll.queue_free()
+	_drumroll = null
 
 func is_round_in_progress() -> bool:
 	return false
