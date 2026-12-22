@@ -63,15 +63,22 @@ func _show_next() -> void:
 	sfx.emit(&"ui_error" if tone == &"bad" else &"ui_toast")
 	await get_tree().process_frame  # one frame so the toast knows its size
 	var rest: Vector2 = Vector2(size.x - t.size.x - MARGIN, MARGIN)
-	t.position = Vector2(size.x + 10.0, MARGIN)
-	t.modulate.a = 1.0
+	var still: bool = PanelAnim.reduced_motion()  # fade in place instead of sliding
+	t.position = rest if still else Vector2(size.x + 10.0, MARGIN)
+	t.modulate.a = 0.0 if still else 1.0
 	var tw: Tween = create_tween()
-	tw.tween_property(t, "position", rest, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if still:
+		tw.tween_property(t, "modulate:a", 1.0, 0.2)
+	else:
+		tw.tween_property(t, "position", rest, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void:
 		var hold: float = QUEUED_HOLD if not _queue.is_empty() else float(d["seconds"])
 		var out: Tween = create_tween()
 		out.tween_interval(hold)
-		out.tween_property(t, "position:x", size.x + 20.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		if still:
+			out.tween_property(t, "modulate:a", 0.0, 0.18)
+		else:
+			out.tween_property(t, "position:x", size.x + 20.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		out.tween_callback(func() -> void:
 			t.queue_free()
 			_show_next()))
