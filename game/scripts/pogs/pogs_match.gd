@@ -1412,6 +1412,7 @@ func _animate_flip_counter(total_flips: int) -> void:
 		return
 	_flip_counter_panel.visible = false  # appears with its first count
 	_flip_counter_tween = create_tween()
+	_flip_counter_tween.set_speed_scale(PogStage.PLAYBACK_SPEED)  # stays in step with the pogs
 	_flip_counter_tween.tween_interval(PogStage.DROP_TIME + 0.06)
 	for i: int in range(1, total_flips + 1):
 		_flip_counter_tween.tween_callback(_set_flip_counter_step.bind(i))

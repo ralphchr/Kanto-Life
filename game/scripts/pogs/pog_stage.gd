@@ -31,6 +31,7 @@ const COLLECT_STAGGER: float = 0.055
 const HIT_STOP_TIME: float = 0.11
 const FOV_RETURN_TIME: float = 0.38
 const FAST_FORWARD_SCALE: float = 2.4
+const PLAYBACK_SPEED: float = 0.8  # the slam and collect play 20% slower than the times above
 
 const NEAR_RING: Vector2 = Vector2(0.50, 0.80)
 const FAR_RING: Vector2 = Vector2(1.22, 1.48)
@@ -120,11 +121,15 @@ func demo() -> void:
 
 func set_fast_forward(fast: bool) -> void:
 	_fast_forward = fast
-	var spd: float = FAST_FORWARD_SCALE if fast else 1.0
+	var spd: float = _playback_speed()
 	if _tween != null and _tween.is_valid():
 		_tween.set_speed_scale(spd)
 	if _fx_tween != null and _fx_tween.is_valid():
 		_fx_tween.set_speed_scale(spd)
+
+
+func _playback_speed() -> float:
+	return FAST_FORWARD_SCALE if _fast_forward else PLAYBACK_SPEED
 
 
 func _top_face_center() -> Vector3:
@@ -230,14 +235,16 @@ func _process(_delta: float) -> void:
 
 func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 		aim_accuracy: float, power_accuracy: float, slammer_kind: StringName,
-		by_player: bool, session: Object = null, is_winning_slam: bool = false) -> void:
+		_by_player: bool, session: Object = null, is_winning_slam: bool = false) -> void:
 	if _settle_tween != null and _settle_tween.is_valid():
 		_settle_tween.custom_step(10.0)
 	show_stack(stack_before, session)
 	_configure_slammer(slammer_kind)
 
 	var hit: Vector3 = _slam_point(aim_accuracy)
-	var side_z: float = 0.45 if by_player else -0.45
+	# Both sides throw toward the far side: the camera sits on the near side, where a pog crosses the
+	# view much faster.
+	var side_z: float = -0.45
 	var start_pos: Vector3 = hit + Vector3(0.0, DROP_HEIGHT, side_z * 0.5)
 	var rebound_pos: Vector3 = hit + Vector3(0.0, REBOUND_HEIGHT, side_z)
 
@@ -253,13 +260,13 @@ func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 		_camera.fov = 30.0
 		_fov_tween = create_tween()
 		var fov_tw: Tween = _fov_tween
+		fov_tw.set_speed_scale(PLAYBACK_SPEED)
 		fov_tw.tween_property(_camera, ^"fov", 31.2, ANTICIPATION_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		fov_tw.tween_property(_camera, ^"fov", 24.5, DROP_TIME * 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		fov_tw.tween_property(_camera, ^"fov", 30.0, FOV_RETURN_TIME).set_delay(HIT_STOP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-	var spd: float = FAST_FORWARD_SCALE if _fast_forward else 1.0
 	_tween = create_tween().set_parallel(true)
-	_tween.set_speed_scale(spd)
+	_tween.set_speed_scale(_playback_speed())
 
 	_tween.tween_property(_slammer, ^"position", antic_pos, ANTICIPATION_TIME) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -293,10 +300,10 @@ func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 		_tween.tween_method(_fly.bind(pog, pog.transform, ends[i], arc), 0.0, 1.0, flight) \
 			.set_delay(delay)
 
-	_tween.finished.connect(_on_flight_finished.bind(landings, by_player))
+	_tween.finished.connect(_on_flight_finished.bind(landings))
 
 
-func _on_flight_finished(landings: Array[int], by_player: bool) -> void:
+func _on_flight_finished(landings: Array[int]) -> void:
 	_slammer.visible = false
 	var won_nodes: Array[Node3D] = []
 	for i: int in range(landings.size()):
@@ -304,16 +311,15 @@ func _on_flight_finished(landings: Array[int], by_player: bool) -> void:
 			won_nodes.append(_pogs_root.get_child(i) as Node3D)
 
 	if won_nodes.is_empty():
-		await get_tree().create_timer(POST_LAND_BEAT).timeout
+		await get_tree().create_timer(POST_LAND_BEAT / _playback_speed()).timeout
 		if is_instance_valid(self):
 			outcome_finished.emit()
 		return
 
 	_play_sfx(&"win_pog")
-	var target_z: float = 1.65 if by_player else -1.65
-	var spd: float = FAST_FORWARD_SCALE if _fast_forward else 1.0
+	var target_z: float = -1.65
 	_tween = create_tween().set_parallel(true)
-	_tween.set_speed_scale(spd)
+	_tween.set_speed_scale(_playback_speed())
 	for idx: int in range(won_nodes.size()):
 		var pog: Node3D = won_nodes[idx]
 		var dest: Vector3 = Vector3(lerpf(-0.4, 0.4, float(idx) / float(maxi(1, won_nodes.size() - 1))), 0.04, target_z)
@@ -403,7 +409,7 @@ func _on_hit(point: Vector3, strength: float, is_whiff: bool, is_winning_slam: b
 		_sparks.emitting = true
 	if is_winning_slam and not PanelAnim.reduced_motion():
 		_trigger_slow_mo()
-	var stop_dur: float = (HIT_STOP_TIME * (1.4 if is_winning_slam else 1.0)) / (3.0 if _fast_forward else 1.0)
+	var stop_dur: float = (HIT_STOP_TIME * (1.4 if is_winning_slam else 1.0)) / (3.0 if _fast_forward else PLAYBACK_SPEED)
 	get_tree().create_timer(stop_dur, true, false, true).timeout.connect(_end_hit_stop.bind(active_tween, strength))
 
 
@@ -423,7 +429,7 @@ func _end_hit_stop(active_tween: Tween, strength: float) -> void:
 	if _fx_tween != null and _fx_tween.is_valid():
 		_fx_tween.kill()
 	_fx_tween = create_tween().set_parallel(true)
-	_fx_tween.set_speed_scale(3.0 if _fast_forward else 1.0)
+	_fx_tween.set_speed_scale(3.0 if _fast_forward else PLAYBACK_SPEED)
 	_fx_tween.tween_property(_pogs_root, ^"scale:y", 1.0, SQUASH_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if strength > 0.0:
 		_fx_tween.tween_method(_shake_step.bind(strength), 0.0, 1.0, SHAKE_TIME)
