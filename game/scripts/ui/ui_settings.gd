@@ -149,7 +149,7 @@ static func apply_graphics(tree: SceneTree = null) -> void:
 		0:  # Low
 			vp.msaa_3d = Viewport.MSAA_DISABLED
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR  # FSR needs Forward+; this project is Mobile
 			vp.scaling_3d_scale = 0.75
 			RenderingServer.directional_shadow_atlas_set_size(2048, true)
 			RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
