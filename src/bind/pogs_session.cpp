@@ -95,7 +95,7 @@ void PogsSession::setup_from_game_state(const Ref<KantoGameState>& p_game_state,
     // The buff is taken out of the game state on the first setup, so switching rival must keep it.
     state_.softdrinks_buff = previous.softdrinks_buff || gs.buff_active(kanto::Buff::Softdrinks);
     if (state_.softdrinks_buff) {
-        gs.set_buff(kanto::Buff::Softdrinks, false);  // Consumed at match start (B-pogs.md).
+        gs.set_buff(kanto::Buff::Softdrinks, false);  // Consumed at match start.
     }
     state_.player_slammer = kanto::SlammerStats{
         gs.item_count("slammer_bigat") > 0 ? 1 : 0,  // ids the store sells (store_rules.cpp)
