@@ -39,7 +39,6 @@ var _loading_layer: Control
 var _splash_layer: Control
 var _pog_top: TextureRect
 var _pct: Label
-var _fade: ColorRect
 var _elapsed: float = 0.0
 var _flip_t: float = 0.0
 var _shown: float = 0.0
@@ -62,12 +61,6 @@ func _ready() -> void:
 
 	_build_loading_layer()
 	_build_splash_layer()
-
-	_fade = ColorRect.new()
-	_fade.color = Color(0.0, 0.0, 0.0, 0.0)
-	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_fade)
 
 	ResourceLoader.load_threaded_request(next_scene)
 	_run_intro_sequence()
@@ -92,6 +85,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_loading_layer() -> void:
 	_loading_layer = Control.new()
+	_loading_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # it leaves this node in _finish
 	_loading_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_loading_layer.visible = false
 	_loading_layer.modulate.a = 0.0
@@ -315,19 +309,21 @@ func _next_face() -> void:
 
 
 func _finish() -> void:
+	set_process(false)  # no new pog flip: the current one ends within the wait below
 	await get_tree().create_timer(0.3).timeout
-	if not is_inside_tree():
-		return
-	var t: Tween = create_tween()
-	t.tween_property(_fade, "color:a", 1.0, 0.35)
-	await t.finished
 	if not is_inside_tree():
 		return
 	var packed: PackedScene = ResourceLoader.load_threaded_get(next_scene) as PackedScene
 	if packed == null:
 		push_error("Boot: failed to unpack " + next_scene)
 		return
-	get_tree().root.set_meta(&"fade_from_boot", true)
+	# Building the title freezes the game for a second or more, with no scene to draw. The loading
+	# picture waits on the root until the title fades it out, or the window would turn grey.
+	var cover := CanvasLayer.new()
+	cover.layer = 100
+	get_tree().root.add_child(cover)
+	_loading_layer.reparent(cover)
+	get_tree().root.set_meta(&"boot_cover", cover)
 	get_tree().change_scene_to_packed(packed)
 
 
