@@ -64,6 +64,7 @@ complete a 30-design Pog album.
 - NPCs walk fixed back-and-forth routes. No pathfinding.
 - **HUD:** ₱, Pogs count, clock, album x/30.
 - **Controls:** WASD or arrow keys to walk, **E** to interact or enter, **Esc** to back out or pause.
+  A gamepad works too: its buttons act as these keys (`game/scripts/ui/gamepad_keys.gd`).
 
 ## 4. Clock
 

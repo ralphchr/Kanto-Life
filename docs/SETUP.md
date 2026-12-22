@@ -35,6 +35,14 @@ The test runner ends with `Summary: N passed, 0 failed`.
 
 Import `game/project.godot` in Godot and press Run. The first import takes about a minute.
 
+## Export for Windows
+
+1. In Godot, install the 4.6.2 export templates (Editor > Manage Export Templates).
+2. Build the release library: `scons api_version=4.6 target=template_release -j8`.
+3. In Project > Export, add the "Windows Desktop" preset and export with its default settings.
+
+Keep the exported `.exe`, `.pck` and `libkanto_life` `.dll` together in one folder.
+
 ## Troubleshooting
 
 | Problem | Fix |
