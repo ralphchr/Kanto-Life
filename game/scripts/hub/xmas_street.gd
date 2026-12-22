@@ -243,7 +243,7 @@ func _build_landmark() -> void:
 	BlockKit.box(self, Vector3(0.1, 0.1, 0.1), LANDMARK + Vector3(0.0, 5.04, 1.5), _flat(XmasArt.GOLD, 1.2))
 	var center: Vector3 = Vector3(LANDMARK.x, 3.55, LANDMARK.z + 1.5)
 	_parol(center, 0.8, XmasArt.RED, 0.45, true, true, 0.0, 0.5)
-	_ground_glow(Vector3(center.x, 0.04, center.z + 0.6), 3.0, Color("ff6a3a"), 0.35)
+	_ground_glow(Vector3(center.x, 0.04, center.z + 0.6), 3.0, Color("ff6a3a"), 0.22)
 	_omni(center, Color(1.0, 0.55, 0.35), 2.4, 8.5)
 
 
