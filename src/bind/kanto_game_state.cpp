@@ -160,12 +160,8 @@ int KantoGameState::get_days_to_pasko() const {
     return state_.days_to_pasko();
 }
 
-Dictionary KantoGameState::get_champion() const {
-    const kanto::OpponentProfile& profile = kanto::get_opponent_profile(state_.champion());
-    Dictionary d;
-    d["key"] = String(profile.key);
-    d["name"] = String(profile.display_name);
-    return d;
+String KantoGameState::get_champion() const {
+    return kanto::get_opponent_profile(state_.champion()).key;
 }
 
 Dictionary KantoGameState::get_hud_summary() const {

@@ -438,16 +438,23 @@ static func _champion(id: StringName) -> Array[Dictionary]:
 	]
 
 
+## A rival as the Pogs screens draw them: the picture goes with the name.
+static func _rival_look(id: StringName) -> CharacterLook:
+	var look: CharacterLook = PixelSprites.preset_look(id)
+	look.sheet_path = CastSheets.path_for_name(NamePool.rival_name(id))
+	return look
+
+
 static func _hailed(id: StringName, frame: int) -> Image:
 	var img: Image = _blank()
 	var shade: Color = Color(Color("3a1c48"), 0.08)
 	var rimc: Color = Color(Color("fff0b0"), 0.85)
 	var x: int = 180
-	for other: StringName in [&"buboy", &"tisoy", &"ineng"]:
+	for other: StringName in NamePool.RIVAL_IDS:
 		if other != id:
-			_place(img, _happy(PixelSprites.preset_look(other), frame), Vector2i(x, 262), 3, shade, rimc, x > 328)
+			_place(img, _happy(_rival_look(other), frame), Vector2i(x, 262), 3, shade, rimc, x > 328)
 			x = 476
-	_place(img, _happy(PixelSprites.preset_look(id), frame), Vector2i(328, 272 - frame * 4), 5, shade, rimc)
+	_place(img, _happy(_rival_look(id), frame), Vector2i(328, 272 - frame * 4), 5, shade, rimc)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 25 + frame
 	for i: int in range(140):  # confetti

@@ -142,7 +142,7 @@ struct NpcScheduleEntry {
 };
 
 constexpr NpcScheduleEntry kNpcSchedules[] = {
-    {"shed", "buboy", 9 * 60, 20 * 60, "Buboy went home. Come back tomorrow."},
+    {"shed", "buboy", 9 * 60, 20 * 60, "The kids at the shed went home. Come back tomorrow."},
     {"court", "patintero", 9 * 60, 18 * 60, "The kids at the court went home. Come back tomorrow."},
     {"bench", "bunot", 9 * 60, 19 * 60, "The kids at the bench went home. Come back tomorrow."},
     {"store", "aling_nena", 9 * 60, 21 * 60, "Aling Nena closed the store. Come back tomorrow."},

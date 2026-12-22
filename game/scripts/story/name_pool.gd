@@ -9,6 +9,9 @@ const NAMES: Array[String] = [
 	"Shakira", "Shawn", "Soami", "Vince", "Windell", "Yesha", "Zhea",
 ]
 
+## The ids the rules use for the 3 rival slots. The player only ever sees the names picked for them.
+const RIVAL_IDS: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
+
 static var _rng: RandomNumberGenerator = null
 static var _rivals: Array[String] = []
 
@@ -53,6 +56,11 @@ static func rival_names() -> Array[String]:
 	if _rivals.size() != 3:
 		return reroll_rivals()
 	return _rivals.duplicate()
+
+
+## The name the player knows a rival by.
+static func rival_name(id: StringName) -> String:
+	return rival_names()[RIVAL_IDS.find(id)]
 
 
 ## Picks 3 fresh distinct names from NAMES for the 3 Pogs rival slots.

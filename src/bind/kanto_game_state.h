@@ -26,7 +26,7 @@ public:
     int get_day() const;
     bool is_game_over() const;
     int get_days_to_pasko() const;
-    Dictionary get_champion() const;  // {key, name}
+    String get_champion() const;  // the rival's id; the screens pick the name
     float get_time_of_day() const;
     int get_minute_of_day() const;
     bool is_night() const;
