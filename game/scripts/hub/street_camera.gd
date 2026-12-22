@@ -35,10 +35,18 @@ func _ready() -> void:
 	fov = 38.0
 	near = 0.5
 	far = 150.0
+	process_priority = 1  # after the player
 	snap()
 
 
-func _physics_process(delta: float) -> void:
+## Runs per drawn frame, after the player has moved, so the view stays smooth on any monitor.
+func _process(delta: float) -> void:
+	_follow(delta)
+	_change_view(delta)
+	_apply()
+
+
+func _follow(delta: float) -> void:
 	if target != null:
 		var lead: float = 0.0
 		var walking: bool = false
@@ -53,11 +61,9 @@ func _physics_process(delta: float) -> void:
 		_focus_x = lerpf(_focus_x, goal, 1.0 - exp(-FOLLOW_RATE * delta))
 		if not walking and absf(_focus_x - goal) < 0.001:
 			_focus_x = goal
-	_apply()
 
 
-## The view change runs per drawn frame, so it stays smooth on any monitor.
-func _process(delta: float) -> void:
+func _change_view(delta: float) -> void:
 	if is_equal_approx(_view, _view_goal) and is_zero_approx(_view_speed):
 		return
 	if PanelAnim.reduced_motion():
@@ -73,8 +79,7 @@ func _process(delta: float) -> void:
 		if absf(_view - _view_goal) < 0.001 and absf(_view_speed) < 0.005:
 			_view = _view_goal
 			_view_speed = 0.0
-	_apply()
-	_stand_characters()
+	_stand_characters(lerpf(PITCH_DEGREES, VIEW_PITCH_DEGREES, _view))
 
 
 ## Eases up to the lookout over the neighbourhood, or back down to the street.
@@ -103,8 +108,8 @@ func _apply() -> void:
 
 ## Characters are stood up for the street pitch; as the view levels out, shift them in their own
 ## picture plane so their feet stay on the ground.
-func _stand_characters() -> void:
-	var lean: float = cos(-rotation.x) / cos(deg_to_rad(PITCH_DEGREES))
+func _stand_characters(pitch_degrees: float) -> void:
+	var lean: float = cos(deg_to_rad(pitch_degrees)) / cos(deg_to_rad(PITCH_DEGREES))
 	var drop: float = CHARACTER_HEIGHT_PX / 2.0 * (1.0 - lean)
 	for sprite: Node in get_tree().get_nodes_in_group(&"char_sprites"):
 		(sprite as SpriteBase3D).offset.y = drop

@@ -71,7 +71,8 @@ func stop_walking() -> void:
 		_steps.stop_all()
 
 
-func _physics_process(delta: float) -> void:
+## Moves once per drawn frame, so walking stays smooth on monitors faster than the 60 Hz physics tick.
+func _process(delta: float) -> void:
 	var dir: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var planar: Vector2 = Vector2(velocity.x, velocity.z)
 	var rate: float = speed / (RAMP_UP if dir != Vector2.ZERO else RAMP_DOWN)

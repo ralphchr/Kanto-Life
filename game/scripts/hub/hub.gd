@@ -223,7 +223,7 @@ func _start_hangout() -> void:
 	_hangout = Hangout.new()
 	_hangout.position = BENCH_SEAT
 	add_child(_hangout)
-	_player.set_physics_process(false)
+	_player.set_process(false)
 	_prompt.hide()
 	_hud.call("hide_interact_prompt")
 	_hangout.seated.connect(_on_hangout_seated)
@@ -268,7 +268,7 @@ func _stand_up() -> void:
 	_hangout.end()
 	_hangout = null
 	_prompt.hide()
-	_player.set_physics_process(true)
+	_player.set_process(true)
 
 
 func _sleep() -> void:
@@ -298,7 +298,7 @@ func _begin_activity() -> void:
 		_street_sounds.set_blocked(true)
 	if _player != null and _player.has_method("stop_walking"):
 		_player.call("stop_walking")
-	_player.set_physics_process(false)
+	_player.set_process(false)
 	_prompt.hide()
 	_hud.call("hide_interact_prompt")
 	_hud.call("set_hud_visible", false)
@@ -311,7 +311,7 @@ func _end_activity() -> void:
 		_weather.set_blocked(false)
 	if _street_sounds != null:
 		_street_sounds.set_blocked(false)
-	_player.set_physics_process(true)
+	_player.set_process(true)
 	_hud.call("set_hud_visible", true)
 
 
