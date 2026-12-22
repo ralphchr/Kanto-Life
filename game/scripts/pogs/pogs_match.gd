@@ -1903,7 +1903,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_enter_rival_select_phase()
 			get_viewport().set_input_as_handled()
 			return
-		if event.is_action_pressed("ui_accept"):
+		# a focused button (How to play, Change rival) takes Enter itself; it does not mark it handled
+		if event.is_action_pressed("ui_accept") and get_viewport().gui_get_focus_owner() == null:
 			_on_confirm_stake_pressed()
 			get_viewport().set_input_as_handled()
 			return
