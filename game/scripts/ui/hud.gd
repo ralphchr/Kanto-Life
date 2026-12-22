@@ -73,7 +73,7 @@ func _ready() -> void:
 	_toast = KitToast.new()
 	_toast.sfx.connect(func(id: StringName) -> void: SoundBank.play_sfx(id, self))
 	get_parent().add_child.call_deferred(_toast)
-	_toast.set_deferred("offset_top", 120.0)
+	_toast.set_deferred("offset_top", 170.0)  # below the clock face and date, which end at 183
 
 	UiSettings.load_and_apply()
 
