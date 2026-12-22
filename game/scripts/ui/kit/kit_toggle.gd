@@ -33,6 +33,10 @@ func _ready() -> void:
 
 func _on_toggled(on: bool) -> void:
 	sfx.emit(&"ui_confirm" if on else &"ui_cancel")
+	if PanelAnim.reduced_motion():
+		_knob = 1.0 if on else 0.0
+		queue_redraw()
+		return
 	var tw: Tween = create_tween()
 	tw.tween_method(func(v: float) -> void:
 		_knob = v

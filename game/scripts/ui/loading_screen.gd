@@ -197,6 +197,8 @@ func _ready() -> void:
 	_walker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_walker.scale = Vector2(4.0, 4.0)
 	_walker.play(&"walk_right")
+	if PanelAnim.reduced_motion():
+		_walker.pause()
 	_root.add_child(_walker)
 	_position_walker()
 	_root.resized.connect(_position_walker)
@@ -227,7 +229,7 @@ func _process(delta: float) -> void:
 		_last_dots = dots
 		_title_lbl.text = "Loading Kanto" + ".".repeat(dots)
 	_redraw_accum += delta
-	if _redraw_accum >= REDRAW_STEP:
+	if _redraw_accum >= REDRAW_STEP and not PanelAnim.reduced_motion():
 		_redraw_accum = 0.0
 		_bg_draw.anim_time = _time
 		_bg_draw.queue_redraw()
