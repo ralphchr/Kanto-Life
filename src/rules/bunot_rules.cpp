@@ -19,7 +19,7 @@ const char* bunot_prize_name(PrizeKind kind) {
     switch (kind) {
         case PrizeKind::Nothing: return "Too bad!";
         case PrizeKind::Candy: return "Candy";
-        case PrizeKind::Peso5: return "P5";
+        case PrizeKind::Peso5: return "5 Pesos";
         case PrizeKind::BlindPack: return "Blind Pack";
         case PrizeKind::RarePog: return "Rare Pog";
         case PrizeKind::LegendaryPog: return "Legendary Pog";

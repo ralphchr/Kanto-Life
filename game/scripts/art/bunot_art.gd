@@ -219,12 +219,14 @@ static func _paper_image(variant: int, dy: int, lifted: bool) -> Image:
 	if lifted:
 		PixelTextures.outline(img, GOLD)
 	PixelTextures.outline(img, INK)
-	if lifted:  # ground shadow under the raised paper, only where nothing is drawn
-		var shadow: Image = _canvas(32, 32)
-		_disc(shadow, 16, 30, 10.0, 1.5, Color(0.1, 0.05, 0.05, 0.45))
-		shadow.blend_rect(img, Rect2i(0, 0, 32, 32), Vector2i.ZERO)
-		img = shadow
-	return img
+	# Contact shadow on the plywood, down and right of the top-left light; thinner when lifted.
+	var shadow: Image = _canvas(32, 32)
+	if lifted:
+		_disc(shadow, 18, 30, 10.0, 1.5, Color(0.1, 0.05, 0.05, 0.4))
+	else:
+		_disc(shadow, 18, 24, 11.0, 6.0, Color(0.12, 0.06, 0.04, 0.3))
+	shadow.blend_rect(img, Rect2i(0, 0, 32, 32), Vector2i.ZERO)
+	return shadow
 
 
 ## Paints the tied, twisted slip: a tilted folded square with a twisted tail on top.
@@ -293,6 +295,21 @@ static func paper_removed() -> ImageTexture:
 			_px(img, 18 + i, 20 + (i % 2), THREAD)
 		_px(img, 23, 21, Color("8a6a3c"))
 		PixelTextures.outline(img, INK)
+		return img)
+
+
+## Sunburst behind a won prize, 80x80.
+static func prize_rays() -> ImageTexture:
+	return _cached("rays", func() -> Image:
+		var img: Image = _canvas(80, 80)
+		for y: int in range(80):
+			for x: int in range(80):
+				var from: Vector2 = Vector2(x - 39.5, y - 39.5)
+				var d: float = from.length() / 40.0
+				if d > 1.0 or (d > 0.75 and (x + y) % 2 == 0):
+					continue  # dithered rim keeps the pixel look
+				var bright: bool = int(floor((from.angle() + PI) / TAU * 16.0)) % 2 == 0
+				img.set_pixel(x, y, Color(GOLD, 0.55 if bright else 0.18))
 		return img)
 
 

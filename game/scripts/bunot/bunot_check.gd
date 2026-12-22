@@ -64,7 +64,7 @@ func _run() -> void:
 		if prize_id == &"legendary_pog":
 			first_legendary = int(result["design_ids"][0])
 		_check(bool(view.get("_card").visible), "Prize card stays visible until dismissed")
-		_check(String(view.get("_pesos_label").text) == "₱%d" % int(gs.call("get_pesos")),
+		_check(int(view.get("_shown_pesos")) == int(gs.call("get_pesos")),
 			"Screen refreshes pesos from the shared state")
 		if slot == 29:
 			_check(bool(result["new_board"]) and int(session.call("get_board_number")) == 2,
