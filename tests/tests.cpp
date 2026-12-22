@@ -1609,6 +1609,30 @@ static void test_store_line() {
           "Each kid keeps an own number, so the screen can follow them through a singit");
 }
 
+// The December 25 deadline (BRIEF section 3, "Deadline").
+static void test_pogs_deadline() {
+    kanto::GameState gs;
+    for (int i = 0; i < 6; ++i) gs.sleep_to_dawn();
+    CHECK(gs.date_label() == "Dec 24" && !gs.is_game_over(), "Dec 24 is still playable");
+    for (int id = 7; id <= 29; ++id) gs.add_pog(id);
+    kanto::GameState full = gs;
+    full.add_pog(30);
+    gs.sleep_to_dawn();
+    full.sleep_to_dawn();
+    CHECK(gs.album_count() == 29 && gs.is_game_over(), "Waking on Dec 25 with 29/30 ends the game");
+    CHECK(!full.is_game_over(), "A 30/30 album before the deadline is unaffected");
+
+    kanto::GameState loaded;
+    CHECK(loaded.import_state(gs.export_state()) && loaded.is_game_over(), "A game-over save stays game over");
+
+    gs.opponent_bag(kanto::OpponentId::Buboy).clear();
+    gs.opponent_bag(kanto::OpponentId::Tisoy).clear();
+    gs.opponent_bag(kanto::OpponentId::Ineng).clear();
+    CHECK(gs.champion() == kanto::OpponentId::Ineng, "A three-way tie goes to Ineng");
+    gs.opponent_bag(kanto::OpponentId::Buboy).push_back(1);
+    CHECK(gs.champion() == kanto::OpponentId::Buboy, "The rival with the most pogs is champion");
+}
+
 int main() {
     test_hash_table();
     test_heap();
@@ -1646,6 +1670,7 @@ int main() {
     test_store_line();
     test_store_catalog();
     test_slam_on_empty_stack();
+    test_pogs_deadline();
 
     std::printf("\nSummary: %d passed, %d failed\n",
                 g_tests_passed, g_tests_failed);

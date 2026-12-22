@@ -14,6 +14,8 @@ void KantoGameState::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_bag_count"), &KantoGameState::get_bag_count);
     ClassDB::bind_method(D_METHOD("get_album_count"), &KantoGameState::get_album_count);
     ClassDB::bind_method(D_METHOD("get_day"), &KantoGameState::get_day);
+    ClassDB::bind_method(D_METHOD("is_game_over"), &KantoGameState::is_game_over);
+    ClassDB::bind_method(D_METHOD("get_champion"), &KantoGameState::get_champion);
     ClassDB::bind_method(D_METHOD("get_time_of_day"), &KantoGameState::get_time_of_day);
     ClassDB::bind_method(D_METHOD("get_minute_of_day"), &KantoGameState::get_minute_of_day);
     ClassDB::bind_method(D_METHOD("is_night"), &KantoGameState::is_night);
@@ -147,6 +149,18 @@ void KantoGameState::set_minute_of_day(int p_minute) {
 void KantoGameState::sleep_to_dawn() {
     state_.sleep_to_dawn();
     state_.drain_events();  // nothing reads fired events, so they would pile up in every save
+}
+
+bool KantoGameState::is_game_over() const {
+    return state_.is_game_over();
+}
+
+Dictionary KantoGameState::get_champion() const {
+    const kanto::OpponentProfile& profile = kanto::get_opponent_profile(state_.champion());
+    Dictionary d;
+    d["key"] = String(profile.key);
+    d["name"] = String(profile.display_name);
+    return d;
 }
 
 Dictionary KantoGameState::get_hud_summary() const {
