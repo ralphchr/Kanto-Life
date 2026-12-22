@@ -117,6 +117,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not kev.pressed or kev.echo:
 			return
 		match kev.keycode:
+			KEY_QUESTION, KEY_SLASH, KEY_H:  # the button shows a "?" keycap
+				how_to_play_pressed.emit()
+				get_viewport().set_input_as_handled()
 			KEY_1, KEY_2, KEY_3:
 				var n: int = kev.keycode - KEY_1 + 1
 				if _is_chip_enabled(n) and n != _stake_n:
@@ -191,7 +194,9 @@ func _build_ui() -> void:
 	var help_parts: Array = _make_9slice_button(
 		Rect2i(1508, 66, 352, 75),
 		SHARED + "btn_cream_9slice",
-		func() -> void: how_to_play_pressed.emit()
+		func() -> void:
+			_help_btn.release_focus()  # Enter means Challenge again once the card is closed
+			how_to_play_pressed.emit()
 	)
 	_help_btn = help_parts[0] as Button
 	var help_content: Control = help_parts[2] as Control
