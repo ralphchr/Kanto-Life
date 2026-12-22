@@ -15,6 +15,7 @@ var _ok: Button
 var _cancel: Button
 var _panel: PanelContainer
 var _dim: ColorRect
+var _focus_before: Control = null
 
 
 func _ready() -> void:
@@ -64,11 +65,15 @@ func open_dialog(title: String, text: String, ok_text: String = "OK", cancel_tex
 	_ok.text = ok_text
 	_cancel.text = cancel_text
 	_cancel.visible = cancel_text != ""
+	_trap_focus()
+	_focus_before = get_viewport().gui_get_focus_owner()
 	show()
 	sfx.emit(&"ui_open")
 	_dim.modulate.a = 0.0
 	_panel.modulate.a = 0.0
 	await get_tree().process_frame
+	if not visible:
+		return  # answered before it finished opening
 	_panel.pivot_offset = _panel.size * 0.5
 	var reduced: bool = PanelAnim.reduced_motion()
 	_panel.scale = Vector2.ONE if reduced else Vector2(0.86, 0.86)
@@ -86,6 +91,8 @@ func _finish(ok: bool) -> void:
 	sfx.emit(&"ui_confirm" if ok else &"ui_cancel")
 	sfx.emit(&"ui_close")
 	hide()
+	if is_instance_valid(_focus_before) and _focus_before.is_visible_in_tree():
+		_focus_before.grab_focus()
 	if ok:
 		confirmed.emit()
 	else:
@@ -93,7 +100,20 @@ func _finish(ok: bool) -> void:
 	closed.emit()
 
 
+## Arrows and Tab stay on the dialog's own buttons, never on what is behind it.
+func _trap_focus() -> void:
+	var other: Button = _cancel if _cancel.visible else _ok
+	for pair: Array in [[_ok, other], [_cancel, _ok]]:
+		var from: Button = pair[0]
+		var to: NodePath = from.get_path_to(pair[1])
+		for side: StringName in [&"focus_neighbor_left", &"focus_neighbor_right", &"focus_neighbor_top",
+				&"focus_neighbor_bottom", &"focus_next", &"focus_previous"]:
+			from.set(side, to)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
-		get_viewport().set_input_as_handled()
+	if not visible or not (event is InputEventKey or event.is_action("ui_cancel")):
+		return
+	get_viewport().set_input_as_handled()  # modal: no key reaches the screen behind
+	if event.is_action_pressed("ui_cancel"):
 		_finish(false)
