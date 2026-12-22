@@ -266,7 +266,7 @@ func _apply_card_data() -> void:
 	var bg_col: Color = KantoTheme.PAPER if _rarity_index == 0 else (
 		Color("eef7ee") if _rarity_index == 1 else (Color("eaf2ff") if _rarity_index == 2 else Color("fff6db")))
 	_card_front.add_theme_stylebox_override("panel", KantoTheme.flat(bg_col, border_col, 5 if _rarity_index >= 2 else 3, 16))
-	_art.texture = PogFaces.texture_for(_pog_id, _rarity_index)
+	_art.texture = PogFaces.texture_for(_pog_id, _rarity_index, PogStage.FACE_DETAIL)
 	_num_lbl.text = "#%02d / 30" % _pog_id
 	_name_lbl.text = _design_name
 	_rarity_lbl.text = _rarity_label.to_upper()

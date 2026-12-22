@@ -31,6 +31,7 @@ const COLLECT_STAGGER: float = 0.055
 const HIT_STOP_TIME: float = 0.11
 const FOV_RETURN_TIME: float = 0.38
 const FAST_FORWARD_SCALE: float = 2.4
+const FACE_DETAIL: int = 4  # pog pictures at 128 px: the disc is about 270 px wide on screen
 const PLAYBACK_SPEED: float = 0.8  # the slam and collect play 20% slower than the times above
 
 const NEAR_RING: Vector2 = Vector2(0.50, 0.80)
@@ -81,9 +82,10 @@ func _ready() -> void:
 	rng.seed = 2026
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	stretch = true
-	stretch_shrink = 3
+	stretch_shrink = 1  # full resolution: at a third of it the pogs looked blocky
 
 	_viewport = $SubViewport as SubViewport
+	_viewport.msaa_3d = Viewport.MSAA_4X  # smooth disc edges
 	_stage = $SubViewport/Stage3D as Node3D
 	_camera = $SubViewport/Stage3D/Camera3D as Camera3D
 	_pogs_root = $SubViewport/Stage3D/Pogs as Node3D
@@ -523,7 +525,7 @@ func _material_for(design_id: int, band: int, session: Object) -> ShaderMaterial
 	if not _mat_cache.has(key):
 		var mat: ShaderMaterial = ShaderMaterial.new()
 		mat.shader = POG_SHADER
-		mat.set_shader_parameter(&"face_texture", PogFaces.texture_for(design_id, rarity_idx))
+		mat.set_shader_parameter(&"face_texture", PogFaces.texture_for(design_id, rarity_idx, FACE_DETAIL))
 		mat.set_shader_parameter(&"back_texture", _pog_back_tex)
 		mat.set_shader_parameter(&"band_color", BAND_COLORS[band])
 		mat.set_shader_parameter(&"radius", POG_RADIUS)

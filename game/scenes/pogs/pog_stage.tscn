@@ -33,7 +33,7 @@ ring_segments = 12
 custom_minimum_size = Vector2(990, 420)
 texture_filter = 1
 stretch = true
-stretch_shrink = 3
+stretch_shrink = 1
 script = ExtResource("1_stage")
 
 [node name="SubViewport" type="SubViewport" parent="."]
