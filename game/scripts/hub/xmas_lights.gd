@@ -99,6 +99,12 @@ func set_strength(value: float) -> void:
 		material.set_shader_parameter("strength", value)
 
 
+## Reduced motion: the bulbs stay lit instead of blinking and chasing.
+func set_calm(on: bool) -> void:
+	for material: ShaderMaterial in _glow_materials:
+		material.set_shader_parameter("calm", on)
+
+
 func _wire_side(a: Vector3, b: Vector3) -> Vector3:
 	var along: Vector3 = b - a
 	var normal: Vector2 = Vector2(-along.y, along.x)
