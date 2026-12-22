@@ -207,7 +207,9 @@ func _handle_spot(spot_id: StringName) -> void:
 	if spot_id == &"shed":
 		_begin_activity()
 		var intro: PogsIntro = POGS_INTRO_SCENE.instantiate() as PogsIntro
-		intro.pog_landed.connect(func(_i: int) -> void: SoundBank.play_sfx(&"pogs_flip", self))
+		var tak: AudioStreamPlayer = AudioStreamPlayer.new()  # one voice: a landing cuts the last flip instead of stacking on it
+		intro.add_child(tak)
+		intro.pog_landed.connect(func(_i: int) -> void: SfxSynth.play(tak, &"pogs_flip"))
 		_overlay_root.add_child(intro)
 		await intro.finished  # the intro is now solid black
 		_open_pogs_match()
