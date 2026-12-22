@@ -104,6 +104,7 @@ To see them run, type `A`, `D`, `T` in order on the title screen. That opens the
 | `W A S D` or arrow keys | Left stick or D-pad | Walk, move through menus |
 | `E`, `Enter` or `Space` | A | Talk, interact, enter an activity, confirm |
 | `J` / `I` / `M` | Y / X / Back | Open Pog Album, Bag, or Street Map |
+| `H` or `?` | Press the left stick | How to play, inside an activity |
 | `Esc` | B or Start | Close an overlay or open Pause Menu |
 
 In the store, LB and RB change the shelf, X undoes the last item and Y buys the cart.
