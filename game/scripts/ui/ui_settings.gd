@@ -25,6 +25,8 @@ static var shadows: bool = true
 static var graphics_quality: int = 1  # 0=Low, 1=Medium, 2=High (default_quality() picks on first launch)
 static var resolution: Vector2i = Vector2i(1920, 1080)
 static var _loaded: bool = false
+## The window settings last applied, so a scene change or another setting never undoes a resize by the player.
+static var _window_applied: Array = []
 ## Which minigame tutorials the player has already seen (game id -> true), saved in the "tutorials_seen" section.
 const TUTORIALS_SECTION: String = "tutorials_seen"
 static var tutorials_seen: Dictionary = {}
@@ -131,15 +133,9 @@ static func apply_graphics(tree: SceneTree = null) -> void:
 	var scr_size: Vector2i = Vector2i(1920, 1080)
 	if DisplayServer.get_name() != "headless":
 		scr_size = DisplayServer.screen_get_size()
-		var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
-		if DisplayServer.window_get_mode() != mode:
-			DisplayServer.window_set_mode(mode)
-		if not fullscreen:
-			if DisplayServer.window_get_size() != resolution:
-				DisplayServer.window_set_size(resolution)
-			var scr_pos: Vector2i = DisplayServer.screen_get_position()
-			@warning_ignore("integer_division")
-			DisplayServer.window_set_position(scr_pos + (scr_size - resolution) / 2)
+		if _window_applied != [fullscreen, resolution]:
+			_window_applied = [fullscreen, resolution]
+			_apply_window(scr_size)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	var st: SceneTree = tree if tree != null else (Engine.get_main_loop() as SceneTree)
 	if st == null or st.root == null:
@@ -182,6 +178,18 @@ static func apply_graphics(tree: SceneTree = null) -> void:
 		var dl: Node = cur.get_node_or_null("DayLighting")
 		if dl != null and dl.has_method("refresh_quality"):
 			dl.call("refresh_quality")
+
+
+static func _apply_window(scr_size: Vector2i) -> void:
+	var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+	if DisplayServer.window_get_mode() != mode:
+		DisplayServer.window_set_mode(mode)
+	if not fullscreen:
+		if DisplayServer.window_get_size() != resolution:
+			DisplayServer.window_set_size(resolution)
+		var scr_pos: Vector2i = DisplayServer.screen_get_position()
+		@warning_ignore("integer_division")
+		DisplayServer.window_set_position(scr_pos + (scr_size - resolution) / 2)
 
 
 static func reset_defaults(tree: SceneTree = null) -> void:

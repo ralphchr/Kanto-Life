@@ -127,7 +127,7 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _hangout != null and event is InputEventKey and event.is_pressed() and not (event as InputEventKey).echo:
-		var wants_up: bool = event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel")
+		var wants_up: bool = _is_use(event) or event.is_action_pressed("ui_cancel")
 		if wants_up:
 			_stand_up()  # Escape still goes on to open the pause menu below
 		if not event.is_action_pressed("ui_cancel"):
@@ -165,9 +165,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_map_button_pressed()
 				get_viewport().set_input_as_handled()
 				return
-	if not _in_activity and event.is_action_pressed("interact") and _current_spot != null:
+	if not _in_activity and _is_use(event) and _current_spot != null:
 		activity_requested.emit(_current_spot.spot_id)
 		_handle_spot(_current_spot.spot_id)
+
+
+## E, or Enter and Space like every menu. The gamepad's A button arrives here as Enter (GamepadKeys).
+func _is_use(event: InputEvent) -> bool:
+	return event.is_action_pressed("interact") or event.is_action_pressed("ui_accept")
 
 
 func _handle_spot(spot_id: StringName) -> void:
@@ -605,16 +610,17 @@ func _play_ending_scene() -> void:
 	SoundBank.stop_music()
 	var story: Control = STORY_SCENE.instantiate() as Control
 	var lines: Array[String] = Dialogue.ENDING
-	var idx: int = 0
+	# arrays, because a lambda only gets its own copy of an int or a bool
+	var line_at: Array[int] = [0]
 	var done_flag: Array[bool] = [false]
 	story.connect("sfx", func(id: StringName) -> void:
 		if id != &"story_sting_ending":
 			SoundBank.play_sfx(id, self))
 	story.connect("caption_finished", func() -> void: story.call("advance_hint", true))
 	story.connect("advance_pressed", func() -> void:
-		idx += 1
-		if idx < lines.size():
-			story.call("show_caption", lines[idx], Dialogue.SPEAKER_ME)
+		line_at[0] += 1
+		if line_at[0] < lines.size():
+			story.call("show_caption", lines[line_at[0]], Dialogue.SPEAKER_ME)
 		else:
 			done_flag[0] = true)
 	story.connect("skip_pressed", func() -> void: done_flag[0] = true)

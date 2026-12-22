@@ -7,6 +7,7 @@ var held := false
 
 
 func _ready() -> void:
+	add_child(GamepadKeys.new())
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + "cursors.json"))
 	if parsed is Dictionary:
 		hot = parsed

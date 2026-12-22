@@ -457,39 +457,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				leave_pressed.emit()
 				get_viewport().set_input_as_handled()
-	elif event is InputEventJoypadButton:
+	elif event is InputEventJoypadButton:  # the other buttons arrive as keys (GamepadKeys)
 		var jb: InputEventJoypadButton = event as InputEventJoypadButton
 		if not jb.pressed:
 			return
 		match jb.button_index:
-			JOY_BUTTON_DPAD_LEFT:
-				_move_selection(-1)
-				get_viewport().set_input_as_handled()
-			JOY_BUTTON_DPAD_RIGHT:
-				_move_selection(1)
-				get_viewport().set_input_as_handled()
-			JOY_BUTTON_LEFT_SHOULDER:
-				_page_dir = -1
-				_pending_select_edge = 1
-				prev_pressed.emit()
-				get_viewport().set_input_as_handled()
-			JOY_BUTTON_RIGHT_SHOULDER:
-				_page_dir = 1
-				_pending_select_edge = 1
-				next_pressed.emit()
-				get_viewport().set_input_as_handled()
-			JOY_BUTTON_A:
-				_emit_add_selected()
-				get_viewport().set_input_as_handled()
 			JOY_BUTTON_X:
 				undo_pressed.emit()
 				get_viewport().set_input_as_handled()
 			JOY_BUTTON_Y:
 				if not _buy_btn.disabled:
 					buy_pressed.emit()
-				get_viewport().set_input_as_handled()
-			JOY_BUTTON_B:
-				leave_pressed.emit()
 				get_viewport().set_input_as_handled()
 
 
