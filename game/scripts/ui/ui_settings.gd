@@ -63,6 +63,12 @@ static func default_resolution() -> Vector2i:
 	return avail[avail.size() - 1]
 
 
+## An exported game starts in fullscreen on a 1920x1080 screen, where a window of that size would not fit.
+static func default_fullscreen() -> bool:
+	return not OS.has_feature("editor") and DisplayServer.get_name() != "headless" \
+			and DisplayServer.screen_get_size() == Vector2i(1920, 1080)
+
+
 ## Picks Medium on integrated/unknown GPUs and High on discrete GPUs.
 static func default_quality() -> int:
 	if DisplayServer.get_name() == "headless":
@@ -97,8 +103,8 @@ static func load_and_apply(force: bool = false, tree: SceneTree = null) -> void:
 				resolution = candidate
 			for id: String in cfg.get_section_keys(TUTORIALS_SECTION) if cfg.has_section(TUTORIALS_SECTION) else PackedStringArray():
 				tutorials_seen[id] = bool(cfg.get_value(TUTORIALS_SECTION, id, false))
-		elif not OS.has_feature("editor") and DisplayServer.get_name() != "headless" and DisplayServer.screen_get_size() == Vector2i(1920, 1080):
-			fullscreen = true
+		else:
+			fullscreen = default_fullscreen()
 	for k: StringName in KEYS:
 		apply_volume(k)
 	apply_graphics(tree)
@@ -181,10 +187,15 @@ static func apply_graphics(tree: SceneTree = null) -> void:
 
 
 static func _apply_window(scr_size: Vector2i) -> void:
-	var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+	# A window as tall as the screen would hide its own title bar, so it is maximized instead.
+	var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_WINDOWED
+	if fullscreen:
+		mode = DisplayServer.WINDOW_MODE_FULLSCREEN
+	elif resolution.y >= DisplayServer.screen_get_usable_rect().size.y:
+		mode = DisplayServer.WINDOW_MODE_MAXIMIZED
 	if DisplayServer.window_get_mode() != mode:
 		DisplayServer.window_set_mode(mode)
-	if not fullscreen:
+	if mode == DisplayServer.WINDOW_MODE_WINDOWED:
 		if DisplayServer.window_get_size() != resolution:
 			DisplayServer.window_set_size(resolution)
 		var scr_pos: Vector2i = DisplayServer.screen_get_position()
@@ -196,7 +207,7 @@ static func reset_defaults(tree: SceneTree = null) -> void:
 	volumes = {&"master": 1.0, &"music": 0.8, &"sfx": 1.0, &"ambient": 0.8}
 	show_controls = true
 	screen_shake = true
-	fullscreen = false
+	fullscreen = default_fullscreen()
 	vsync = true
 	shadows = true
 	graphics_quality = default_quality()

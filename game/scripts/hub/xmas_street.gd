@@ -108,14 +108,18 @@ func _process(delta: float) -> void:
 	_wet = move_toward(_wet, _wet_target, step * 0.7)
 	var night: float = maxf(_strength, 0.0)
 	var is_lit: bool = night > 0.01
+	var calm: bool = PanelAnim.reduced_motion()  # no spinning, pulsing or blinking
+	_lights.set_calm(calm)
+	for material: ShaderMaterial in _sprite_mats:
+		material.set_shader_parameter("calm", calm)
 	for parol: Dictionary in _parols:
 		var phase: float = parol["phase"]
-		var pulse: float = 0.85 + 0.15 * sin(_time * TAU * 0.6 + phase)
+		var pulse: float = 1.0 if calm else 0.85 + 0.15 * sin(_time * TAU * 0.6 + phase)
 		(parol["swing"] as Node3D).rotation.z = sin(_time * 0.8 + phase) * 0.05
 		var star: MeshInstance3D = parol["star"]
 		if bool(parol["spin"]):
 			# Turns back and forth, so the star never ends up edge-on for long.
-			star.rotation.y = sin(_time * 0.9 + phase) * 1.15
+			star.rotation.y = 0.0 if calm else sin(_time * 0.9 + phase) * 1.15
 		if is_lit or not _day_dimmed:
 			(star.material_override as StandardMaterial3D).emission_energy_multiplier = lerpf(0.12, 1.9 * pulse, night)
 			var halo: StandardMaterial3D = parol["halo"]
@@ -123,12 +127,12 @@ func _process(delta: float) -> void:
 	if is_lit or not _day_dimmed:
 		for glow: Dictionary in _glows:
 			var material: StandardMaterial3D = glow["mat"]
-			var pulse: float = 0.85 + 0.15 * sin(_time * TAU * 0.6 + float(glow["phase"]))
+			var pulse: float = 1.0 if calm else 0.85 + 0.15 * sin(_time * TAU * 0.6 + float(glow["phase"]))
 			material.albedo_color.a = night * pulse * float(glow["alpha"]) * (1.0 + 0.6 * _wet)
 	if (is_lit and _wet > 0.01) or not _day_dimmed:
 		for streak: Dictionary in _streaks:
 			var material: StandardMaterial3D = streak["mat"]
-			var flicker: float = 0.7 + 0.3 * sin(_time * 2.1 + float(streak["phase"]))
+			var flicker: float = 0.85 if calm else 0.7 + 0.3 * sin(_time * 2.1 + float(streak["phase"]))
 			material.albedo_color.a = night * _wet * flicker * 0.9
 			(streak["node"] as Node3D).visible = material.albedo_color.a > 0.01
 	_day_dimmed = not is_lit and _wet <= 0.01
@@ -227,6 +231,7 @@ func _ground_glow(at: Vector3, radius: float, color: Color, alpha: float) -> voi
 	var glow: MeshInstance3D = _quad(Vector2.ONE * radius * 2.0, material)
 	glow.position = at
 	glow.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	add_child(glow)
 	_glows.append({"mat": material, "alpha": alpha, "phase": at.x})
 
 
@@ -238,7 +243,7 @@ func _build_landmark() -> void:
 	BlockKit.box(self, Vector3(0.1, 0.1, 0.1), LANDMARK + Vector3(0.0, 5.04, 1.5), _flat(XmasArt.GOLD, 1.2))
 	var center: Vector3 = Vector3(LANDMARK.x, 3.55, LANDMARK.z + 1.5)
 	_parol(center, 0.8, XmasArt.RED, 0.45, true, true, 0.0, 0.5)
-	_ground_glow(Vector3(center.x, 0.04, center.z + 0.6), 3.0, Color("ff6a3a"), 0.35)
+	_ground_glow(Vector3(center.x, 0.04, center.z + 0.6), 3.0, Color("ff6a3a"), 0.22)
 	_omni(center, Color(1.0, 0.55, 0.35), 2.4, 8.5)
 
 

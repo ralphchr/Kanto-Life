@@ -164,6 +164,8 @@ func apply_time_of_day(t: float) -> void:
 
 
 func refresh_quality() -> void:
+	if sun_light != null:  # apply_graphics turns it on even at night, when there is nothing to draw
+		sun_light.shadow_enabled = UiSettings.shadows and sun_light.shadow_opacity > 0.01
 	_light_lamp_shadows(_lamps_on)
 
 

@@ -194,7 +194,7 @@ func _update_fireflies() -> void:
 		var px: float = base.x + sin(_time * seed_v.x + seed_v.z) * 1.4
 		var py: float = base.y + sin(_time * seed_v.y * 1.3 + seed_v.z) * 0.35
 		var pz: float = base.z + cos(_time * seed_v.x * 0.8 + seed_v.z) * 0.7
-		var pulse: float = 0.55 + 0.45 * sin(_time * 3.5 + seed_v.z * 2.0)
+		var pulse: float = 0.8 if PanelAnim.reduced_motion() else 0.55 + 0.45 * sin(_time * 3.5 + seed_v.z * 2.0)
 		var xf: Transform3D = Transform3D(Basis().scaled(Vector3.ONE * pulse), Vector3(px, py, pz))
 		mm.set_instance_transform(i, xf)
 

@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 		Act.HOP:
 			var before: Vector3 = position
 			var ground: Vector3 = patrol_position(path, _time * WALK_SPEED)
-			var rise: float = absf(sin(_time * PI / HOP_PERIOD)) * HOP_HEIGHT
+			var rise: float = 0.0 if PanelAnim.reduced_motion() else absf(sin(_time * PI / HOP_PERIOD)) * HOP_HEIGHT
 			position = ground + Vector3(0.0, rise, 0.0)
 			var step: Vector3 = position - before
 			if absf(step.x) > 0.0001:
@@ -98,7 +98,7 @@ func _process(delta: float) -> void:
 			if _prop != null:
 				var share: float = fposmod(_time, FLICK_CYCLE) / FLICK_CYCLE / FLICK_SHARE
 				if share < 1.0:
-					_prop.position = flick_from.lerp(flick_to, share) + Vector3(0.0, sin(share * PI) * 0.12, 0.0)
+					_prop.position = flick_from.lerp(flick_to, share) + Vector3(0.0, 0.0 if PanelAnim.reduced_motion() else sin(share * PI) * 0.12, 0.0)
 				else:
 					_prop.position = flick_to
 		Act.WAIT:

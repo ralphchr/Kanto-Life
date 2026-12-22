@@ -16,6 +16,7 @@ const BUTTONS: Dictionary = {
 	JOY_BUTTON_X: KEY_I,  # bag
 	JOY_BUTTON_Y: KEY_J,  # album
 	JOY_BUTTON_BACK: KEY_M,  # map
+	JOY_BUTTON_LEFT_STICK: KEY_H,  # how to play
 }
 ## Left stick: the key for the negative and the positive side of each axis.
 const STICK: Dictionary = {

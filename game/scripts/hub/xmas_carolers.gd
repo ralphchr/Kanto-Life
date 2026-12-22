@@ -82,8 +82,9 @@ func _process(delta: float) -> void:
 	if _carolers.visible:
 		_animate_carolers(step)
 	if _hanger.visible:
-		_hanger_kid.position.y = 0.62 + maxf(0.0, sin(_clock * 1.3)) * 0.05
-		_hanger_kid.position.x = sin(_clock * 0.9) * 0.05
+		var sway: float = 0.0 if PanelAnim.reduced_motion() else 1.0
+		_hanger_kid.position.y = 0.62 + maxf(0.0, sin(_clock * 1.3)) * 0.05 * sway
+		_hanger_kid.position.x = sin(_clock * 0.9) * 0.05 * sway
 	if _sparkler.visible:
 		_animate_sparks()
 	_ambient_in -= step
@@ -114,13 +115,14 @@ func _make_kid(at: Vector3, shirt: Color, cast_idx: int, index: int) -> AmbientK
 
 
 func _animate_carolers(delta: float) -> void:
+	var calm: bool = PanelAnim.reduced_motion()  # they still sing; bobbing, shaking and floating stop
 	for i: int in range(_kids.size()):
 		var kid: AmbientKid = _kids[i]
 		# each kid sways to the song, a little out of step with the others
-		kid.position.y = absf(sin(_clock * 3.1 + i * 1.7)) * 0.05
-	_can.rotation.z = sin(_clock * 17.0) * 0.5
+		kid.position.y = 0.0 if calm else absf(sin(_clock * 3.1 + i * 1.7)) * 0.05
+	_can.rotation.z = 0.0 if calm else sin(_clock * 17.0) * 0.5
 	for i: int in range(_notes.size()):
-		var t: float = fposmod(_clock * 0.45 + float(i) / NOTE_COUNT, 1.0)
+		var t: float = (i + 0.5) / NOTE_COUNT if calm else fposmod(_clock * 0.45 + float(i) / NOTE_COUNT, 1.0)
 		var note: Sprite3D = _notes[i]
 		note.position = Vector3(0.1 + float(i) * 0.5 + sin(t * 6.0 + i) * 0.12, 1.25 + t * 0.9, 0.2)
 		note.modulate.a = sin(t * PI)
@@ -234,10 +236,13 @@ func _spark_material(color: Color) -> StandardMaterial3D:
 
 
 func _animate_sparks() -> void:
-	var tip: Vector3 = Vector3(0.32 + sin(_clock * 2.0) * 0.04, 0.72 + sin(_clock * 2.6) * 0.04, 0.1)
+	var calm: bool = PanelAnim.reduced_motion()  # a steady glowing tip, no flickering or flying sparks
+	var still: float = 0.0 if calm else 1.0
+	var tip: Vector3 = Vector3(0.32 + sin(_clock * 2.0) * 0.04 * still, 0.72 + sin(_clock * 2.6) * 0.04 * still, 0.1)
 	_sparks[0].position = tip
-	_sparks[0].scale = Vector3.ONE * (0.85 + 0.3 * absf(sin(_clock * 31.0)))
+	_sparks[0].scale = Vector3.ONE * (1.0 if calm else 0.85 + 0.3 * absf(sin(_clock * 31.0)))
 	for i: int in range(1, _sparks.size()):
+		_sparks[i].visible = not calm
 		var t: float = fposmod(_clock * 2.2 + float(i) * 0.37, 1.0)
 		var angle: float = float(i) * 2.39996 + floorf(_clock * 2.2 + float(i) * 0.37) * 1.7
 		_sparks[i].position = tip + Vector3(cos(angle), sin(angle), 0.0) * t * 0.45 + Vector3(0.0, -t * t * 0.25, 0.0)

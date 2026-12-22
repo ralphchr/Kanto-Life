@@ -15,11 +15,11 @@ All game rules and state are in C++. GDScript only draws things and handles inpu
 
 It is December 18, 9:00 AM. You leave the house with ₱50 and 10 pogs. There are no quests and no timers on the player, just the street, the kids on it, and 30 pog designs to collect in your album.
 
-- **Waiting shed (Pogs):** play Buboy, Tisoy or Ineng. Stack pogs, aim your slammer, then pop, roll and restack until the pile is won.
+- **Waiting shed (Pogs):** play one of three kids: a newbie, a steady one or a sharp one. Stack pogs, aim your slammer, then pop, roll and restack until the pile is won.
 - **Chalk court (Patintero):** play Attacker or Defender on a 7 × 13 grid. A round lasts 90 seconds.
 - **Aling Nena's Sari-Sari Store:** line up in the *pila* (kids may *singit* in front of you) and buy candy, ice candy, softdrinks, slammers and blind packs.
 - **Bunot-Bunot board:** pay ₱5 to pull a slot from 1 to 30. It is the only way to get the 2 legendary pogs.
-- **Tambayan bench:** sit down and watch the street pass in time-lapse; press any key to stand back up.
+- **Tambayan bench:** sit down and watch the street pass in time-lapse; press `E` to stand back up.
 - **Curfew:** at 10:00 PM Mom walks down the street and takes you home. The next morning starts fresh.
 
 <div align="center">
@@ -99,12 +99,15 @@ To see them run, type `A`, `D`, `T` in order on the title screen. That opens the
 
 ## Controls
 
-| Key | Action |
-|---|---|
-| `W A S D` or arrow keys | Walk, move through menus |
-| `E` | Talk, interact, enter an activity |
-| `J` / `I` / `M` | Open Pog Album, Bag, or Street Map |
-| `Esc` | Close an overlay or open Pause Menu |
+| Key | Gamepad | Action |
+|---|---|---|
+| `W A S D` or arrow keys | Left stick or D-pad | Walk, move through menus |
+| `E`, `Enter` or `Space` | A | Talk, interact, enter an activity, confirm |
+| `J` / `I` / `M` | Y / X / Back | Open Pog Album, Bag, or Street Map |
+| `H` or `?` | Press the left stick | How to play, inside an activity |
+| `Esc` | B or Start | Close an overlay or open Pause Menu |
+
+In the store, LB and RB change the shelf, X undoes the last item and Y buys the cart.
 
 ## Build and run
 
