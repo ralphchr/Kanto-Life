@@ -131,7 +131,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_RIGHT, KEY_D:
 				_step_stake(1)
 				get_viewport().set_input_as_handled()
-			KEY_UP:  # a gamepad has no "?" key: Up focuses the button, arrows move, A presses it
+			KEY_UP:  # Up focuses the button, arrows move, Enter or A presses it
 				_help_btn.grab_focus()
 				get_viewport().set_input_as_handled()
 			KEY_DOWN:
