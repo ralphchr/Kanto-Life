@@ -549,8 +549,8 @@ static void test_game_state_integration() {
     CHECK(!kanto::npc_available("store", 21 * 60) && !kanto::any_activity_available(21 * 60),
           "At 9:00 PM Aling Nena closes and no activities remain available");
     CHECK(kanto::npc_available("bahay", 21 * 60), "Bahay is always available");
-    CHECK(kanto::npc_closed_hint("shed", 20 * 60) == "Buboy went home. Come back tomorrow.",
-          "Closed hint names Buboy while store is still open");
+    CHECK(kanto::npc_closed_hint("shed", 20 * 60) == "The kids at the shed went home. Come back tomorrow.",
+          "Closed hint names the shed kids while store is still open");
     CHECK(kanto::npc_closed_hint("shed", 21 * 60) == "It is too late to play. Head home and get some sleep.",
           "Closed hint falls back to too-late line when nobody is available");
 }

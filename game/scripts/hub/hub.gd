@@ -630,11 +630,11 @@ func _is_game_over() -> bool:
 
 ## The deadline passed: the rival is hailed, then back to the title. The street never comes back.
 func _play_champion_scene() -> void:
-	var champion: Dictionary = _game_state.call("get_champion")
+	var champion: StringName = StringName(_game_state.call("get_champion"))
 	var lines: Array[String] = []
 	for line: String in Dialogue.CHAMPION:
-		lines.append(line.replace("%s", String(champion["name"])))
-	await _play_story(StringName("champion_" + String(champion["key"])), lines, &"bgm_story_intro")
+		lines.append(line.replace("%s", NamePool.rival_name(champion)))
+	await _play_story(StringName("champion_" + champion), lines, &"bgm_story_intro")
 	ScreenFlow.change_scene(get_tree(), TITLE_PATH)
 
 
