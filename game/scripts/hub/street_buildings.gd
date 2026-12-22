@@ -9,6 +9,8 @@ const S: float = StreetKit.SIDEWALK_TOP
 const END_X: float = 21.8
 
 var k: StreetKit
+var _eave_shade: StandardMaterial3D = null
+var _base_shade: StandardMaterial3D = null
 
 
 func _init(kit: StreetKit) -> void:
@@ -73,10 +75,34 @@ func _ground() -> void:
 	for at: Vector2 in [Vector2(-17.5, 0.2), Vector2(-16.5, 0.2), Vector2(-4.5, 3.4), Vector2(-3.5, 3.4),
 			Vector2(0.5, 0.0), Vector2(8.5, 1.1), Vector2(9.5, 1.1), Vector2(18.5, 3.9)]:
 		k.box(Vector3(1.0, 0.01, 1.0), Vector3(at.x, 0.004, at.y), cracked)
-	for child: Node in ground_group.get_children():
-		if child is GeometryInstance3D:
-			(child as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_road_wear()
+	_no_shadows(ground_group)
 	k.end_group()
+
+
+## Tyre tracks, oil drips, repairs and scuffs laid over the tiles so the road and sidewalk do not
+## read as one repeated square.
+func _road_wear() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 77
+	var road: Image = Image.create_empty(192, 92, false, Image.FORMAT_RGBA8)
+	for track: int in [18, 34, 58, 74]:
+		for x: int in range(192):
+			for y: int in range(track - 3, track + 4):
+				if rng.randf() < 0.75 - absf(y - track) * 0.18:
+					road.set_pixel(x, y, Color(0.08, 0.06, 0.1, 0.12))
+	for blot: int in range(34):
+		var light: bool = blot % 3 == 0
+		PixelPaint.ellipse(road, rng.randi_range(8, 183), rng.randi_range(6, 85), rng.randi_range(2, 8), rng.randi_range(1, 4),
+			Color(1.0, 0.95, 0.85, 0.09) if light else Color(0.1, 0.07, 0.1, 0.13))
+	for grit: int in range(280):
+		road.set_pixel(rng.randi_range(0, 191), rng.randi_range(0, 91), Color(0.95, 0.9, 0.8, 0.16) if grit % 2 == 0 else Color(0.1, 0.08, 0.12, 0.3))
+	k.quad(Vector2(60.0, 5.75), Vector3(0.0, 0.0106, 1.9), _decal(road, Vector2(5.0, 1.0)), Vector3(-90.0, 0.0, 0.0))
+	var walk: Image = Image.create_empty(160, 26, false, Image.FORMAT_RGBA8)
+	for blot: int in range(30):
+		PixelPaint.ellipse(walk, rng.randi_range(5, 154), rng.randi_range(3, 22), rng.randi_range(1, 5), rng.randi_range(1, 3),
+			Color(0.3, 0.18, 0.1, 0.13) if blot % 4 != 0 else Color(1.0, 0.96, 0.9, 0.14))
+	k.quad(Vector2(60.0, 1.65), Vector3(0.0, 0.034, -2.375), _decal(walk, Vector2(6.0, 1.0)), Vector3(-90.0, 0.0, 0.0))
 
 
 ## Both ends of the street are shut: a hollow-block wall and a gate, trees behind.
@@ -103,24 +129,54 @@ func _ends() -> void:
 	k.end_group()
 
 
-## Rooftops, trees and a wall of foliage behind the street, so nothing ends in empty sky.
+## The back neighbourhood behind the street: lots, roofs and hills, so nothing ends in empty sky.
 func _backdrop() -> void:
 	k.begin_group("Backdrop")
-	var paints: Array[Material] = [k.block, k.wood, k.painted(Color("b8a0c8")), k.painted(Color("a8c888")), k.painted(Color("d8b888"))]
-	var roofs: Array[Material] = [k.rusty, k.zinc]
+	var lots: StreetBacklot = StreetBacklot.new(k)
+	k.root.add_child(lots)
 	for index: int in range(15):
+		# The draws stay in this order so every prop built after this keeps its place.
 		var x: float = -41.0 + index * 6.0 + k.rng.randf_range(-0.6, 0.6)
 		var z: float = -10.0 + k.rng.randf_range(-0.8, 0.5)
 		var height: float = k.rng.randf_range(2.2, 3.4)
-		k.box(Vector3(4.4, height, 2.8), Vector3(x, height / 2.0, z), paints[index % paints.size()])
-		k.box(Vector3(5.0, 0.1, 3.5), Vector3(x, height + 0.3, z), roofs[index % 2], Vector3(14.0, 0.0, 0.0))
-		tree(Vector3(x + 3.0, 0.0, -8.0 - k.rng.randf_range(0.0, 1.0)), 0.9 + k.rng.randf() * 0.4)
-	# Pixel-art foliage silhouettes behind the street.
-	TreeKit.backdrop_foliage(k)
-	k.end_group()
+		lots.lot(index, x, z, height)
+		tree(Vector3(x + lots.tree_offset(index), 0.0, -8.0 - k.rng.randf_range(0.0, 1.0)), 0.9 + k.rng.randf() * 0.4)
+	lots.build_far()
+	_no_shadows(k.end_group())
+
+
+func _no_shadows(group: Node3D) -> void:
+	for child: Node in group.get_children():
+		if child is GeometryInstance3D:
+			(child as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # ---------------------------------------------------------------- shared house parts
+
+## A see-through picture laid flat on a surface, for shade and wear.
+func _decal(image: Image, repeat: Vector2 = Vector2.ONE) -> StandardMaterial3D:
+	var material: StandardMaterial3D = BlockKit.picture(ImageTexture.create_from_image(image), repeat)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return material
+
+
+## Stepped shade, darkest at the top (or the bottom when flipped).
+func _shade_mat(flipped: bool) -> StandardMaterial3D:
+	var image: Image = Image.create_empty(1, 8, false, Image.FORMAT_RGBA8)
+	for y: int in range(8):
+		var alpha: float = [0.46, 0.34, 0.24, 0.16, 0.1, 0.05, 0.0, 0.0][y]
+		image.set_pixel(0, 7 - y if flipped else y, Color(0.12, 0.05, 0.16, alpha))
+	return _decal(image)
+
+
+## The soft dark under an eave and where the wall meets the ground, on a front at depth `z`.
+func _wall_shade(x: float, width: float, top: float, z: float = F) -> void:
+	if _eave_shade == null:
+		_eave_shade = _shade_mat(false)
+		_base_shade = _shade_mat(true)
+	if top > 0.0:
+		k.quad(Vector2(width, 0.75), Vector3(x, top - 0.375, z + 0.012), _eave_shade)
+	k.quad(Vector2(width, 0.4), Vector3(x, S + 0.2, z + 0.045), _base_shade)
 
 ## A shed roof sloping down toward the street, with a fascia board along the front eave.
 func _shed_roof(x: float, width: float, wall_h: float, material: Material, run: float = 4.1, rise: float = 0.9) -> void:
@@ -146,8 +202,24 @@ func _house(group: String, x: float, width: float, paint: Color, roof: Material,
 	_shed_roof(x, width, height, roof)
 	var door_x: float = x + door_side * (width / 2.0 - 0.9)
 	_door(door_x)
-	k.window(x - door_side * (width / 2.0 - 1.15), 1.6, 1.5, 1.0, lit)
+	var window_x: float = x - door_side * (width / 2.0 - 1.15)
+	k.window(window_x, 1.6, 1.5, 1.0, lit)
+	_wall_shade(x, width, height - 0.1)
+	_flower_box(window_x, 0.92, paint.lerp(PixelTextures.RED, 0.6))
+	# A down pipe on the corner and a patched sheet on the roof, so no two roofs match.
+	k.cylinder(0.04, height - 0.2, Vector3(x - door_side * (width / 2.0 - 0.1), height / 2.0, F + 0.07), k.iron)
+	var patch: Material = k.zinc if roof == k.rusty else k.rusty
+	var slope: float = rad_to_deg(atan2(0.9, 4.1))
+	k.box(Vector3(0.9, 0.02, 1.3), Vector3(x + door_side * width * 0.18, height + 0.47, F - 1.3), patch, Vector3(slope, 0.0, 0.0))
+	k.box(Vector3(width + 0.5, 0.06, 0.16), Vector3(x, height + 0.99, F - 3.55), k.zinc, Vector3(slope, 0.0, 0.0))
 	k.end_group()
+
+
+## Potted greens on the window sill.
+func _flower_box(x: float, y: float, color: Color) -> void:
+	k.box(Vector3(0.9, 0.14, 0.16), Vector3(x, y - 0.02, F + 0.2), BlockKit.flat(color.darkened(0.3)))
+	for i: int in range(4):
+		k.box(Vector3(0.18, 0.12 + 0.04 * (i % 2), 0.12), Vector3(x - 0.31 + i * 0.205, y + 0.11, F + 0.2), k.leaves)
 
 
 # ---------------------------------------------------------------- spots
@@ -184,6 +256,8 @@ func _bahay(x: float) -> void:
 	k.quad(Vector2(1.5, 0.52), Vector3(door_x, 2.5, -2.47), k.sign_mat(plate, 0.3))
 	k.window(x + 1.05, 1.6, 1.5, 1.0, true)
 	k.window(x + 2.4 - 0.05, 1.6, 0.5, 1.0, false)
+	_wall_shade(x, width, height - 0.1)
+	_flower_box(x + 1.05, 0.92, PixelTextures.BLUE)
 	k.lamp(Vector3(x + 1.9, 2.45, F + 0.2), 4.5, 1.5)
 	# Doormat and a little hollow-block step down to the street.
 	k.box(Vector3(0.9, 0.02, 0.5), Vector3(door_x, S + 0.11, F + 0.6), BlockKit.flat(PixelTextures.RED.darkened(0.3)))
@@ -232,6 +306,7 @@ func _store(x: float) -> void:
 		var crate_color: Color = PixelTextures.RED if crate != 1 else PixelTextures.YELLOW
 		k.box(Vector3(0.5, 0.32, 0.36), Vector3(x - 2.2, S + 0.16 + crate * 0.33, F + 0.3), BlockKit.flat(crate_color))
 	k.lamp(Vector3(x + 1.95, 2.45, F + 0.2), 5.0, 1.6)
+	_wall_shade(x, width, 3.2)
 	k.end_group()
 
 
@@ -256,6 +331,7 @@ func _karinderya(x: float) -> void:
 		k.cylinder(0.25, 0.04, Vector3(pot_x, 1.27, F + 0.32), k.iron)
 	for stool: float in [-0.7, 0.8]:
 		k.box(Vector3(0.32, 0.38, 0.32), Vector3(x + stool, S + 0.19, F + 1.25), k.wood)
+	_wall_shade(x, 2.6, 0.0, F + 0.01)
 	k.end_group()
 
 
@@ -286,6 +362,7 @@ func _shed(x: float) -> void:
 	k.box(Vector3(0.4, 0.4, 0.1), Vector3(x - 2.4, S + 0.2, F + 0.8), k.dark_wood)
 	k.box(Vector3(0.4, 0.4, 0.1), Vector3(x - 2.4, S + 0.2, F + 1.6), k.dark_wood)
 	k.lamp(Vector3(x, 2.4, F + 0.5), 5.0, 1.5)
+	_wall_shade(x, width, 2.75)
 	k.end_group()
 
 
@@ -295,6 +372,7 @@ func _bench_corner(x: float) -> void:
 	k.box(Vector3(3.2, 1.9, 0.3), Vector3(x, 0.95, F - 0.15), k.block)
 	k.box(Vector3(3.5, 0.12, 0.46), Vector3(x, 1.96, F - 0.15), k.curb)
 	k.quad(Vector2(0.9, 1.0), Vector3(x - 0.9, 1.15, F + 0.02), BlockKit.picture(PixelTextures.soda_poster()))
+	_wall_shade(x, 3.2, 1.9)
 	k.box(Vector3(3.2, 3.5, 2.4), Vector3(x, 1.75, -5.6), k.painted(Color("e8b0b8")))
 	k.box(Vector3(3.8, 0.1, 3.0), Vector3(x, 3.75, -5.4), k.rusty, Vector3(12.0, 0.0, 0.0))
 	k.box(Vector3(1.2, 1.0, 0.1), Vector3(x + 0.3, 2.75, -4.38), k.dark_wood)
@@ -319,6 +397,7 @@ func _wall_gap(x: float, width: float) -> void:
 	k.begin_group("WallGap")
 	k.box(Vector3(width, 1.9, 0.3), Vector3(x, 0.95, F - 0.15), k.block)
 	k.box(Vector3(width + 0.3, 0.12, 0.46), Vector3(x, 1.96, F - 0.15), k.curb)
+	_wall_shade(x, width, 1.9)
 	k.end_group()
 
 
@@ -340,4 +419,5 @@ func _videoke(x: float) -> void:
 	var sign: ImageTexture = PixelTextures.sign_plate("VIDEOKE", Color("221c26"), Color("ff7ad0"), Color("ffe070"), 2)
 	k.quad(Vector2(2.3, 0.6), Vector3(x, 2.5, F + 0.06), k.sign_mat(sign, 1.2))
 	_door(x - 1.95)
+	_wall_shade(x, width, 2.9)
 	k.end_group()
