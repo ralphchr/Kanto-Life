@@ -52,6 +52,7 @@ static func change_scene(tree: SceneTree, path: String) -> void:
 
 	if packed != null:
 		tree.change_scene_to_packed(packed)
+		packed = null  # held through the fade, it outlives the renderer if the game is closed now, and crashes
 	else:
 		tree.change_scene_to_file(path)
 	await tree.scene_changed
