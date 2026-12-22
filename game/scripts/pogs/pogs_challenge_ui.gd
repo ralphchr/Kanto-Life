@@ -28,7 +28,7 @@ const RANK_FILES: Array[String] = [
 	"rank_steady.png",
 	"rank_sharp.png",
 ]
-const CHIP_XS: Array[int] = [803, 917, 1031]
+const CHIP_XS: Array[int] = [725, 821, 917, 1013, 1109]  # one per stake, 1 to the biggest any rival takes
 const CHIP_Y: int = 527
 const SPRITE_SCALE: int = 11
 
@@ -89,7 +89,7 @@ func update_state(opp_idx: int, stake_n: int, min_s: int, max_s: int,
 		p_bag: int, o_bag: int, opp_name: String, _opp_rank: String,
 		_splash: String, _p_won: PackedInt32Array, _o_won: PackedInt32Array, err_msg: String = "") -> void:
 	_opp_idx = clampi(opp_idx, 0, 2)
-	_stake_n = clampi(stake_n, 1, 3)
+	_stake_n = clampi(stake_n, 1, CHIP_XS.size())
 	_min_stake = min_s
 	_max_stake = max_s
 	_p_bag = p_bag
@@ -104,7 +104,7 @@ func update_state(opp_idx: int, stake_n: int, min_s: int, max_s: int,
 
 
 func _is_chip_enabled(n: int) -> bool:
-	return n >= _min_stake and n <= mini(3, _max_stake) and n <= _p_bag and n <= _o_bag
+	return n >= _min_stake and n <= _max_stake and n <= _p_bag and n <= _o_bag
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -120,7 +120,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_QUESTION, KEY_SLASH, KEY_H:  # the button shows a "?" keycap
 				how_to_play_pressed.emit()
 				get_viewport().set_input_as_handled()
-			KEY_1, KEY_2, KEY_3:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 				var n: int = kev.keycode - KEY_1 + 1
 				if _is_chip_enabled(n) and n != _stake_n:
 					stake_selected.emit(n)
@@ -143,7 +143,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _step_stake(dir: int) -> void:
 	var candidate: int = _stake_n + dir
-	while candidate >= 1 and candidate <= 3:
+	while candidate >= 1 and candidate <= CHIP_XS.size():
 		if _is_chip_enabled(candidate):
 			stake_selected.emit(candidate)
 			return
@@ -347,11 +347,11 @@ func _build_ui() -> void:
 	bet_heading.add_theme_color_override("font_color", INK)
 	add_child(bet_heading)
 
-	# Bet chips 1, 2, 3 at (803, 527), (917, 527), (1031, 527)
+	# Bet chips, centred in a row at CHIP_Y
 	_chip_btns.clear()
 	_chip_imgs.clear()
 	var empty := StyleBoxEmpty.new()
-	for i: int in range(3):
+	for i: int in range(CHIP_XS.size()):
 		var n: int = i + 1
 		var cbtn := Button.new()
 		cbtn.position = Vector2(CHIP_XS[i], CHIP_Y)
@@ -497,8 +497,8 @@ func _refresh_view() -> void:
 	var opp_pogs_txt: String = "1 pog" if _o_bag == 1 else ("%d pogs" % _o_bag)
 	_layout_icon_text_row(_rival_pogs_icon, _rival_pogs_label, 1538, 866, opp_pogs_txt, semi_font)
 
-	# Bet chips 1..3
-	for i: int in range(3):
+	# Bet chips
+	for i: int in range(CHIP_XS.size()):
 		var n: int = i + 1
 		var enabled: bool = _is_chip_enabled(n)
 		var selected: bool = enabled and (n == _stake_n)
