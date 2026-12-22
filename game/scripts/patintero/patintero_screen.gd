@@ -518,7 +518,7 @@ func _build_defender_overlay() -> void:
 	var sb_p := _dark_btn_style("pressed")
 	back_btn.add_theme_stylebox_override("normal", sb_n)
 	back_btn.add_theme_stylebox_override("hover", sb_h)
-	back_btn.add_theme_stylebox_override("focus", sb_h)
+	back_btn.add_theme_stylebox_override("focus", _view.call("focus_ring"))
 	back_btn.add_theme_stylebox_override("pressed", sb_p)
 	back_btn.pressed.connect(_on_defender_back)
 	plate.add_child(back_btn)
@@ -563,7 +563,7 @@ func _populate_defender_choices() -> void:
 		pick_btn.add_theme_color_override("font_pressed_color", Color.WHITE)
 		pick_btn.add_theme_stylebox_override("normal", sb_n)
 		pick_btn.add_theme_stylebox_override("hover", sb_h)
-		pick_btn.add_theme_stylebox_override("focus", sb_h)
+		pick_btn.add_theme_stylebox_override("focus", _view.call("focus_ring"))
 		pick_btn.add_theme_stylebox_override("pressed", sb_p)
 		pick_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		pick_btn.accessibility_name = "%s guard. %s" % [c["title"], c["description"]]

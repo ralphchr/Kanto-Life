@@ -325,7 +325,11 @@ func show_result(won: bool, reward_text: String) -> void:
 	for id: Variant in _sprites.keys():
 		var spr: AnimatedSprite2D = _sprites[id]
 		if spr.get_meta(&"team") == winner and _states.get(id) != &"tagged":
-			spr.play(&"cheer")
+			if PanelAnim.reduced_motion():
+				spr.animation = &"cheer"
+				spr.stop()
+			else:
+				spr.play(&"cheer")
 	if not PanelAnim.reduced_motion():
 		_banner.pivot_offset = _banner.size / 2.0
 		_banner.scale = Vector2(0.45, 0.45)
@@ -641,7 +645,15 @@ func _make_action_button(prefix: String, pos: Vector2, sz: Vector2, key_text: St
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(lbl)
 
+	var ring := Panel.new()
+	ring.add_theme_stylebox_override("panel", focus_ring())
+	ring.size = sz
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.visible = false
+	btn.add_child(ring)
+
 	var refresh_state := func(pressed_now: bool) -> void:
+		ring.visible = btn.has_focus()
 		if pressed_now:
 			bg.texture = tex_pressed
 			content.position.y = 18.0
@@ -660,6 +672,16 @@ func _make_action_button(prefix: String, pos: Vector2, sz: Vector2, key_text: St
 	btn.focus_exited.connect(func() -> void: refresh_state.call(false))
 	btn.pressed.connect(on_press)
 	return btn
+
+
+## Gold outline for the button the keys or the gamepad are on.
+static func focus_ring() -> StyleBoxFlat:
+	var ring := StyleBoxFlat.new()
+	ring.draw_center = false
+	ring.border_color = Color("#f2c14e")
+	ring.set_border_width_all(5)
+	ring.set_expand_margin_all(6.0)
+	return ring
 
 
 # ================================================================== layout & court
@@ -1586,7 +1608,10 @@ func _play(id: int, facing: StringName, state: StringName) -> void:
 		_:
 			anim = StringName("idle_%s" % dir)
 	spr.set_meta(&"facing", dir)
-	if spr.animation != anim or not spr.is_playing():
+	if PanelAnim.reduced_motion() and not String(anim).begins_with("walk") and not String(anim).begins_with("crossing"):
+		spr.animation = anim  # a held pose; only the steps the player has to read keep moving
+		spr.stop()
+	elif spr.animation != anim or not spr.is_playing():
 		spr.play(anim)
 
 
@@ -1606,5 +1631,11 @@ func _play_once(frames: SpriteFrames, pos: Vector2, z: int, angle: float = 0.0) 
 	fx.rotation = angle
 	fx.z_index = z
 	_fx.add_child(fx)
-	fx.animation_finished.connect(fx.queue_free)
-	fx.play(&"default")
+	if PanelAnim.reduced_motion():
+		fx.animation = &"default"
+		var fade: Tween = fx.create_tween()
+		fade.tween_property(fx, "modulate:a", 0.0, 0.25)
+		fade.tween_callback(fx.queue_free)
+	else:
+		fx.animation_finished.connect(fx.queue_free)
+		fx.play(&"default")
