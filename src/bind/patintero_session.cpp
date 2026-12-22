@@ -143,7 +143,8 @@ bool PatinteroSession::consume_ice_candy_buff() {
         kanto::GameState& gs = game_state_->raw();
         bool active = gs.buff_active(kanto::Buff::IceCandy);
         if (active) {
-            gs.set_buff(kanto::Buff::IceCandy, false);
+            gs.use_item("ice_candy");
+            gs.set_buff(kanto::Buff::IceCandy, gs.item_count("ice_candy") > 0);  // one candy per match
         }
         return active;
     }
