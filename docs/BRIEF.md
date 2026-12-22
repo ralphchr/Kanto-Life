@@ -33,8 +33,8 @@ complete a 30-design Pog album.
   billboard characters (ported from Laro, Pogs!).
 - **Activities:** each opens as a **2D pixel screen** behind a Pokémon-style transition
   (screen flash, then a splash such as "Hinamon ka ni Buboy!").
-- **Story:** two 2D *Until Then*-style scenes only: **intro** (Christmas break starts, you get
-  ₱50 and 10 Pogs) and **ending** (album 30/30). All other talk is one-line speech bubbles.
+- **Story:** three 2D *Until Then*-style scenes only: **intro** (Christmas break starts, you get
+  ₱50 and 10 Pogs), **ending** (album 30/30) and **champion** (deadline missed, section 4). All other talk is one-line speech bubbles.
   No dialogue system.
 - **Reuse:** art and SFX generators from Laro, Pogs! (`pog_faces`, `pixel_sprites`,
   `pixel_textures`, `sfx_synth`, `ambient_games`), disclosed in the README.
@@ -71,6 +71,10 @@ complete a 30-design Pog album.
 - **10 real minutes = 1 day.** Afternoon → sunset → night.
 - **Date:** day 1 is Dec 18 and each day adds one. The HUD shows it next to the day (for example "Dec 18").
   After Dec 31 it stays at "Dec 31" (no new year).
+- **Deadline:** the album must reach 30/30 before Dec 25. Waking on Dec 25 with fewer (sleeping or the
+  curfew on Dec 24) is game over: the champion scene hails the rival kid with the most pogs (a tie goes
+  to Ineng, then Tisoy), then the title screen. Continuing that save only replays the scene. A complete
+  album is unaffected.
 - The clock **runs only in the hub**. It pauses inside activities.
 - At night all activities close, and sleeping at Bahay skips to dawn.
 - **At dawn:**

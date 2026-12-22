@@ -10,6 +10,7 @@ const POGS_ALBUM_SCENE: PackedScene = preload("res://scenes/pogs/pogs_album.tscn
 const MAP_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/map_overlay.tscn")
 const BAG_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/bag_overlay.tscn")
 const STORE_SCREEN_SCRIPT = preload("res://scripts/store/store_screen.gd")
+const TITLE_PATH: String = "res://scenes/flow/title_flow.tscn"
 const PATINTERO_SCREEN_SCENE: PackedScene = preload("res://scenes/patintero/patintero_screen.tscn")
 const BUNOT_SCREEN_SCENE: PackedScene = preload("res://scenes/bunot/bunot_screen.tscn")
 const STORY_SCENE: PackedScene = preload("res://scenes/story/story_scene.tscn")
@@ -97,6 +98,9 @@ func _ready() -> void:
 	if load_failed:
 		_hud.call_deferred("show_toast", "Your saved game could not be read, so this is a new game.", "", &"normal")  # the toast node is not in the tree yet
 	PerfOverlay.attach_if_requested(self)
+	if _is_game_over():
+		_begin_activity()  # nothing is playable, not even for the frame before the scene starts
+		_play_champion_scene.call_deferred()
 
 
 func _exit_tree() -> void:
@@ -295,6 +299,11 @@ func _sleep() -> void:
 		SaveStore.save(_game_state)
 		_day_lighting.call("apply_time_of_day", float(_game_state.call("get_time_of_day")))
 		_refresh_hud()
+	if _is_game_over():
+		await fx.play_out(&"fade")
+		fx.queue_free()
+		_play_champion_scene()
+		return
 	_hud.call("show_toast", "Good morning! It may rain this afternoon. Merry Christmas!" if (_game_state != null and bool(_game_state.call("get_weather_for_day", int(_game_state.call("get_day"))).get("has_rain", false))) else "Good morning! Merry Christmas from the Kanto!", "sun", &"good")
 	SoundBank.play_sfx(&"dawn_chime", self)
 	await fx.play_out(&"fade")
@@ -613,17 +622,36 @@ func _close_overlay() -> void:
 
 
 func _play_ending_scene() -> void:
+	await _play_story(&"ending", Dialogue.ENDING, &"bgm_story_ending")
+	_end_activity()
+
+
+func _is_game_over() -> bool:
+	return _game_state != null and bool(_game_state.call("is_game_over"))
+
+
+## The deadline passed: the rival is hailed, then back to the title. The street never comes back.
+func _play_champion_scene() -> void:
+	var champion: Dictionary = _game_state.call("get_champion")
+	var lines: Array[String] = []
+	for line: String in Dialogue.CHAMPION:
+		lines.append(line.replace("%s", String(champion["name"])))
+	await _play_story(StringName("champion_" + String(champion["key"])), lines, &"bgm_story_intro")
+	ScreenFlow.change_scene(get_tree(), TITLE_PATH)
+
+
+## Plays a story scene over the street. It returns with the story still up for the champion, gone for the ending.
+func _play_story(kind: StringName, lines: Array[String], music: StringName) -> void:
 	_begin_activity()
 	var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
 	await fx.play_in(&"fade")
 	SoundBank.stop_music()
 	var story: Control = STORY_SCENE.instantiate() as Control
-	var lines: Array[String] = Dialogue.ENDING
 	# arrays, because a lambda only gets its own copy of an int or a bool
 	var line_at: Array[int] = [0]
 	var done_flag: Array[bool] = [false]
 	story.connect("sfx", func(id: StringName) -> void:
-		if id != &"story_sting_ending":
+		if id != &"story_sting_ending" and id != &"story_sting_intro":
 			SoundBank.play_sfx(id, self))
 	story.connect("caption_finished", func() -> void: story.call("advance_hint", true))
 	story.connect("advance_pressed", func() -> void:
@@ -635,22 +663,23 @@ func _play_ending_scene() -> void:
 	story.connect("skip_pressed", func() -> void: done_flag[0] = true)
 	_overlay_root.add_child(story)
 	story.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	story.call("show_scene", &"ending")
+	story.call("show_scene", kind)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	SoundBank.play_music(&"bgm_story_ending", self)
+	SoundBank.play_music(music, self)
 	await fx.play_out(&"fade")
 	fx.queue_free()
 	story.call("show_caption", lines[0], Dialogue.SPEAKER_ME)
 	while not done_flag[0]:
 		await get_tree().process_frame
+	if kind != &"ending":
+		return
 	var out_fx: TransitionFx = ScreenFlow.new_fx(get_tree())
 	await out_fx.play_in(&"fade")
 	story.queue_free()
 	_play_hub_music()
 	await out_fx.play_out(&"fade")
 	out_fx.queue_free()
-	_end_activity()
 
 
 func _check_curfew() -> void:
@@ -666,6 +695,9 @@ func _check_curfew() -> void:
 	add_child(scene)
 	await scene.play(self, _player, bahay_pos, _game_state, _day_lighting)
 	scene.queue_free()
+	if _is_game_over():
+		_play_champion_scene()
+		return
 	_end_activity()
 
 

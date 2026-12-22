@@ -1,6 +1,6 @@
 extends Control
 ## Visual-only story scene (Until Then style): a layered 2D painting, a caption box with a typewriter effect.
-##   show_scene(&"intro" | &"ending")      builds the painting (takes a moment: it is generated in code)
+##   show_scene(&"intro" | &"ending" | &"champion_<kid>")  builds the painting (takes a moment: it is generated in code)
 ##   show_caption(text, speaker)           types the line; caption_finished when fully shown
 ##   finish_caption()                      jump to the end of the line
 ##   advance_hint(visible)                 blinking key cap

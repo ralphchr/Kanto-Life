@@ -71,7 +71,11 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 	await fx.play_out(&"fade")
 	fx.queue_free()
 
-	# 4. Morning line.
+	# 4. Morning line. On a game-over morning the hub plays the champion scene instead.
+	if game_state != null and bool(game_state.call("is_game_over")):
+		_ui_layer.queue_free()
+		_ui_layer = null
+		return
 	_skip = false
 	if is_instance_valid(_ui_layer):
 		_ui_layer.visible = true

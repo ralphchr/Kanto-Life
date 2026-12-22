@@ -322,6 +322,18 @@ std::string GameState::date_label() const {
     return date_label_for_day(day_);
 }
 
+bool GameState::is_game_over() const {
+    return december_date_for_day(day_) >= kDeadlineDate && !album_.is_complete();
+}
+
+OpponentId GameState::champion() const {
+    int best = 0;
+    for (int i = 1; i < kOpponentCount; ++i) {
+        if (opponent_bags_[i].size() >= opponent_bags_[best].size()) best = i;  // later kids are sharper
+    }
+    return static_cast<OpponentId>(best);
+}
+
 float GameState::time_of_day() const {
     return minute_of_day_ / static_cast<float>(kMinutesPerDay);
 }

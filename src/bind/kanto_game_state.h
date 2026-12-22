@@ -24,6 +24,8 @@ public:
     int get_bag_count() const;
     int get_album_count() const;
     int get_day() const;
+    bool is_game_over() const;
+    Dictionary get_champion() const;  // {key, name}
     float get_time_of_day() const;
     int get_minute_of_day() const;
     bool is_night() const;
