@@ -116,7 +116,7 @@ func _build_banner() -> void:
 	_banner_label = Label.new()
 	_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_banner_label.add_theme_font_override("font", KantoTheme.font_bold())
+	_banner_label.add_theme_font_override("font", KantoTheme.font_ui_semibold())
 	_banner_label.add_theme_font_size_override("font_size", 34)
 	_banner_label.add_theme_color_override("font_color", KantoTheme.INK)
 	vb.add_child(_banner_label)
@@ -124,7 +124,7 @@ func _build_banner() -> void:
 	var skip_hint := Label.new()
 	skip_hint.text = "Press Space / Enter / Esc to skip"
 	skip_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	skip_hint.add_theme_font_override("font", KantoTheme.font_read())
+	skip_hint.add_theme_font_override("font", KantoTheme.font_ui_medium())
 	skip_hint.add_theme_font_size_override("font_size", KantoTheme.FS_BODY)
 	skip_hint.add_theme_color_override("font_color", Color("#7a5634"))
 	vb.add_child(skip_hint)
