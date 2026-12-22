@@ -81,6 +81,7 @@ func _on_add(id: StringName) -> void:
 		if error_text == "Sold out.":
 			_view.show_sold_out(id)
 	else:
+		_view.clear_message()
 		_view.show_pickup(id)
 	_refresh_all()
 
