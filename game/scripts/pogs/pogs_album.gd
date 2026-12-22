@@ -247,6 +247,14 @@ func _render_page() -> void:
 		_slots_root.add_child(slot)
 		if _highlight_id > 0 and int((entries[idx] as Dictionary).get("id", 0)) == _highlight_id:
 			_highlight_id = 0  # one time, on the pog just won
+			if PanelAnim.reduced_motion():  # a still gold frame marks it instead of the pulse
+				var mark := Panel.new()
+				mark.size = slot.size
+				mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var sb := KantoTheme.flat(Color.TRANSPARENT, KantoTheme.GOLD, 8, 0)
+				mark.add_theme_stylebox_override("panel", sb)
+				slot.add_child(mark)
+				continue
 			slot.pivot_offset = slot.size * 0.5
 			var tw: Tween = slot.create_tween()
 			tw.tween_interval(0.3)

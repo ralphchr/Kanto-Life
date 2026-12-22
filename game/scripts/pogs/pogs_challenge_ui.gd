@@ -131,6 +131,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_RIGHT, KEY_D:
 				_step_stake(1)
 				get_viewport().set_input_as_handled()
+			KEY_UP:  # a gamepad has no "?" key: Up focuses the button, arrows move, A presses it
+				_help_btn.grab_focus()
+				get_viewport().set_input_as_handled()
+			KEY_DOWN:
+				var focused: Control = get_viewport().gui_get_focus_owner()
+				if focused != null:
+					focused.release_focus()
+				get_viewport().set_input_as_handled()
 
 
 func _step_stake(dir: int) -> void:
@@ -387,6 +395,7 @@ func _build_ui() -> void:
 		func() -> void: challenge_pressed.emit()
 	)
 	_challenge_btn = chal_parts[0] as Button
+	_challenge_btn.focus_mode = Control.FOCUS_NONE  # Enter is Challenge without focus, so Down leaves the top buttons
 	var chal_content: Control = chal_parts[2] as Control
 	add_child(_challenge_btn)
 

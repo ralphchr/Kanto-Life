@@ -54,6 +54,8 @@ func reset() -> void:
 ## Call when the aim is locked: turns the ring gold, snaps the ticks in and flashes once.
 func lock() -> void:
 	state = State.LOCKED
+	if PanelAnim.reduced_motion():
+		return
 	modulate = Color(1.8, 1.8, 1.8)
 	create_tween().tween_property(self, "modulate", Color.WHITE, 0.18)
 
@@ -61,7 +63,7 @@ func lock() -> void:
 func _process(delta: float) -> void:
 	if camera == null or not visible:
 		return
-	if state == State.SWEEP:
+	if state == State.SWEEP and not PanelAnim.reduced_motion():
 		_phase = fmod(_phase + delta * dash_speed * 12.0, 1.0)
 
 	# Project the ring onto the screen to get its centre and its squashed size.
