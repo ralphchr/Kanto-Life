@@ -10,6 +10,8 @@ const KINDS: Array[StringName] = [&"intro", &"ending"]
 
 
 static func layers(kind: StringName) -> Array[Dictionary]:
+	if kind.begins_with("champion_"):
+		return _champion(StringName(kind.trim_prefix("champion_")))
 	return _ending() if kind == &"ending" else _intro()
 
 
@@ -418,6 +420,39 @@ static func _intro_light() -> Image:
 	rng.seed = 6
 	for i: int in range(50):
 		PixelPaint.px(img, rng.randi_range(0, SIZE.x - 1), rng.randi_range(120, 340), Color("ffe0a0", rng.randf_range(0.3, 0.8)))
+	return img
+
+
+# ================================================================== CHAMPION: Christmas morning, the rival is hailed
+
+
+## The intro street in the morning, with the winning kid in the middle and the other two cheering.
+static func _champion(id: StringName) -> Array[Dictionary]:
+	return [
+		_layer("sky", [_intro_sky()], 0.0),
+		_layer("far", [_intro_far()], 0.0),
+		_layer("street", [_intro_street()], 0.0),
+		_layer("flags", [_intro_flags(0), _intro_flags(1)], 0.0, 2.5),
+		_layer("kids", [_hailed(id, 0), _hailed(id, 1)], 0.0, 2.0),
+		_layer("light", [_intro_light()], 0.0, 0.0, &"", true),
+	]
+
+
+static func _hailed(id: StringName, frame: int) -> Image:
+	var img: Image = _blank()
+	var shade: Color = Color(Color("3a1c48"), 0.08)
+	var rimc: Color = Color(Color("fff0b0"), 0.85)
+	var x: int = 180
+	for other: StringName in [&"buboy", &"tisoy", &"ineng"]:
+		if other != id:
+			_place(img, _happy(PixelSprites.preset_look(other), frame), Vector2i(x, 262), 3, shade, rimc, x > 328)
+			x = 476
+	_place(img, _happy(PixelSprites.preset_look(id), frame), Vector2i(328, 272 - frame * 4), 5, shade, rimc)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 25 + frame
+	for i: int in range(140):  # confetti
+		var c: Color = [Color("d9534f"), Color("4f8fe0"), Color("4caf6a"), Color("f2c14e")][i % 4]
+		PixelPaint.rect(img, rng.randi_range(100, 556), rng.randi_range(40, 250), 3, 3, c)
 	return img
 
 

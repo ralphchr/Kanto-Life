@@ -9,7 +9,16 @@ const INTRO: Array[String] = [
 	"I've got 50 pesos and 10 pogs in my bag.",
 	"The whole street is lit up with parols.",
 	"My goal this Pasko: collect all 30 pogs for the album!",
+	"I have until December 24, or someone else takes the champion title.",
 	"Time to step outside and see who wants to play.",
+]
+
+## The deadline passed with the album incomplete. %s is the rival's name.
+const CHAMPION: Array[String] = [
+	"It's December 25. Merry Christmas... I think?",
+	"The whole street is shouting one name: %s!",
+	"%s reached 30 pogs and is hailed as the Kanto Champion!",
+	"My album still has empty spaces. Game over.",
 ]
 
 const ENDING: Array[String] = [
