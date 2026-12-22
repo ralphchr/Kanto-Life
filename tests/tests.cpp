@@ -1620,6 +1620,15 @@ static void test_damaged_day() {
     CHECK(state.import_state(data) && state.rain_amount() >= 0.0f, "A very late day still has weather");
 }
 
+static void test_slam_on_empty_stack() {
+    using namespace kanto;
+    PogsMatchState state;
+    std::mt19937 rng(3u);
+    resolve_slam(state, {0.9, 0.9}, rng);
+    CHECK(state.slam_count == 0 && state.turn == MatchSide::Player,
+          "Slamming a finished stack counts no slam and keeps the turn");
+}
+
 static void test_store_catalog() {
     using namespace kanto;
     GameState state;
@@ -1690,6 +1699,7 @@ int main() {
     test_damaged_day();
     test_store_line();
     test_store_catalog();
+    test_slam_on_empty_stack();
 
     std::printf("\nSummary: %d passed, %d failed\n",
                 g_tests_passed, g_tests_failed);

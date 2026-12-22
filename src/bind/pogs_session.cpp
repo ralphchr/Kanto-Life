@@ -91,6 +91,7 @@ void PogsSession::setup_from_game_state(const Ref<KantoGameState>& p_game_state,
         state_.opponent_won[i] = previous.opponent_won[i];
     }
     state_.opponent_won_count = previous.opponent_won_count;
+    state_.slam_count = previous.slam_count;  // the hub charges every slam of this visit when it closes
     // The buff is taken out of the game state on the first setup, so switching rival must keep it.
     state_.softdrinks_buff = previous.softdrinks_buff || gs.buff_active(kanto::Buff::Softdrinks);
     if (state_.softdrinks_buff) {
@@ -211,6 +212,7 @@ bool PogsSession::start_match(int p_n) {
     kanto::SlammerStats p_slammer = state_.player_slammer;
     kanto::SlammerStats o_slammer = state_.opponent_slammer;
     bool buff = state_.softdrinks_buff;
+    const int slams = state_.slam_count;  // counted across the whole visit
 
     for (int i = 0; i < p_n; ++i) {
         stake_player_[i] = p_stake[i];
@@ -222,6 +224,7 @@ bool PogsSession::start_match(int p_n) {
     state_.player_slammer = p_slammer;
     state_.opponent_slammer = o_slammer;
     state_.softdrinks_buff = buff;
+    state_.slam_count = slams;
     state_.stack = kanto::build_stack(p_stake, p_n, o_stake, p_n, rng_);
     return true;
 }
@@ -343,7 +346,9 @@ void PogsSession::abandon_match() {
             push_opponent_pog(stake_opponent_[i]);
         }
         stake_count_ = 0;
+        const int slams = state_.slam_count;
         state_ = kanto::PogsMatchState{};
+        state_.slam_count = slams;  // slams already taken still cost clock time
     }
     if (unused_buff && game_state_.is_valid()) {
         game_state_->raw().set_buff(kanto::Buff::Softdrinks, true);  // consumed at setup, never used
