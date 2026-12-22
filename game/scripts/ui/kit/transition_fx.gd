@@ -143,6 +143,8 @@ func is_busy() -> bool:
 
 ## Cover the screen. With splash_text, a banner pops in once covered and stays for `splash_hold` seconds.
 func play_in(kind: StringName, splash_text: String = "") -> void:
+	if PanelAnim.reduced_motion():
+		kind = &"fade"  # no flashes or wipes
 	_busy = true
 	_painter.kind = kind
 	_painter.center = iris_center
@@ -168,6 +170,8 @@ func play_in(kind: StringName, splash_text: String = "") -> void:
 
 ## Uncover the screen again.
 func play_out(kind: StringName) -> void:
+	if PanelAnim.reduced_motion():
+		kind = &"fade"
 	_busy = true
 	_painter.kind = kind
 	_painter.center = iris_center
@@ -212,8 +216,9 @@ func _run(from_p: float, to_p: float, time: float) -> void:
 ## The ribbon leaves the way it came: it slides on to the right with an ease-in and fades, then resets.
 func _hide_splash() -> void:
 	var home: float = _banner.position.x
+	var slide: float = 0.0 if PanelAnim.reduced_motion() else 360.0
 	var tw: Tween = create_tween().set_parallel(true)
-	tw.tween_property(_banner, "position:x", home + 360.0, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_property(_banner, "position:x", home + slide, 0.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	tw.tween_property(_banner, "modulate:a", 0.0, 0.2).set_delay(0.04)
 	await tw.finished
 	_banner.hide()
@@ -227,7 +232,7 @@ func _show_splash(text: String) -> void:
 	await get_tree().process_frame
 	# the ribbon slides in from the left with an ease-out, then settles
 	var home: float = _banner.position.x
-	_banner.position.x = home - 360.0
+	_banner.position.x = home - (0.0 if PanelAnim.reduced_motion() else 360.0)
 	var tw: Tween = create_tween().set_parallel(true)
 	tw.tween_property(_banner, "position:x", home, 0.26).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_banner, "modulate:a", 1.0, 0.12)

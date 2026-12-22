@@ -50,7 +50,7 @@ const KINDS: Array[Dictionary] = [
 		"ops": [["push_back", "push_back", "value"], ["pop_back", "pop_back", ""], ["remove_at", "remove_at (index)", "value"], ["clear", "clear", ""]]},
 	{"id": "stack", "name": "Stack", "info": "Last in, first out. push is O(1) amortized, pop and top are O(1). The Pogs pile and the store cart undo use it.",
 		"ops": [["push", "push", "value"], ["pop", "pop", ""], ["top", "top", ""], ["clear", "clear", ""]]},
-	{"id": "deque", "name": "Deque", "info": "Add or remove at both ends: pushes are O(1) amortized, pops are O(1). The store's pila is built on it so a line cutter (singit) can join at the front, but the game does not add customers yet.",
+	{"id": "deque", "name": "Deque", "info": "Add or remove at both ends: pushes are O(1) amortized, pops are O(1). The store's pila is built on it so a line cutter (singit) can join at the front.",
 		"ops": [["push_front", "push_front", "value"], ["push_back", "push_back", "value"], ["pop_front", "pop_front", ""], ["pop_back", "pop_back", ""]]},
 	{"id": "heap", "name": "Min-Heap", "info": "push and pop_min are O(log n), peek_min is O(1). The row shows the order pop_min() would hand values out. The event scheduler uses it.",
 		"ops": [["push", "push", "value"], ["pop_min", "pop_min", ""], ["peek_min", "peek_min", ""], ["clear", "clear", ""]]},

@@ -113,6 +113,8 @@ func set_can_continue(can: bool) -> void:
 		_continue.disabled = not can
 		_continue.focus_mode = Control.FOCUS_ALL if can else Control.FOCUS_NONE
 		_wrap_buttons()
+		if _menu.visible and is_inside_tree():
+			(_continue if can else _start).grab_focus()  # a gamepad needs to see where it is
 
 
 func show_settings() -> void:
@@ -317,6 +319,13 @@ func _fit_stage() -> void:
 
 
 func _process(delta: float) -> void:
+	# reduced motion: the street, clouds, shine and tagline hold still
+	var reduced: bool = PanelAnim.reduced_motion()
+	for c: Node in _stage.get_children():
+		if c is AnimatedSprite2D:
+			c.process_mode = Node.PROCESS_MODE_DISABLED if reduced else Node.PROCESS_MODE_INHERIT
+	if reduced:
+		delta = 0.0
 	_time += delta
 	for i: int in range(_clouds.size()):
 		@warning_ignore("integer_division")
@@ -326,7 +335,7 @@ func _process(delta: float) -> void:
 	_sun_glow.modulate.a = 0.55 + sin(_time * 1.3) * 0.25
 	# logo shine: a pale diagonal bar sweeps across for 0.9 s every 4.5 s
 	var st: float = fmod(_time, SHINE_EVERY) / SHINE_TIME
-	_logo_mat.set_shader_parameter("sweep", lerpf(-0.3, 1.3, st) if st < 1.0 else 2.0)
+	_logo_mat.set_shader_parameter("sweep", lerpf(-0.3, 1.3, st) if st < 1.0 and not reduced else 2.0)
 	# tagline bob: 2 px up and down, in whole pixels so the text stays crisp
 	_tag.position = Vector2(roundf((_tag_holder.size.x - _tag.size.x) * 0.5), 4.0 + roundf(sin(_time * 2.2) * 2.0))
 
@@ -416,6 +425,8 @@ func _build_menu() -> void:
 	_how_btn.tooltip_text = "How to Play"
 	_how_btn.custom_minimum_size = Vector2(60, 60)
 	_how_btn.position = Vector2(UI_VIEW.x - 88, UI_VIEW.y - 88)
+	for state: String in ["hover", "focus"]:  # red like the signboards, so the focus is easy to find
+		_how_btn.add_theme_stylebox_override(state, KantoTheme.classic_box(Color("d9453a"), 3, 0, 6))
 	_how_btn.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
 	_how_btn.pressed.connect(func() -> void:
 		_opener = _how_btn
@@ -472,10 +483,12 @@ func _menu_button(text: String, tone: StringName, on_press: Callable) -> KitMenu
 
 ## Up/down (and left/right) walk the column and wrap at both ends; the disabled Continue is skipped.
 func _wrap_buttons() -> void:
-	var live: Array[KitMenuButton] = []
+	var live: Array[Control] = []
 	for b: KitMenuButton in _buttons:
 		if not b.disabled:
 			live.append(b)
+	if _how_btn != null:
+		live.append(_how_btn)  # the ? in the corner, or a gamepad could never reach it
 	for i: int in range(live.size()):
 		var prev: NodePath = live[i].get_path_to(live[(i - 1 + live.size()) % live.size()])
 		var next: NodePath = live[i].get_path_to(live[(i + 1) % live.size()])

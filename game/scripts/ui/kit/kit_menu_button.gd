@@ -63,6 +63,10 @@ func _refresh_hot() -> void:
 	if h:
 		sfx.emit(&"ui_hover")
 	set_process(h)
+	if PanelAnim.reduced_motion():
+		_nudge = 1.0 if h else 0.0
+		queue_redraw()
+		return
 	var tw: Tween = create_tween()
 	tw.tween_method(func(v: float) -> void:
 		_nudge = v
@@ -70,7 +74,7 @@ func _refresh_hot() -> void:
 
 
 func _process(delta: float) -> void:
-	_t += delta
+	_t = 0.0 if PanelAnim.reduced_motion() else _t + delta  # held: no pulse or blink
 	if not (_hot_now or forced_hot):
 		set_process(false)
 	queue_redraw()

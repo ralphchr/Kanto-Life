@@ -4,7 +4,10 @@ extends RefCounted
 
 
 class InputBlocker extends Node:
-	func _input(_event: InputEvent) -> void:
+	func _input(event: InputEvent) -> void:
+		# GamepadKeys must see the release, or it thinks the button is still held and drops the next press
+		if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+			return
 		get_viewport().set_input_as_handled()
 
 

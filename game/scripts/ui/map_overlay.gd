@@ -96,7 +96,7 @@ func _update_player_marker() -> void:
 	var py: float = roundf(MAP_AREA.position.y + nz * MAP_AREA.size.y - 42.0)
 	_pin_you.position = Vector2(px, py)
 	_tag_you.size = _tag_you.get_combined_minimum_size()
-	_tag_you.position = Vector2(roundf(px + 40.0 - _tag_you.size.x * 0.5), py + 75.0)
+	_tag_you.position = Vector2(roundf(px + 40.0 - _tag_you.size.x * 0.5), py - _tag_you.size.y)  # above the pin: below it hides the spot name
 
 
 func _add_picture(texture: Texture2D, x: int, y: int) -> TextureRect:
