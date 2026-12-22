@@ -42,7 +42,7 @@ func _ready() -> void:
 
 	# Pesos row
 	_add_tex(SHARED_DIR + "hud_icon_coin.png", 711, 297)
-	_make_label("Pesos", 798, 314, 98, 39, f_semi, 33, COL_BLUE)
+	_make_label("Coins",798, 314, 98, 39, f_semi, 33, COL_BLUE)
 	_pesos_val_lbl = _make_label(str(_pesos), 1140, 303, 130, 62, f_bold, 51, COL_INK, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	# Pogs row
