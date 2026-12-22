@@ -4,7 +4,7 @@
 
 ---
 
-## Stack (`src/adt/stack.h` — Owner: Ralph)
+## Stack (`src/adt/stack.h`)
 
 Dynamic-array LIFO stack (`new[]` / `delete[]`, doubles capacity on overflow).
 
@@ -19,11 +19,11 @@ Dynamic-array LIFO stack (`new[]` / `delete[]`, doubles capacity on overflow).
 
 **Where used:**
 - **Pogs pop–roll–restack (`src/rules/pogs_rules.cpp`):** Every pog is popped top-down (`depth = 0, 1, ...`), rolled against `flip_probability`, and unflipped survivors are pushed onto a temporary `Stack<int>` and popped back onto the main stack so their original top-to-bottom order is preserved.
-- **Store cart undo (Member D):** Pops the last item added to the cart.
+- **Store cart undo:** Pops the last item added to the cart.
 
 ---
 
-## BST → AVL (`src/adt/bst.h`, `src/adt/avl.h` — Owner: Ralph)
+## BST → AVL (`src/adt/bst.h`, `src/adt/avl.h`)
 
 ### Why AVL is needed instead of a plain BST
 
@@ -55,7 +55,7 @@ Pog design IDs (`1..30`) often arrive in mostly sorted order (for example, start
 
 ---
 
-## Deque (`src/adt/deque.h` — Owner: Kevin)
+## Deque (`src/adt/deque.h`)
 
 A Deque (Double-Ended Queue) is a linear data structure that allows insertion and removal at both the front and back.
 
@@ -97,7 +97,7 @@ The circular array also avoids shifting every element whenever a customer is add
 
 ---
 
-## Circular Doubly Linked List (`src/adt/dll.h` — Owner: Kevin)
+## Circular Doubly Linked List (`src/adt/dll.h`)
 
 A Circular Doubly Linked List is a linked data structure where each node points to both its next and previous nodes. The last node connects to the first node, forming a circular sequence.
 
@@ -157,7 +157,7 @@ This prevents double deletion when copied structures are destroyed.
 
 ---
 
-## Vector (`src/adt/vector.h` — Owner: Ralph)
+## Vector (`src/adt/vector.h`)
 
 Dynamic array backed by a contiguous buffer (`new[]` / `delete[]`, doubles capacity on overflow).
 
@@ -176,7 +176,7 @@ Dynamic array backed by a contiguous buffer (`new[]` / `delete[]`, doubles capac
 
 ---
 
-## Hash Table (`src/adt/hash_table.h` — Owner: Yesha)
+## Hash Table (`src/adt/hash_table.h`)
 
 Separate-chaining hash table starting at 16 buckets and doubling when load factor exceeds `3/4`, with custom `hash_of(int)` (bit-mix) and `hash_of(const std::string&)` (FNV-1a).
 
@@ -196,7 +196,7 @@ Separate-chaining hash table starting at 16 buckets and doubling when load facto
 
 ---
 
-## Heap (`src/adt/heap.h` — Owner: Yesha)
+## Heap (`src/adt/heap.h`)
 
 Array-backed binary min-heap (`data_[0]` is always the smallest element by `operator<`).
 
@@ -212,7 +212,7 @@ Array-backed binary min-heap (`data_[0]` is always the smallest element by `oper
 
 ---
 
-## Fixed Array and Grid (`src/adt/fixed_array.h` — Owner: Alyanna)
+## Fixed Array and Grid (`src/adt/fixed_array.h`)
 
 Fixed-size 1D `FixedArray<T>` and contiguous row-major 2D `Grid<T>`.
 
