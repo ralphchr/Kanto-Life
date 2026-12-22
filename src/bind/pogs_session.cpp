@@ -352,6 +352,7 @@ void PogsSession::abandon_match() {
 }
 
 void PogsSession::finish_match_payout() {
+    if (stake_count_ == 0) return;  // already paid: a repeated slam call must not copy the winnings
     stake_count_ = 0;
     for (int i = 0; i < state_.player_won_count; ++i) {
         push_player_pog(state_.player_won[i]);

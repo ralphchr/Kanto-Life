@@ -6,6 +6,7 @@
 #include "../src/adt/stack.h"
 #include "../src/adt/vector.h"
 #include "../src/rules/game_state.h"
+#include "../src/rules/store_rules.h"
 #include "../src/rules/bunot_rules.h"
 #include "../src/rules/patintero_rules.h"
 #include "../src/rules/pogs_loot.h"
@@ -1580,6 +1581,79 @@ static void test_bunot_save() {
           "A save without a Bunot board loads and starts board 1");
 }
 
+static void test_self_push() {
+    using namespace kanto;
+    // Pushing a reference to an own element must survive the reallocation it triggers.
+    const std::string text(64, 'x');
+    Vector<std::string> v;
+    Stack<std::string> s;
+    Deque<std::string> front, back;
+    for (int i = 0; i < 8; ++i) { v.push_back(text); s.push(text); front.push_back(text); back.push_back(text); }
+    v.push_back(v[0]);
+    s.push(s.top());
+    front.push_front(front.front());
+    back.push_back(back.back());
+    CHECK(v[8] == text, "Vector push_back of its own element survives growth");
+    CHECK(s.top() == text, "Stack push of its own top survives growth");
+    CHECK(front.front() == text && back.back() == text, "Deque push of its own element survives growth");
+}
+
+static void test_clock_round_trip() {
+    using namespace kanto;
+    bool same = true;
+    for (int minute = GameState::kDayStartMinutes; minute <= GameState::kDayEndMinutes; ++minute) {
+        GameState before;
+        before.set_minute_of_day(minute);
+        GameState after;
+        same = same && after.import_state(before.export_state()) && after.minute_of_day() == minute;
+    }
+    CHECK(same, "Saving and loading keeps the clock on the same minute");
+}
+
+static void test_damaged_day() {
+    using namespace kanto;
+    GameState state;
+    SaveData data = state.export_state();
+    data.day = 2000000000;
+    CHECK(!state.import_state(data) && state.day() == 1, "A save with an impossible day number is rejected");
+    data.day = 100000;
+    CHECK(state.import_state(data) && state.rain_amount() >= 0.0f, "A very late day still has weather");
+}
+
+static void test_store_catalog() {
+    using namespace kanto;
+    GameState state;
+    StoreRules store(state, 1u);
+    bool every_id = true;
+    for (int i = 0; i < kStoreProductCount; ++i) {
+        const StoreItem expected = make_store_item(static_cast<StoreProduct>(i));
+        StoreItem found;
+        every_id = every_id && store.get_item(expected.id, found) && found.name == expected.name;
+    }
+    StoreItem none;
+    CHECK(every_id && !store.get_item("halo_halo", none) && !store.get_item("", none),
+          "The catalog's hash table finds every item by id and nothing else");
+}
+
+static void test_store_line() {
+    using namespace kanto;
+    GameState state;
+    StoreRules store(state, 1u);
+    bool lone_cut = false;
+    for (int i = 0; i < 400; ++i) {
+        const PilaEvents events = store.step_pila(1.7);
+        if (events.cut && store.line_size() < 2) lone_cut = true;
+    }
+    CHECK(!lone_cut, "Nobody announces a singit into an empty line");
+
+    StoreRules fresh(state, 2u);
+    fresh.customer_arrives(0, false);
+    fresh.customer_arrives(0, false);
+    fresh.customer_arrives(0, true);
+    CHECK(fresh.customer_at(0).id == 3 && fresh.customer_at(1).id == 1 && fresh.customer_at(2).id == 2,
+          "Each kid keeps an own number, so the screen can follow them through a singit");
+}
+
 int main() {
     test_hash_table();
     test_heap();
@@ -1611,6 +1685,11 @@ int main() {
     test_store_rules();
     CHECK(true, "Store rules tests pass (shelf, cart, blind packs, pila)");
     test_finalization_invariants();
+    test_self_push();
+    test_clock_round_trip();
+    test_damaged_day();
+    test_store_line();
+    test_store_catalog();
 
     std::printf("\nSummary: %d passed, %d failed\n",
                 g_tests_passed, g_tests_failed);

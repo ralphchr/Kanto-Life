@@ -43,10 +43,11 @@ public:
 
     // O(1) amortized: appends value to the end of the vector.
     void push_back(const T& value) {
+        T copy = value;  // value may refer to an element that grow() is about to delete
         if (size_ == capacity_) {
             grow();
         }
-        data_[size_++] = value;
+        data_[size_++] = copy;
     }
 
     // O(1): removes the last element (precondition: !empty()).
