@@ -26,8 +26,12 @@ const STICK: Dictionary = {
 ## The stick lets go at a lower value than it presses, so a stick resting on the edge does not flicker.
 const STICK_PRESS: float = 0.5
 const STICK_RELEASE: float = 0.35
+## A held direction repeats like a held keyboard key, so long lists and sliders do not need one press per step.
+const REPEATING: Array[Key] = [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]
+const REPEAT_DELAY: float = 0.45
+const REPEAT_STEP: float = 0.09
 
-var _down: Dictionary = {}
+var _down: Dictionary = {}  # key -> seconds until it repeats
 
 
 func _ready() -> void:
@@ -37,6 +41,15 @@ func _ready() -> void:
 			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 				InputMap.action_erase_event(action, event)
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+func _process(delta: float) -> void:
+	for key: Key in REPEATING:
+		if _down.has(key):
+			_down[key] -= delta
+			if _down[key] <= 0.0:
+				_down[key] = REPEAT_STEP
+				_parse(key, true, true)
 
 
 func _input(event: InputEvent) -> void:
@@ -64,13 +77,18 @@ func _send(key: Key, pressed: bool) -> void:
 	if pressed == _down.has(key):
 		return
 	if pressed:
-		_down[key] = true
+		_down[key] = REPEAT_DELAY
 	else:
 		_down.erase(key)
+	_parse(key, pressed, false)
+
+
+func _parse(key: Key, pressed: bool, echo: bool) -> void:
 	var event: InputEventKey = InputEventKey.new()
 	event.keycode = key
 	event.physical_keycode = key
 	event.pressed = pressed
+	event.echo = echo
 	Input.parse_input_event(event)
 
 
