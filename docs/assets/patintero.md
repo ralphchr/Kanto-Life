@@ -15,7 +15,7 @@ review screen `game/scenes/assets/patintero_gallery.tscn`. No game rules live he
 - `character_frames(team: StringName, variation: int) -> SpriteFrames`, 24x24 frames. team `&"attacker"` (3 variations, blue) or `&"defender"` (4 variations, red).
   Animations: `idle_<dir>` (2 frames, 2 fps), `walk_<dir>` (4, 8 fps), `crossing_<dir>` (2, 10 fps) with dir = down/up/left/right; `tagged` (2), `cheer` (2). `variation_count(team)`, `team_color(team)`.
 - Effects: `tag_slap_frames()` 40x40 x4, `dust_puff_frames()` 24x24 x4, `finish_flash_frames(width)` width x 32 x4 (all animation `default`, not looping), `safe_zone_frames()` 32x32 x4 looping, `cursor_texture(valid: bool)` 32x32, `player_arrow()` 14x16.
-- HUD: `clock_icon(scale)`, `whistle_icon(scale)`, `check_icon(scale)`, `role_badge(attacker: bool)` 40x40, `team_pips(alive, tagged, team, scale=2)`, `line_pips(crossed, total, scale=2)`, `result_banner(won: bool)` 240x72 (PANALO! / TALO!).
+- HUD: `clock_icon(scale)`, `whistle_icon(scale)`, `check_icon(scale)`, `role_badge(attacker: bool)` 40x40, `team_pips(alive, tagged, team, scale=2)`, `line_pips(crossed, total, scale=2)`, `result_banner(won: bool)` 240x72 (YOU WIN! / YOU LOSE).
 - `role_card(attacker: bool)` 208x232 (title band + scene).
 
 ## PatinteroView (extends Control)

@@ -24,6 +24,8 @@ func _on_closed() -> void:
 
 func _run() -> void:
 	Engine.time_scale = 40.0
+	UiSettings.load_and_apply()
+	UiSettings.tutorials_seen["bunot"] = true  # the first-time tutorial pauses the tree, and nobody is here to close it
 	var gs: Object = ClassDB.instantiate(&"KantoGameState")
 	var save: Dictionary = gs.call("export_save")
 	save["pesos"] = 1000
