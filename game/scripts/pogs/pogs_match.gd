@@ -1224,6 +1224,10 @@ func _set_shown(c: CanvasItem, on: bool) -> void:
 	c.visible = on
 
 
+static func _pogs_word(count: int) -> String:
+	return "pog" if absi(count) == 1 else "pogs"
+
+
 ## Quick scale-in so presses and new panels feel responsive. Never blocks input.
 func _pop(c: Control) -> void:
 	if not is_inside_tree() or PanelAnim.reduced_motion():
@@ -1509,12 +1513,12 @@ func _enter_stake_phase() -> void:
 	var p_bag: int = int(info.get("player_bag_count", 0))
 	var o_bag: int = int(info.get("opponent_bag_count", 0))
 	if _you_bag_lbl != null:
-		_you_bag_lbl.text = "Bag: %d pog(s)" % p_bag
+		_you_bag_lbl.text = "Bag: %d %s" % [p_bag, _pogs_word(p_bag)]
 	if _opp_bag_lbl != null:
-		_opp_bag_lbl.text = "Bag: %d pog(s)" % o_bag
+		_opp_bag_lbl.text = "Bag: %d %s" % [o_bag, _pogs_word(o_bag)]
 	if _vs_accept_lbl != null:
 		_vs_accept_lbl.text = "Bets: %d - %d" % [lo, hi]
-	_bag_label.text = "Your bag: %d pog(s)   |   %s's bag: %d" % [p_bag, _opp_name(), o_bag]
+	_bag_label.text = "Your bag: %d %s   |   %s's bag: %d" % [p_bag, _pogs_word(p_bag), _opp_name(), o_bag]
 	for i: int in range(_opp_pills.size()):
 		var active: bool = i == _opponent_index
 		_opp_pills[i].add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.ORANGE if active else KantoTheme.PAPER, 3, 6))
@@ -1995,7 +1999,7 @@ func _play_flip_animation(stack_before: PackedInt32Array, outcome: Dictionary,
 	if not is_over:
 		var next_turn_text: String = "Your turn!" if next_is_player else ("%s's turn!" % _opp_name())
 		if flipped.size() > 0:
-			_hint_label.text = "%s flipped %d pog(s)! %s" % [actor, flipped.size(), next_turn_text]
+			_hint_label.text = "%s flipped %d %s! %s" % [actor, flipped.size(), _pogs_word(flipped.size()), next_turn_text]
 		else:
 			_hint_label.text = "No flips! %s" % next_turn_text
 	await _wait(POST_SLAM_BEAT)
@@ -2090,8 +2094,8 @@ func _show_result_view(p_won: PackedInt32Array, o_won: PackedInt32Array, net: in
 	_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_banner.add_theme_stylebox_override("panel", KantoTheme.box(fill, 3, 8))
 	_banner_label.text = word
-	_net_label.text = "Net: %s%d pog(s)   (you won %d, %s won %d)" % [
-		"+" if net > 0 else "", net, p_won.size(), _opp_name(), o_won.size()]
+	_net_label.text = "Net: %s%d %s   (you won %d, %s won %d)" % [
+		"+" if net > 0 else "", net, _pogs_word(net), p_won.size(), _opp_name(), o_won.size()]
 	_fill_chips(_result_row, p_won, 64)
 	_hint_label.text = "Match complete."
 	_show_only_panel(_result_panel)
