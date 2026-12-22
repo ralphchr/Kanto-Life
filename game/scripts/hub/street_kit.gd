@@ -81,8 +81,11 @@ func begin_group(group_name: String) -> Node3D:
 	return group
 
 
-func end_group() -> void:
+## Closes the group and returns it.
+func end_group() -> Node3D:
+	var group: Node3D = _parent
 	_parent = root
+	return group
 
 
 func box(size: Vector3, center: Vector3, material: Material, degrees: Vector3 = Vector3.ZERO) -> MeshInstance3D:

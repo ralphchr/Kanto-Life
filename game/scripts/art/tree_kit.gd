@@ -7,7 +7,6 @@ static var _mat_coconut: StandardMaterial3D = null
 static var _mat_mango: StandardMaterial3D = null
 static var _mat_banana: StandardMaterial3D = null
 static var _mat_bamboo: StandardMaterial3D = null
-static var _mat_backdrop: StandardMaterial3D = null
 static var _mat_stem: StandardMaterial3D = null
 
 
@@ -18,7 +17,6 @@ static func _ensure_materials() -> void:
 	_mat_mango = _foliage_mat(_mango_canopy_tex())
 	_mat_banana = _foliage_mat(_banana_leaf_tex())
 	_mat_bamboo = _foliage_mat(_bamboo_leaf_tex())
-	_mat_backdrop = _foliage_mat(_backdrop_tex(), Color(0.68, 0.78, 0.68))
 	_mat_stem = BlockKit.flat(PixelTextures.GREEN.darkened(0.15))
 
 
@@ -90,15 +88,6 @@ static func bamboo_clump(k: StreetKit, at: Vector3, scale: float = 1.0) -> void:
 			_mat_bamboo, Vector3(0.0, i * 36.0, 0.0))
 
 
-## Overlapping pixel-art tree silhouette quads replacing the flat backdrop block wall.
-static func backdrop_foliage(k: StreetKit) -> void:
-	_ensure_materials()
-	for i: int in range(18):
-		var x: float = -54.0 + i * 6.4
-		var h: float = 9.0 + (i % 3) * 1.6
-		k.quad(Vector2(8.0, h), Vector3(x, h * 0.42, -16.8 - (i % 2) * 0.6), _mat_backdrop)
-
-
 # ---------------------------------------------------------------- pixel-art textures
 
 static func _coconut_frond_tex() -> ImageTexture:
@@ -106,14 +95,20 @@ static func _coconut_frond_tex() -> ImageTexture:
 	var mid: Color = PixelTextures.LEAF
 	var dark: Color = PixelTextures.LEAF.darkened(0.28)
 	var light: Color = PixelTextures.LEAF.lightened(0.22)
-	# Central arching spine
+	# Central arching spine with swept leaflets on both sides, shorter toward the tip and gapped so it reads feathery.
 	for x: int in range(1, 31):
-		var y: int = 3 + int(float(x * x) / 110.0)
-		if y < 15:
-			img.set_pixel(x, y, light)
-			for len_y: int in range(1, 5 + (x % 3)):
-				if y + len_y < 16:
-					img.set_pixel(x, y + len_y, mid if x % 2 == 0 else dark)
+		var y: int = 4 + int(float(x * x) / 120.0)
+		img.set_pixel(x, mini(y, 15), light)
+		if x % 3 == 0:
+			continue
+		var reach: int = maxi(1, int(7.0 * sin(PI * x / 33.0)))
+		for step: int in range(1, reach + 1):
+			@warning_ignore("integer_division")
+			var at: int = mini(31, x + step / 2)
+			if y + step < 16:
+				img.set_pixel(at, y + step, mid if x % 3 == 1 else dark)
+			if y - step >= 1 and step <= reach / 2 + 1:
+				img.set_pixel(at, y - step, light if x % 3 == 1 else mid)
 	PixelTextures.outline(img, PixelTextures.INK)
 	return ImageTexture.create_from_image(img)
 
@@ -161,17 +156,4 @@ static func _bamboo_leaf_tex() -> ImageTexture:
 			if sx + dx < 23:
 				img.set_pixel(sx + dx, sy, PixelTextures.LEAF.lightened(0.2) if dx < 2 else PixelTextures.GREEN)
 	PixelTextures.outline(img, PixelTextures.INK)
-	return ImageTexture.create_from_image(img)
-
-
-static func _backdrop_tex() -> ImageTexture:
-	var img: Image = Image.create(64, 32, false, Image.FORMAT_RGBA8)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 505
-	var tones: Array[Color] = [PixelTextures.LEAF, PixelTextures.LEAF.darkened(0.22), PixelTextures.GREEN]
-	for y: int in range(32):
-		for x: int in range(64):
-			var wave: float = 8.0 + sin(x * 0.22) * 4.0 + cos(x * 0.45) * 2.5
-			if float(y) >= wave:
-				img.set_pixel(x, y, tones[rng.randi_range(0, 2)])
 	return ImageTexture.create_from_image(img)
