@@ -70,6 +70,17 @@ func _add_rect(file: String, pos: Vector2) -> TextureRect:
 
 func _play(tag: TextureRect, rule: TextureRect) -> void:
 	_can_skip = true
+	if PanelAnim.reduced_motion():  # everything in place at once: no drop, no squash, no bob
+		for i in _pogs.size():
+			_pogs[i].position.y = POGS[i]["pos"].y
+			_shadows[i].scale = Vector2.ONE
+		tag.position.y = TAG_POS.y
+		tag.modulate.a = 1.0
+		rule.modulate.a = 1.0
+		var still := create_tween()
+		still.tween_interval(hold_time)
+		still.tween_callback(_finish)
+		return
 	for i in _pogs.size():
 		var pog := _pogs[i]
 		var target_y: float = POGS[i]["pos"].y
