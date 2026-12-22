@@ -24,6 +24,7 @@ const CARD_HEIGHT: float = 430.0
 const ICON_BOX_SIZE: float = 132.0
 const NAME_HEIGHT: float = 74.0
 const DESC_HEIGHT: float = 70.0
+const MESSAGE_HEIGHT: float = 34.0
 const BAD_TEXT: Color = Color("b32d27")
 const GOOD_TEXT: Color = Color("1f6f4a")
 const MUTE_TEXT: Color = Color("5a3d22")
@@ -33,7 +34,7 @@ var _selected: StringName = &""
 var _cards: Dictionary = {}
 var _last_pesos: int = -1
 var _last_total: int = -1
-var _pending_select_edge: int = 0  # -1 = select last after prev, 1 = select first after next
+var _pending_select_edge: int = 0  # after a shelf change: -1 = select the last card, 1 = the first
 
 var _pesos_label: Label
 var _cards_row: HBoxContainer
@@ -309,8 +310,10 @@ func _make_customer(variant: int, at: int) -> Node2D:
 	var sprite: AnimatedSprite2D = AnimatedSprite2D.new()
 	sprite.sprite_frames = Art.customer_frames(variant)
 	sprite.centered = false
-	sprite.play(&"idle")
+	sprite.animation = &"idle"
 	sprite.frame = at % 2
+	if not PanelAnim.reduced_motion():
+		sprite.play()
 	holder.add_child(sprite)
 	holder.set_meta("sprite", sprite)
 	holder.set_meta("shadow", shadow)
@@ -371,6 +374,10 @@ func show_error(text: String) -> void:
 	_error_label.add_theme_color_override("font_color", GOOD_TEXT if is_good else BAD_TEXT)
 	_error_label.modulate.a = 1.0
 	_error_label.show()
+	# Several blind packs name up to 15 pogs: the header grows so none of them is cut off.
+	var holder: Control = _error_label.get_parent()
+	var font: Font = _error_label.get_theme_font("font")
+	holder.custom_minimum_size.y = maxf(MESSAGE_HEIGHT, font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_RIGHT, holder.size.x, 26).y)
 	if _error_tween != null:
 		_error_tween.kill()
 	_error_tween = create_tween()
@@ -381,7 +388,15 @@ func show_error(text: String) -> void:
 		_error_tween.tween_property(_error_label, "position:x", 0.0, 0.04)
 	_error_tween.tween_interval(2.6)
 	_error_tween.tween_property(_error_label, "modulate:a", 0.0, 0.4)
-	_error_tween.tween_callback(_error_label.hide)
+	_error_tween.tween_callback(clear_message)
+
+
+## Drops an old message, so "Cart is empty." does not sit over a basket that has things in it.
+func clear_message() -> void:
+	if _error_tween != null:
+		_error_tween.kill()
+	_error_label.hide()
+	(_error_label.get_parent() as Control).custom_minimum_size.y = MESSAGE_HEIGHT
 
 
 ## Pops the SOLD OUT stamp on an item's card.
@@ -480,12 +495,13 @@ func _move_selection(delta: int) -> void:
 			idx = i
 			break
 	var next_idx: int = idx + delta
+	# The shelf slides by one, so the selection follows the card that just came into view.
 	if next_idx < 0:
-		_pending_select_edge = -1
+		_pending_select_edge = 1
 		_page_dir = -1
 		prev_pressed.emit()
 	elif next_idx >= _items.size():
-		_pending_select_edge = 1
+		_pending_select_edge = -1
 		_page_dir = 1
 		next_pressed.emit()
 	else:
@@ -830,7 +846,7 @@ func _build_cart(f_semi: Font, f_ui: Font) -> PanelContainer:
 
 	var error_holder: Control = Control.new()
 	error_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	error_holder.custom_minimum_size.y = 34
+	error_holder.custom_minimum_size.y = MESSAGE_HEIGHT
 	header.add_child(error_holder)
 	_error_label = Label.new()
 	_error_label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -838,8 +854,7 @@ func _build_cart(f_semi: Font, f_ui: Font) -> PanelContainer:
 	_error_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_error_label.add_theme_font_override("font", f_semi)
 	_error_label.add_theme_font_size_override("font_size", 26)
-	_error_label.clip_text = true
-	_error_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error_label.hide()
 	error_holder.add_child(_error_label)
 	left.add_child(header)
