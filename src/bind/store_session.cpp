@@ -15,7 +15,7 @@ std::string as_std(const String& s) {
 }
 String item_hint(const std::string& id) {
     if (id == "candy") return "Sold by the piece.";
-    if (id == "ice_candy") return "Patintero buff: run faster!";
+    if (id == "ice_candy") return "Patintero: no pause at lines.";
     if (id == "softdrinks") return "Pogs buff: wider sweet spot.";
     if (id == "blind_pack") return "3 random pogs inside!";
     if (id == "slammer_bigat") return "Heavyweight slammer; one-time purchase.";
@@ -104,6 +104,7 @@ Array StoreSession::get_pila() const {
     for (int i = 0; i < rules_->line_size(); ++i) {
         Dictionary d;
         d["variant"] = rules_->customer_at(i).variant;
+        d["id"] = rules_->customer_at(i).id;
         result.append(d);
     }
     return result;

@@ -37,16 +37,18 @@ public:
 
     // O(1) amortized: inserts at the back.
     void push_back(const T& value) {
+        T copy = value;  // value may refer to an element that grow() is about to delete
         if (size_ == capacity_) grow();
-        data_[(start_ + size_) % capacity_] = value;
+        data_[(start_ + size_) % capacity_] = copy;
         ++size_;
     }
 
     // O(1) amortized: inserts at the front.
     void push_front(const T& value) {
+        T copy = value;  // value may refer to an element that grow() is about to delete
         if (size_ == capacity_) grow();
         start_ = (start_ + capacity_ - 1) % capacity_;
-        data_[start_] = value;
+        data_[start_] = copy;
         ++size_;
     }
 

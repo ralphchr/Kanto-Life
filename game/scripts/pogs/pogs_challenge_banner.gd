@@ -58,6 +58,7 @@ func play(opp_idx: int, opp_name: String, stake_n: int) -> void:
 	_apply_content(opp_idx, opp_name, stake_n)
 	visible = true
 	modulate.a = 1.0
+	_set_blocking(true)
 	_playing = true
 	_holding = false
 	_finishing = false
@@ -127,7 +128,7 @@ func _begin_hold() -> void:
 	if not _playing or _finishing or not is_inside_tree():
 		return
 	_holding = true
-	_hold_timer = get_tree().create_timer(HOLD_TIME)
+	_hold_timer = get_tree().create_timer(HOLD_TIME, false)
 	_hold_timer.timeout.connect(_on_hold_timeout)
 
 
@@ -155,14 +156,20 @@ func _finish_banner() -> void:
 		banner_finished.emit()
 		return
 	var dur: float = 0.08 if PanelAnim.reduced_motion() else FADE_TIME
+	_set_blocking(false)  # clicks already belong to the next screen while this fades
+	banner_finished.emit()  # the next screen is built first, so the banner fades out over it
 	_tween = create_tween()
 	_tween.tween_property(self, "modulate:a", 0.0, dur)
 	_tween.tween_callback(func() -> void:
 		_playing = false
 		_finishing = false
 		visible = false
-		modulate.a = 1.0
-		banner_finished.emit())
+		modulate.a = 1.0)
+
+
+func _set_blocking(on: bool) -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+	_dim.mouse_filter = mouse_filter
 
 
 func _cancel_anim() -> void:
@@ -176,7 +183,7 @@ func _cancel_anim() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or not _playing or _finishing:
+	if not visible or not _playing:
 		return
 	if event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
@@ -187,7 +194,7 @@ func _input(event: InputEvent) -> void:
 			else:
 				# Finish intro immediately and start hold or skip straight to fade
 				_skip_hold()
-	elif event is InputEventMouseButton:
+	elif event is InputEventMouseButton and not _finishing:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			get_viewport().set_input_as_handled()
@@ -308,7 +315,7 @@ func _apply_content(opp_idx: int, opp_name: String, stake_n: int) -> void:
 	var y_adjust: int = roundi(float(78 - sz) * 0.5)
 	_banner_label.position = Vector2(735, 477 + y_adjust)
 
-	var left_txt: String = "Best of 3"
+	var left_txt: String = "%d pogs in the stack" % (stake_n * 2)
 	var right_txt: String = "Bet: 1 pog each" if stake_n == 1 else ("Bet: %d pogs each" % stake_n)
 	var lw: int = roundi(bold_font.get_string_size(left_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 33).x) + 51
 	var rw: int = roundi(bold_font.get_string_size(right_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 33).x) + 51

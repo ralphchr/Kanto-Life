@@ -1,28 +1,45 @@
-// Pog 3D material: face texture on +Y cap, cardboard grey back on -Y, two-tone rim.
-// Ported from Laro, Pogs! (scripts/stack/pog.gdshader).
+// Pog 3D material: cardboard back on the +Y cap (seen while face down), the design on the -Y cap
+// (seen once flipped), and a cream side with one coloured stripe. Rare and legendary faces get a foil sweep.
 shader_type spatial;
 
-uniform sampler2D face_texture : source_color, hint_default_transparent, filter_nearest, repeat_disable;
-uniform vec4 face_color : source_color = vec4(1.0);
-uniform vec4 outline_color : source_color = vec4(0.102, 0.063, 0.125, 1.0);
+uniform sampler2D face_texture : source_color, filter_nearest, repeat_disable;
+uniform sampler2D back_texture : source_color, filter_nearest, repeat_disable;
+uniform vec4 band_color : source_color = vec4(0.9, 0.5, 0.3, 1.0);
+uniform vec4 card_color : source_color = vec4(0.925, 0.863, 0.722, 1.0);
+uniform vec4 ink_color : source_color = vec4(0.169, 0.114, 0.078, 1.0);
 uniform float radius = 0.2;
-uniform vec4 back_color : source_color = vec4(0.68, 0.65, 0.60, 1.0);
-uniform vec4 rim_color : source_color = vec4(0.42, 0.38, 0.34, 1.0);
+uniform float height = 0.036;
+uniform float foil = 0.0;
 
 varying float up;
-varying float height;
+varying float level;
 varying vec2 cap;
 
 void vertex() {
 	up = NORMAL.y;
-	height = VERTEX.y;
+	level = VERTEX.y / height;
 	cap = VERTEX.xz / radius;
 }
 
 void fragment() {
-	vec3 rim = height > 0.0 ? rim_color.rgb : rim_color.rgb * 0.45;
-	vec4 art = texture(face_texture, cap * 0.5 + 0.5);
-	vec3 under = length(cap) > 0.9 ? outline_color.rgb : face_color.rgb;
-	vec3 face = mix(under, art.rgb, art.a);
-	ALBEDO = up > 0.5 ? face : (up < -0.5 ? back_color.rgb : rim);
+	vec3 col;
+	vec3 glow = vec3(0.0);
+	if (up > 0.5) {
+		vec4 art = texture(back_texture, cap * 0.5 + 0.5);
+		col = mix(length(cap) > 0.9 ? ink_color.rgb : card_color.rgb, art.rgb, art.a);
+	} else if (up < -0.5) {
+		vec2 uv = vec2(cap.x, -cap.y) * 0.5 + 0.5;
+		vec4 art = texture(face_texture, uv);
+		col = mix(ink_color.rgb, art.rgb, art.a);
+		float sweep = 1.0 - smoothstep(0.04, 0.14, abs(fract((uv.x + uv.y) * 0.5 - TIME * 0.35) - 0.5));
+		glow = vec3(1.0, 0.95, 0.75) * sweep * foil;
+	} else {
+		col = level < -0.25 ? band_color.rgb : card_color.rgb;
+		col *= level > 0.3 ? 1.08 : (level < -0.4 ? 0.7 : 1.0);
+	}
+	ALBEDO = col;
+	EMISSION = glow;
+	ROUGHNESS = 0.85;
+	RIM = 0.25;
+	RIM_TINT = 0.6;
 }

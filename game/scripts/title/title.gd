@@ -68,6 +68,7 @@ var _dog_x: float = 360.0
 var _dog_dir: float = 1.0
 var _can_continue: bool = false
 var _opener: Control = null
+var _open_tween: Tween = null
 var _logo_mat: ShaderMaterial
 var _tag_holder: Control
 var _tag: PanelContainer
@@ -141,6 +142,8 @@ func hide_panels() -> void:
 	_credits_panel.hide()
 	_adt_panel.hide()
 	_menu.show()
+	if _opener != null and not (_opener as BaseButton).disabled:
+		_opener.grab_focus()
 
 
 func _open(panel: Control) -> void:
@@ -152,12 +155,14 @@ func _open(panel: Control) -> void:
 	panel.show()
 	sfx.emit(&"ui_open")
 	var dlg: Control = panel.get_child(1)
-	dlg.pivot_offset = dlg.get_combined_minimum_size() * 0.5
-	dlg.scale = Vector2(0.92, 0.92)
+	dlg.pivot_offset = get_viewport_rect().size * 0.5
+	dlg.scale = Vector2.ONE if PanelAnim.reduced_motion() else Vector2(PanelAnim.FROM_SCALE, PanelAnim.FROM_SCALE)
 	dlg.modulate.a = 0.0
-	var tw: Tween = create_tween().set_parallel(true)
-	tw.tween_property(dlg, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(dlg, "modulate:a", 1.0, 0.12)
+	if _open_tween != null:
+		_open_tween.kill()
+	_open_tween = create_tween().set_parallel(true)
+	_open_tween.tween_property(dlg, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_open_tween.tween_property(dlg, "modulate:a", 1.0, 0.12)
 	if panel == _settings_panel and _settings_view != null:
 		_settings_view.first_focus_control().grab_focus()
 	elif panel == _how_panel and _how_view != null:
@@ -195,6 +200,8 @@ func _track_cheat(keycode: Key) -> void:
 		_cheat_step = 1 if keycode == ADT_CHEAT[0] else 0
 	if _cheat_step == ADT_CHEAT.size():
 		_cheat_step = 0
+		var focused: Control = get_viewport().gui_get_focus_owner()
+		_opener = focused if focused is BaseButton else _start
 		show_adt_lab()
 
 

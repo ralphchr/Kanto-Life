@@ -39,10 +39,11 @@ var _hangout: Hangout = null  # set from the moment E is pressed at the bench un
 var _last_lit_t: float = -1.0
 var _last_hud_minute: int = -1
 var _last_hud_day: int = -1
+var _time_tween: Tween = null  # sweeps the light after a match; _process leaves the light alone meanwhile
 
 ## Hangout at the bench: game minutes pass this many times faster than normal (about 12 minutes per real second).
 const HANGOUT_TIME_SCALE: float = 9.0
-## Walkers, animals, vehicles and laundry move this many times faster while hanging out (HubTime.speed).
+## Walkers, animals and laundry move this many times faster while hanging out (HubTime.speed).
 const HANGOUT_WORLD_SPEED: float = 6.0
 const BENCH_SEAT: Vector3 = Vector3(9.55, 0.0, -2.58)
 
@@ -105,12 +106,11 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if _in_activity or _game_state == null or (_pause_menu != null and _pause_menu.visible):
 		return
-	if _hangout != null and (_active_overlay != null or _pause_menu.visible):
-		_stand_up()
 	_game_state.call("advance_time", delta * (HANGOUT_TIME_SCALE if _hangout_running() else 1.0))
 	var t: float = float(_game_state.call("get_time_of_day"))
 	if _day_lighting != null and _day_lighting.has_method("apply_time_of_day"):
-		if _hangout_running() or _last_lit_t < 0.0 or absf(t - _last_lit_t) >= 0.0005:
+		var sweeping: bool = _time_tween != null and _time_tween.is_running()
+		if not sweeping and (_hangout_running() or _last_lit_t < 0.0 or absf(t - _last_lit_t) >= 0.0005):
 			_last_lit_t = t
 			_day_lighting.call("apply_time_of_day", t)
 		_day_lighting.call("update_nearest_lamp_shadow")
@@ -223,7 +223,7 @@ func _start_hangout() -> void:
 	_hangout = Hangout.new()
 	_hangout.position = BENCH_SEAT
 	add_child(_hangout)
-	_player.set_physics_process(false)
+	_player.set_process(false)
 	_prompt.hide()
 	_hud.call("hide_interact_prompt")
 	_hangout.seated.connect(_on_hangout_seated)
@@ -268,7 +268,7 @@ func _stand_up() -> void:
 	_hangout.end()
 	_hangout = null
 	_prompt.hide()
-	_player.set_physics_process(true)
+	_player.set_process(true)
 
 
 func _sleep() -> void:
@@ -289,6 +289,7 @@ func _sleep() -> void:
 
 
 func _begin_activity() -> void:
+	_stand_up()  # the HUD buttons and the curfew can start an activity while the player is on the bench
 	_in_activity = true
 	_set_street_active(false)
 	if _weather != null:
@@ -297,7 +298,7 @@ func _begin_activity() -> void:
 		_street_sounds.set_blocked(true)
 	if _player != null and _player.has_method("stop_walking"):
 		_player.call("stop_walking")
-	_player.set_physics_process(false)
+	_player.set_process(false)
 	_prompt.hide()
 	_hud.call("hide_interact_prompt")
 	_hud.call("set_hud_visible", false)
@@ -310,22 +311,17 @@ func _end_activity() -> void:
 		_weather.set_blocked(false)
 	if _street_sounds != null:
 		_street_sounds.set_blocked(false)
-	_player.set_physics_process(true)
+	_player.set_process(true)
 	_hud.call("set_hud_visible", true)
 
 
 func _set_street_active(active: bool) -> void:
-	for n: Node in [_strays, _laundry, get_node_or_null("StreetMotion")]:
+	for n: Node in [_strays, _laundry, get_node_or_null("StreetDressing/StreetMotion")]:
 		if n != null:
 			n.set_process(active)
 	for grp: StringName in [&"ambient_life", &"xmas_street", &"sky_backdrop"]:
 		for n: Node in get_tree().get_nodes_in_group(grp):
 			n.set_process(active)
-	var street: Node = get_node_or_null("Street")
-	if street != null:
-		var carolers: Node = street.get_node_or_null("XmasCarolers")
-		if carolers != null:
-			carolers.set_process(active)
 
 
 ## Hub music and the quiet ambient loop for day or night.
@@ -406,9 +402,10 @@ func _open_store_choice() -> void:
 	shop_btn.tone = &"teal"
 	shop_btn.custom_minimum_size = Vector2(400, 72)
 	shop_btn.pressed.connect(func() -> void:
-		if _active_overlay == root:
-			_active_overlay.queue_free()
-			_active_overlay = null
+		if _active_overlay != root:
+			return  # a second press in the same frame
+		_active_overlay.queue_free()
+		_active_overlay = null
 		if _store_session == null:
 			_hud.call("show_toast", "Store extension unavailable.", "", &"normal")
 			_end_activity()
@@ -421,9 +418,10 @@ func _open_store_choice() -> void:
 	bunot_btn.tone = &"orange"
 	bunot_btn.custom_minimum_size = Vector2(400, 72)
 	bunot_btn.pressed.connect(func() -> void:
-		if _active_overlay == root:
-			_active_overlay.queue_free()
-			_active_overlay = null
+		if _active_overlay != root:
+			return
+		_active_overlay.queue_free()
+		_active_overlay = null
 		_open_bunot())
 	box.add_child(bunot_btn)
 
@@ -589,8 +587,8 @@ func _close_overlay() -> void:
 
 	if added_minutes > 0:
 		if _day_lighting != null and _day_lighting.has_method("apply_time_of_day") and new_t > old_t:
-			var tw: Tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tw.tween_method(func(val: float) -> void:
+			_time_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_time_tween.tween_method(func(val: float) -> void:
 				_day_lighting.call("apply_time_of_day", val), old_t, new_t, 0.85)
 		if _hud != null and _hud.has_method("show_clock_toast"):
 			_hud.call("show_clock_toast", "+%d min" % added_minutes)
@@ -669,9 +667,8 @@ func _refresh_hud() -> void:
 	var npcs_node: Node = get_node_or_null("Npcs")
 	if npcs_node != null:
 		for npc: Node in npcs_node.get_children():
-			if npc is Node3D:
-				(npc as Node3D).visible = shed_avail
-				npc.set_process(shed_avail)
+			if npc.has_method("set_available"):
+				npc.call("set_available", shed_avail)
 	if night != _is_night:
 		if night:
 			SoundBank.play_sfx(&"night_fall", self)

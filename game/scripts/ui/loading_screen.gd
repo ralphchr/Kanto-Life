@@ -4,10 +4,10 @@ extends CanvasLayer
 ## spinning pog emblem, scrolling road, threaded progress bar, and rotating tips.
 
 const TIPS: Array[String] = [
-	"Tip: Flip a pog to keep your turn — chain slams to sweep the stack!",
+	"Tip: In Pogs, a good aim and a full power needle flip more of the stack.",
 	"Tip: The Sari-Sari Store has heavier Bigat and wider Gilid slammers.",
 	"Tip: Bunot-Bunot is the only place to pull the 2 legendary pogs.",
-	"Tip: Win Patintero rounds at the chalk court for P20 each.",
+	"Tip: Patintero pays ₱20 for each of your first 3 wins every day.",
 	"Tip: The parols light up at dusk. Head home to Bahay when night falls!",
 ]
 
@@ -185,7 +185,7 @@ func _ready() -> void:
 	_tip_lbl = Label.new()
 	_tip_lbl.text = TIPS[_tip_idx]
 	_tip_lbl.add_theme_font_override("font", KantoTheme.font_read())
-	_tip_lbl.add_theme_font_size_override("font_size", 22)
+	_tip_lbl.add_theme_font_size_override("font_size", 26)
 	_tip_lbl.add_theme_color_override("font_color", KantoTheme.CREAM)
 	_tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

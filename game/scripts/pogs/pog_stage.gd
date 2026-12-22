@@ -32,7 +32,7 @@ const HIT_STOP_TIME: float = 0.11
 const FOV_RETURN_TIME: float = 0.38
 const FAST_FORWARD_SCALE: float = 2.4
 
-const NEAR_RING: Vector2 = Vector2(0.60, 0.88)
+const NEAR_RING: Vector2 = Vector2(0.50, 0.80)
 const FAR_RING: Vector2 = Vector2(1.22, 1.48)
 const FAR_SPREAD: float = 0.55
 const DEPTH_SQUASH: float = 0.65
@@ -61,12 +61,8 @@ var _sparks: CPUParticles3D
 var _camera_home: Vector3 = Vector3.ZERO
 
 var _pog_mesh: CylinderMesh = null
-var _band_mesh: CylinderMesh = null
-var _top_disc_mesh: PlaneMesh = null
 var _pog_back_tex: Texture2D = null
 var _outline_mat: StandardMaterial3D = null
-var _cream_mat: StandardMaterial3D = null
-var _band_mats: Array[StandardMaterial3D] = []
 var _chalk_decal: Decal = null
 var _shadow_mesh: QuadMesh = null
 var _shadow_mat: StandardMaterial3D = null
@@ -75,6 +71,8 @@ var _mat_cache: Dictionary = {}
 var _tween: Tween = null
 var _fx_tween: Tween = null
 var _slow_tween: Tween = null
+var _fov_tween: Tween = null
+var _settle_tween: Tween = null
 var _fast_forward: bool = false
 
 
@@ -95,6 +93,7 @@ func _ready() -> void:
 	_camera_home = _camera.position
 
 	_setup_table()
+	_setup_vignette()
 	_setup_shared_meshes()
 	_setup_chalk_and_slammer()
 	_dust = _make_dust()
@@ -162,6 +161,7 @@ func hide_aim_guide() -> void:
 
 
 ## Rebuilds the visible stack. ids[0] = top of stack (matches PogsSession.get_stack_ids).
+## The pogs left over from the last slam are kept where they settled, so nothing jumps between turns.
 func show_stack(ids: PackedInt32Array, session: Object = null) -> void:
 	_kill_tweens()
 	_reset_feel()
@@ -169,56 +169,70 @@ func show_stack(ids: PackedInt32Array, session: Object = null) -> void:
 	_slammer.visible = false
 	if _camera != null:
 		_camera.fov = 30.0
+	if _shows(ids):
+		return
 
 	for old: Node in _pogs_root.get_children():
 		_pogs_root.remove_child(old)
 		old.queue_free()
 
 	var n: int = ids.size()
+	var drop: bool = n > 0 and is_visible_in_tree() and not PanelAnim.reduced_motion()
+	if drop:
+		_settle_tween = create_tween().set_parallel(true)
 	for i: int in range(n):
 		var design_id: int = ids[i]
 		var pog: MeshInstance3D = MeshInstance3D.new()
 		pog.mesh = _pog_mesh
-		pog.material_override = _cream_mat
+		pog.material_override = _material_for(design_id, i % BAND_COLORS.size(), session)
 		pog.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		pog.rotation = Vector3(0.0, rng.randf_range(0.0, TAU), 0.0)
+		pog.rotation = Vector3(0.0, rng.randf_range(-YAW_JITTER, YAW_JITTER), 0.0)
 		var ox: float = rng.randf_range(-0.04, 0.04) * POG_RADIUS
 		var oz: float = rng.randf_range(-0.04, 0.04) * POG_RADIUS
 		pog.position = Vector3(ox, _level_height(n - 1 - i), oz)
-
-		var band := MeshInstance3D.new()
-		band.mesh = _band_mesh
-		band.material_override = _band_mats[i % _band_mats.size()]
-		band.position = Vector3(0.0, -POG_HEIGHT * 0.375, 0.0)
-		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pog.add_child(band)
-
-		var top_face := MeshInstance3D.new()
-		top_face.mesh = _top_disc_mesh
-		var top_mat := StandardMaterial3D.new()
-		top_mat.albedo_texture = _pog_back_tex
-		top_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		top_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		top_mat.alpha_scissor_threshold = 0.5
-		top_face.material_override = top_mat
-		top_face.position = Vector3(0.0, POG_HEIGHT * 0.5 + 0.001, 0.0)
-		top_face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pog.add_child(top_face)
+		pog.set_meta(&"design", design_id)
 
 		var shadow: MeshInstance3D = MeshInstance3D.new()
+		shadow.name = "Shadow"
+		shadow.top_level = true  # stays flat on the table while the pog tumbles
 		shadow.mesh = _shadow_mesh
 		shadow.material_override = _shadow_mat
-		shadow.position = Vector3(0.0, -POG_HEIGHT * 0.48, 0.0)
-		shadow.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pog.add_child(shadow)
 
 		_pogs_root.add_child(pog)
+		if drop:
+			_settle_tween.tween_property(pog, ^"position:y", pog.position.y, 0.22) \
+				.from(pog.position.y + 0.16).set_delay(0.02 * float(n - 1 - i)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			pog.position.y += 0.16
+
+
+func _shows(ids: PackedInt32Array) -> bool:
+	if ids.size() != _pogs_root.get_child_count():
+		return false
+	for i: int in range(ids.size()):
+		if int(_pogs_root.get_child(i).get_meta(&"design", 0)) != ids[i]:
+			return false
+	return true
+
+
+func _process(_delta: float) -> void:
+	for i: int in range(_pogs_root.get_child_count()):
+		var pog: Node3D = _pogs_root.get_child(i) as Node3D
+		var shadow: Node3D = pog.get_node(^"Shadow") as Node3D
+		var at: Vector3 = pog.position
+		# only the bottom pog of the stack touches the table; stacked blobs would add up to black
+		shadow.visible = not (Vector2(at.x, at.z).length() < 0.05 and at.y > POG_HEIGHT)
+		var size_k: float = 1.0 / (1.0 + maxf(0.0, at.y - POG_HEIGHT) * 2.5)
+		shadow.transform = Transform3D(Basis.from_scale(Vector3(size_k, 1.0, size_k)),
+			Vector3(at.x + 0.025, 0.003 + float(i) * 0.0002, at.z + 0.025))
 
 
 func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 		aim_accuracy: float, power_accuracy: float, slammer_kind: StringName,
 		by_player: bool, session: Object = null, is_winning_slam: bool = false) -> void:
+	if _settle_tween != null and _settle_tween.is_valid():
+		_settle_tween.custom_step(10.0)
 	show_stack(stack_before, session)
 	_configure_slammer(slammer_kind)
 
@@ -237,7 +251,8 @@ func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 	hide_aim_guide()
 	if _camera != null and UiSettings.screen_shake:
 		_camera.fov = 30.0
-		var fov_tw := create_tween()
+		_fov_tween = create_tween()
+		var fov_tw: Tween = _fov_tween
 		fov_tw.tween_property(_camera, ^"fov", 31.2, ANTICIPATION_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		fov_tw.tween_property(_camera, ^"fov", 24.5, DROP_TIME * 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		fov_tw.tween_property(_camera, ^"fov", 30.0, FOV_RETURN_TIME).set_delay(HIT_STOP_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -269,7 +284,13 @@ func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 		var land_kind: int = landings[i]
 		var arc: float = 0.10 if land_kind == Landing.FACE_DOWN else (0.16 if land_kind == Landing.KNOCKED_AWAY else 0.56)
 		var delay: float = impact_at + (STAGGER_TIME * float(i) / float(maxi(1, total_pogs)))
-		_tween.tween_method(_fly.bind(pog, pog.transform, ends[i], arc), 0.0, 1.0, FLIGHT_TIME) \
+		var flight: float = FLIGHT_TIME
+		if land_kind == Landing.FACE_DOWN:
+			# survivors hop together and drop only after the flipped pogs have left, so none pass through each other
+			delay = impact_at + STAGGER_TIME
+			flight = FLIGHT_TIME - STAGGER_TIME
+			arc = 0.20
+		_tween.tween_method(_fly.bind(pog, pog.transform, ends[i], arc), 0.0, 1.0, flight) \
 			.set_delay(delay)
 
 	_tween.finished.connect(_on_flight_finished.bind(landings, by_player))
@@ -296,9 +317,13 @@ func _on_flight_finished(landings: Array[int], by_player: bool) -> void:
 	for idx: int in range(won_nodes.size()):
 		var pog: Node3D = won_nodes[idx]
 		var dest: Vector3 = Vector3(lerpf(-0.4, 0.4, float(idx) / float(maxi(1, won_nodes.size() - 1))), 0.04, target_z)
-		_tween.tween_property(pog, ^"position", dest, COLLECT_TIME) \
-			.set_delay(POST_LAND_BEAT + COLLECT_STAGGER * idx).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_tween.finished.connect(func() -> void: outcome_finished.emit())
+		_tween.tween_method(_fly.bind(pog, pog.transform, Transform3D(pog.basis, dest), 0.22), 0.0, 1.0, COLLECT_TIME) \
+			.set_delay(POST_LAND_BEAT + COLLECT_STAGGER * idx).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_tween.finished.connect(func() -> void:
+		for won: Node3D in won_nodes:
+			_pogs_root.remove_child(won)
+			won.queue_free()
+		outcome_finished.emit())
 
 
 func _assign_landings(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array) -> Array[int]:
@@ -334,6 +359,8 @@ func _plan_landings(landings: Array[int]) -> Array[Transform3D]:
 	for i: int in range(landings.size()):
 		var from: Transform3D = (_pogs_root.get_child(i) as Node3D).transform
 		var ground: float = POG_HEIGHT * 0.5 + float(i) * 0.001
+		# flipped pogs finish face up with their picture upright to the camera
+		var face_up: Basis = Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)) * Basis(Vector3.RIGHT, PI)
 		match landings[i]:
 			Landing.FACE_DOWN:
 				survivors -= 1
@@ -341,19 +368,18 @@ func _plan_landings(landings: Array[int]) -> Array[Transform3D]:
 			Landing.FACE_UP:
 				angle += TAU / float(scattered)
 				var spot: Vector3 = _spot(angle, NEAR_RING)
-				var flip: Basis = Basis(Vector3.UP.cross(spot).normalized(), PI)
-				ends.append(Transform3D(flip * from.basis, spot + Vector3.UP * ground))
+				ends.append(Transform3D(face_up, spot + Vector3.UP * ground))
 			Landing.EDGE:
 				angle += TAU / float(scattered)
 				var spot: Vector3 = _spot(angle, NEAR_RING)
 				var turn: Basis = Basis(Vector3.UP, -EDGE_YAW if spot.x > 0.0 else EDGE_YAW)
 				var tilt: Basis = turn * Basis(Vector3.RIGHT, PI + EDGE_TILT)
 				var rise: float = POG_RADIUS * sin(EDGE_TILT) + ground * cos(EDGE_TILT)
-				ends.append(Transform3D(tilt * from.basis, spot + Vector3.UP * rise))
+				ends.append(Transform3D(tilt, spot + Vector3.UP * rise))
 			Landing.KNOCKED_AWAY:
 				side += PI
 				var spot: Vector3 = _spot(side + rng.randf_range(-FAR_SPREAD, FAR_SPREAD), FAR_RING)
-				ends.append(Transform3D(from.basis, spot + Vector3.UP * ground))
+				ends.append(Transform3D(face_up, spot + Vector3.UP * ground))
 	return ends
 
 
@@ -404,7 +430,7 @@ func _end_hit_stop(active_tween: Tween, strength: float) -> void:
 
 
 func _shake_step(t: float, strength: float) -> void:
-	var push: float = strength * (1.0 - t)
+	var push: float = strength * (1.0 - t) * (1.0 - t)
 	_camera.position = _camera_home + _camera.basis.x * randf_range(-push, push) + _camera.basis.y * randf_range(-push, push)
 
 
@@ -422,6 +448,10 @@ func _kill_tweens() -> void:
 		_fx_tween.kill()
 	if _slow_tween != null and _slow_tween.is_valid():
 		_slow_tween.kill()
+	if _fov_tween != null and _fov_tween.is_valid():
+		_fov_tween.kill()
+	if _settle_tween != null and _settle_tween.is_valid():
+		_settle_tween.kill()
 	Engine.time_scale = 1.0
 
 
@@ -477,20 +507,45 @@ func _top_center() -> Vector3:
 	return Vector3(0.0, float(_pogs_root.get_child_count()) * POG_HEIGHT, 0.0)
 
 
-func _material_for(design_id: int, session: Object) -> ShaderMaterial:
+func _material_for(design_id: int, band: int, session: Object) -> ShaderMaterial:
 	var rarity_idx: int = 0
 	if session != null:
 		var info: Dictionary = session.call("get_design_info", design_id)
 		rarity_idx = clampi(int(info.get("rarity_index", 0)), 0, 3)
-	var key: int = design_id * 10 + rarity_idx
+	var key: int = (design_id * 10 + rarity_idx) * 10 + band
 	if not _mat_cache.has(key):
 		var mat: ShaderMaterial = ShaderMaterial.new()
 		mat.shader = POG_SHADER
 		mat.set_shader_parameter(&"face_texture", PogFaces.texture_for(design_id, rarity_idx))
-		mat.set_shader_parameter(&"face_color", Color("f2e2b8"))
+		mat.set_shader_parameter(&"back_texture", _pog_back_tex)
+		mat.set_shader_parameter(&"band_color", BAND_COLORS[band])
 		mat.set_shader_parameter(&"radius", POG_RADIUS)
+		mat.set_shader_parameter(&"height", POG_HEIGHT)
+		mat.set_shader_parameter(&"foil", 0.0 if rarity_idx < 2 else (0.35 if rarity_idx == 2 else 0.6))
+		mat.next_pass = _outline_mat
 		_mat_cache[key] = mat
 	return _mat_cache[key] as ShaderMaterial
+
+
+## Darkens the corners of the table so the stack sits in a pool of light.
+func _setup_vignette() -> void:
+	var fade: Gradient = Gradient.new()
+	fade.offsets = PackedFloat32Array([0.45, 1.0])
+	fade.colors = PackedColorArray([Color(0.1, 0.05, 0.08, 0.0), Color(0.1, 0.05, 0.08, 0.55)])
+	var tex: GradientTexture2D = GradientTexture2D.new()
+	tex.gradient = fade
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.45, 0.45)
+	tex.fill_to = Vector2(1.05, 0.95)
+	tex.width = 66
+	tex.height = 28
+	var shade: TextureRect = TextureRect.new()
+	shade.texture = tex
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.size = Vector2(_viewport.size)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_viewport.add_child(shade)
+	_viewport.move_child(shade, 0)
 
 
 func _setup_table() -> void:
@@ -510,18 +565,6 @@ func _setup_shared_meshes() -> void:
 	_outline_mat.grow = true
 	_outline_mat.grow_amount = POG_RADIUS * 0.03
 
-	_cream_mat = StandardMaterial3D.new()
-	_cream_mat.albedo_color = Color("ecdcb8")
-	_cream_mat.roughness = 0.9
-	_cream_mat.next_pass = _outline_mat
-
-	_band_mats.clear()
-	for c: Color in BAND_COLORS:
-		var bm := StandardMaterial3D.new()
-		bm.albedo_color = c
-		bm.roughness = 0.9
-		_band_mats.append(bm)
-
 	_pog_back_tex = load("res://ui/kanto_ui_1080p/pogs_vs_buboy/3d/pog_back.png") as Texture2D
 
 	_pog_mesh = CylinderMesh.new()
@@ -531,23 +574,23 @@ func _setup_shared_meshes() -> void:
 	_pog_mesh.radial_segments = 48
 	_pog_mesh.rings = 0
 
-	_band_mesh = CylinderMesh.new()
-	_band_mesh.top_radius = POG_RADIUS * 1.01
-	_band_mesh.bottom_radius = POG_RADIUS * 1.01
-	_band_mesh.height = POG_HEIGHT * 0.25
-	_band_mesh.radial_segments = 48
-	_band_mesh.rings = 0
-
-	_top_disc_mesh = PlaneMesh.new()
-	_top_disc_mesh.size = Vector2(POG_RADIUS * 1.96, POG_RADIUS * 1.96)
-
 	_shadow_mesh = QuadMesh.new()
-	_shadow_mesh.size = Vector2(POG_RADIUS * 2.3, POG_RADIUS * 2.3)
+	_shadow_mesh.size = Vector2(POG_RADIUS * 2.7, POG_RADIUS * 2.7)
+	_shadow_mesh.orientation = PlaneMesh.FACE_Y
+	var blob: Gradient = Gradient.new()
+	blob.offsets = PackedFloat32Array([0.55, 1.0])
+	blob.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
+	var blob_tex: GradientTexture2D = GradientTexture2D.new()
+	blob_tex.gradient = blob
+	blob_tex.fill = GradientTexture2D.FILL_RADIAL
+	blob_tex.fill_from = Vector2(0.5, 0.5)
+	blob_tex.fill_to = Vector2(1.0, 0.5)
 
 	_shadow_mat = StandardMaterial3D.new()
 	_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_shadow_mat.albedo_color = Color(0.08, 0.05, 0.12, 0.35)
+	_shadow_mat.albedo_color = Color(0.08, 0.05, 0.12, 0.5)
+	_shadow_mat.albedo_texture = blob_tex
 
 
 func _setup_chalk_and_slammer() -> void:

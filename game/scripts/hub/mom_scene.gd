@@ -8,7 +8,9 @@ const ScreenFlow = preload("res://scripts/flow/screen_flow.gd")
 var _skip: bool = false
 var _banner_label: Label = null
 var _ui_layer: CanvasLayer = null
+var _mom: Node3D = null  # stands on the ground; holds the sprite and its shadow
 var _mom_sprite: AnimatedSprite3D = null
+var _banner_root: Control = null
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -29,7 +31,7 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 
 	var start_x: float = -17.5 if player.global_position.x < 0.0 else 17.5
 	var start_pos := Vector3(start_x, 0.0, player.global_position.z)
-	_spawn_mom(hub, start_pos)
+	_spawn_mom(hub, start_pos, player)
 
 	# 1. Mom walks quickly from the nearest street edge to the player.
 	var approach_x: float = player.global_position.x + (-0.8 if start_x < 0.0 else 0.8)
@@ -51,8 +53,9 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 	var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
 	await fx.play_in(&"fade", "Pasko is almost here!")
 
-	if is_instance_valid(_mom_sprite):
-		_mom_sprite.queue_free()
+	if is_instance_valid(_mom):
+		_mom.queue_free()
+		_mom = null
 		_mom_sprite = null
 	player.rotation.z = 0.0
 
@@ -72,6 +75,7 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 	_skip = false
 	if is_instance_valid(_ui_layer):
 		_ui_layer.visible = true
+		_fade_banner_in()
 	_set_line("Mom: Good morning! Pasko is almost here, so no more staying out late, okay?")
 	await _wait_skippable(1.8)
 
@@ -89,6 +93,8 @@ func _build_banner() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	KantoTheme.apply(root)
 	_ui_layer.add_child(root)
+	_banner_root = root
+	_fade_banner_in()
 
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -121,20 +127,31 @@ func _build_banner() -> void:
 	vb.add_child(skip_hint)
 
 
+func _fade_banner_in() -> void:
+	_banner_root.modulate.a = 0.0
+	_banner_root.create_tween().tween_property(_banner_root, "modulate:a", 1.0, 0.18)
+
+
 func _set_line(text: String) -> void:
 	if _banner_label != null:
 		_banner_label.text = text
 
 
-func _spawn_mom(hub: Node, pos: Vector3) -> void:
+func _spawn_mom(hub: Node, pos: Vector3, player: Node3D) -> void:
+	var look: CharacterLook = PixelSprites.preset_look(&"mom")
+	var height_px: int = PixelSprites.frame_height(look)
+	_mom = Node3D.new()
+	_mom.position = pos
+	hub.add_child(_mom)
 	_mom_sprite = AnimatedSprite3D.new()
-	_mom_sprite.sprite_frames = PixelSprites.character_frames(PixelSprites.preset_look(&"mom"))
-	_mom_sprite.pixel_size = PixelSprites.PIXEL_SIZE
-	_mom_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_mom_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_mom_sprite.offset = Vector2(0.0, float(PixelSprites.ADULT_HEIGHT) * 0.5)
-	_mom_sprite.position = pos
-	hub.add_child(_mom_sprite)
+	_mom_sprite.sprite_frames = PixelSprites.character_frames(look)
+	BlockKit.stand_up(_mom_sprite, height_px, PixelSprites.PIXEL_SIZE)
+	BlockKit.add_shadow(_mom, height_px, PixelSprites.PIXEL_SIZE)
+	_mom_sprite.add_to_group(&"char_sprites")
+	var kid: SpriteBase3D = player.get_node_or_null("AnimatedSprite3D") as SpriteBase3D
+	if kid != null:
+		_mom_sprite.modulate = kid.modulate  # the same evening tint as everyone else
+	_mom.add_child(_mom_sprite)
 
 	var excl := Label3D.new()
 	excl.text = "!"
@@ -144,44 +161,59 @@ func _spawn_mom(hub: Node, pos: Vector3) -> void:
 	excl.outline_modulate = Color("#2b1d14")
 	excl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	excl.position = Vector3(0.0, 1.9, 0.0)
-	_mom_sprite.add_child(excl)
+	_mom.add_child(excl)
+
+
+static func _walk_anim(dir: Vector3) -> StringName:
+	if absf(dir.x) >= absf(dir.z):
+		return &"walk_right" if dir.x >= 0.0 else &"walk_left"
+	return &"walk_down" if dir.z >= 0.0 else &"walk_up"
 
 
 func _walk_mom_to(target: Vector3, speed: float) -> void:
-	if _mom_sprite == null:
+	if _mom == null:
 		return
-	while not _skip and _mom_sprite.position.distance_to(target) > 0.08:
+	_mom_sprite.speed_scale = HubPlayer.walk_scale(speed)
+	while not _skip and _mom.position.distance_to(target) > 0.08:
 		var dt: float = get_process_delta_time()
-		var dir: Vector3 = target - _mom_sprite.position
-		_mom_sprite.play(&"walk_right" if dir.x >= 0.0 else &"walk_left")
-		_mom_sprite.position = _mom_sprite.position.move_toward(target, speed * dt)
+		HubPlayer.play_keeping_stride(_mom_sprite, _walk_anim(target - _mom.position))
+		_mom.position = _mom.position.move_toward(target, speed * dt)
 		await get_tree().process_frame
-	_mom_sprite.position = target
+	_mom.position = target
+	_mom_sprite.speed_scale = 1.0
 	_mom_sprite.play(&"idle_down")
 
 
 func _walk_pair_to(player: Node3D, target: Vector3, speed: float) -> void:
-	if _mom_sprite == null:
+	if _mom == null:
 		return
 	var player_anim: AnimatedSprite3D = player.get_node_or_null("AnimatedSprite3D") as AnimatedSprite3D
 	var elapsed: float = 0.0
+	# Mom leads; she slides round to that side instead of jumping there.
+	var lead: float = 0.65 if target.x >= player.global_position.x else -0.65
+	var offset_x: float = _mom.position.x - player.global_position.x
+	_mom_sprite.speed_scale = HubPlayer.walk_scale(speed)
+	if player_anim != null:
+		player_anim.speed_scale = HubPlayer.walk_scale(speed)
 	while not _skip and player.global_position.distance_to(target) > 0.12:
 		var dt: float = get_process_delta_time()
 		elapsed += dt
-		var dir: Vector3 = target - player.global_position
-		var walk_anim: StringName = &"walk_right" if dir.x >= 0.0 else &"walk_left"
-		_mom_sprite.play(walk_anim)
+		var walk_anim: StringName = _walk_anim(target - player.global_position)
+		HubPlayer.play_keeping_stride(_mom_sprite, walk_anim)
 		if player_anim != null:
-			player_anim.play(walk_anim)
+			HubPlayer.play_keeping_stride(player_anim, walk_anim)
 		player.global_position = player.global_position.move_toward(target, speed * dt)
 		player.rotation.z = sin(elapsed * 18.0) * 0.14
-		_mom_sprite.position = player.global_position + Vector3(-0.65 if dir.x >= 0.0 else 0.65, 0.0, 0.0)
+		offset_x = move_toward(offset_x, lead, 4.0 * dt)
+		_mom.position = player.global_position + Vector3(offset_x, 0.0, 0.0)
 		await get_tree().process_frame
 	player.global_position = target
 	player.rotation.z = 0.0
 	if player_anim != null:
+		player_anim.speed_scale = 1.0
 		player_anim.play(&"idle_down")
-	_mom_sprite.position = target + Vector3(0.65, 0.0, 0.0)
+	_mom.position = target + Vector3(lead if _skip else offset_x, 0.0, 0.0)
+	_mom_sprite.speed_scale = 1.0
 	_mom_sprite.play(&"idle_down")
 
 

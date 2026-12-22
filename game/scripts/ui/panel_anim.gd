@@ -44,8 +44,8 @@ static func pop_in(root: Control) -> void:
 		calm = calm + 1 if root.get_process_delta_time() < 0.04 else 0
 		if calm >= 2:
 			break
-	if not is_instance_valid(root):
-		return
+	if not is_instance_valid(root) or root.has_meta(&"closing"):
+		return  # closed during the wait: fading it back in would fight pop_out
 	var dur: float = REDUCED_TIME if reduced else IN_TIME
 	var tw: Tween = _tween(root)
 	if not reduced:

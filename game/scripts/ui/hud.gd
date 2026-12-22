@@ -22,6 +22,8 @@ var _album_label: Label = null
 var _clock_label: Label = null
 var _day_label: Label = null
 var _hour_hand: TextureRect = null
+var _hour_angle: float = -1.0  # where the hands are heading, in degrees (-1 until the first summary)
+var _minute_angle: float = -1.0
 var _minute_hand: TextureRect = null
 var _buttons: HudButtons = null
 var _interact_prompt: HBoxContainer = null
@@ -73,7 +75,7 @@ func _ready() -> void:
 	_toast = KitToast.new()
 	_toast.sfx.connect(func(id: StringName) -> void: SoundBank.play_sfx(id, self))
 	get_parent().add_child.call_deferred(_toast)
-	_toast.set_deferred("offset_top", 120.0)
+	_toast.set_deferred("offset_top", 170.0)  # below the clock face and date, which end at 183
 
 	UiSettings.load_and_apply()
 
@@ -309,6 +311,21 @@ func show_clock_toast(text: String) -> void:
 	tw.tween_callback(lbl.queue_free)
 
 
+## The hands glide to the new time and only ever turn forward, so 12 o'clock and midnight do not jump.
+func _process(delta: float) -> void:
+	if _hour_angle < 0.0:
+		return
+	var step: float = 1.0 - exp(-14.0 * delta)
+	_turn_hand(_hour_hand, _hour_angle, step)
+	_turn_hand(_minute_hand, _minute_angle, step)
+
+
+func _turn_hand(hand: TextureRect, target: float, step: float) -> void:
+	var ahead: float = fposmod(target - hand.rotation_degrees, 360.0)
+	if ahead > 0.0:
+		hand.rotation_degrees = target if ahead < 0.2 or ahead > 359.0 else fposmod(hand.rotation_degrees + ahead * step, 360.0)
+
+
 func update_summary(s: Dictionary) -> void:
 	var night: bool = bool(s.get("is_night", false))
 	var t: float = clampf(float(s.get("time_of_day", 0.0)), 0.0, 1.0)
@@ -318,10 +335,12 @@ func update_summary(s: Dictionary) -> void:
 	var minute: int = minutes % 60
 	var h12: int = (h24 - 1) % 12 + 1
 	var phase: String = "Night" if night else ("Sunset" if minutes >= 17 * 60 + 30 else ("Morning" if h24 < 12 else "Afternoon"))
-	if _hour_hand != null:
-		_hour_hand.rotation_degrees = (h24 % 12 + minute / 60.0) * 30.0
-	if _minute_hand != null:
-		_minute_hand.rotation_degrees = minute * 6.0
+	var first: bool = _hour_angle < 0.0
+	_hour_angle = (h24 % 12 + minute / 60.0) * 30.0
+	_minute_angle = minute * 6.0
+	if first or PanelAnim.reduced_motion():
+		_hour_hand.rotation_degrees = _hour_angle
+		_minute_hand.rotation_degrees = _minute_angle
 	if _clock_label != null:
 		_clock_label.text = "%d:%02d %s" % [h12, minute, "PM" if h24 >= 12 else "AM"]
 	if _day_label != null:
@@ -334,7 +353,7 @@ func update_summary(s: Dictionary) -> void:
 		if _last_pesos < 0:
 			_coin_label.text = str(pesos_n)
 		elif pesos_n != _last_pesos:
-			PanelAnim.count_up(_coin_label, _last_pesos, pesos_n)
+			PanelAnim.count_up(_coin_label, _coin_label.text.to_int(), pesos_n)  # from what is on screen, even mid-count
 	_last_pesos = pesos_n
 
 	var pogs_n: int = int(s.get("bag_count", 0))
@@ -342,7 +361,7 @@ func update_summary(s: Dictionary) -> void:
 		if _last_pogs < 0:
 			_pog_label.text = str(pogs_n)
 		elif pogs_n != _last_pogs:
-			PanelAnim.count_up(_pog_label, _last_pogs, pogs_n)
+			PanelAnim.count_up(_pog_label, _pog_label.text.to_int(), pogs_n)
 	_last_pogs = pogs_n
 
 	var album_n: int = int(s.get("album_count", 0))

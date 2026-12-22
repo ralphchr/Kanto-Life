@@ -65,8 +65,12 @@ func _ready() -> void:
 
 func set_blocked(blocked: bool) -> void:
 	_blocked = blocked
-	if _rain_audio != null and blocked and _rain_audio.playing:
+	if _rain_audio == null:
+		return
+	if blocked:
 		_rain_audio.stop()
+	elif _rain_amount > 0.01 and not _rain_audio.playing:
+		_rain_audio.play()  # the shower outlasted the activity
 
 
 func set_night(night_on: bool) -> void:

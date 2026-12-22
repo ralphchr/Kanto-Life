@@ -131,6 +131,7 @@ SlamOutcome resolve_slam(PogsMatchState& state, const SlamAttempt& attempt,
     outcome.slammer_side = state.turn;
     outcome.attempt = attempt;
     outcome.total_before = state.stack.size();
+    if (state.stack.empty()) return outcome;  // the match is over: no slam, no turn change
 
     const SlammerStats& slammer = state.active_slammer();
     std::uniform_real_distribution<double> roll_dist(0.0, 1.0);

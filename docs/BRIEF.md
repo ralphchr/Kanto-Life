@@ -1,7 +1,6 @@
 # Kanto Life: Game Brief
 
-Single source of truth for what the game is. If a feature is not in this file, it is not in the game.
-Change it only after the whole team agrees.
+The design reference for the game: its scope, rules and numbers.
 
 A 2.5D pixel-art Filipino neighborhood sandbox. Walk one kanto street during the
 Christmas break (Pasko), play four activities that share one wallet and one Pogs collection, and
@@ -14,7 +13,7 @@ complete a 30-design Pog album.
 - **Engine:** Godot **4.6.2** (standard build, not .NET).
 - **Language:** C++ through **GDExtension**, using **godot-cpp `10.0.0-stable`** built with `api_version=4.6`. Build tool: **SCons**.
 - **Compilers:** Windows uses **MSVC** (Visual Studio 2022 Build Tools). macOS uses **Apple clang** (Xcode Command Line Tools).
-  Setup: [SETUP-WINDOWS.md](SETUP-WINDOWS.md), [SETUP-MACOS.md](SETUP-MACOS.md).
+  Setup: [SETUP.md](SETUP.md).
 - **C++ owns every data structure and the game state stored in them.** GDScript does
   UI, input, animation and glue only, and asks C++ for data when it needs to draw.
 - **No STL containers** (`vector`, `map`, `unordered_map`, `set`, `queue`, `stack`,
@@ -124,11 +123,11 @@ complete a 30-design Pog album.
 
 - **Court:** a 7 × 13 grid. Defender lines on rows 3, 6 and 9, plus a center-column line.
 - **Roles:** the player picks **Attacker** (team of 3) or **Defender** (team of 4). AI controls everyone else.
-- **Movement:** one tick = 150 ms, and each character moves at most one tile per tick.
+- **Movement:** one tick = 150 ms. The player steps in 8 directions, one tile every 3 ticks (450 ms). AI attackers step every 3 to 4 ticks and AI defenders every 5 to 8 ticks.
 - **Attackers:** start on row 12, must reach row 0 and come back. An attacker pauses one tick when crossing a line (ice candy removes this pause for one match).
-- **Defenders:** stay on their line. Sharing or touching a tile with an attacker tags that attacker out.
-- **Defender AI:** slide toward the column of the nearest attacker.
-- **Attacker AI:** step forward if the next line tile is uncovered, otherwise sidestep.
+- **Defenders:** stay on their line. Sharing a tile with an attacker tags that attacker out, and the defender then cannot tag again for 2 seconds. When the player's attacker is tagged, control moves to the next one still in play.
+- **Defender AI:** slide toward the nearest attacker that is within one tile of the line. The center defender patrols its column when nobody is near.
+- **Attacker AI:** step forward if the next tile is uncovered, otherwise sidestep to the nearest opening, or wait if there is none.
 - **Win:** attackers win if any attacker completes the round trip. Defenders win if every attacker is tagged or the 90 s timer runs out.
 - **Pay:** ₱20 for a player win, first 3 wins per day only.
 
@@ -173,18 +172,18 @@ complete a 30-design Pog album.
 
 ## 10. Data structures (8, each with one job)
 
-| Structure | Owner | Used for |
-|---|---|---|
-| Array (fixed, 1D and 2D) | C | Patintero court grid, Bunot-Bunot board slots |
-| Vector | A | Playing bag, betting history, transaction history |
-| Hash Table (own hash function) | A | Store catalog, inventory (item → qty), Bunot-Bunot prize table |
-| Heap (priority queue) | A | Event scheduler ordered by trigger time |
-| Stack | B | Pogs pop–roll–restack, cart undo |
-| BST → AVL | B | Pog album keyed by design #. IDs arrive mostly sorted, which degrades a plain BST |
-| DLL (circular) | D | Store shelf browsing ◀ ▶ |
-| Deque | D | Sari-sari pila with singit |
+| Structure | Used for |
+|---|---|
+| Array (fixed, 1D and 2D) | Patintero court grid, Bunot-Bunot board slots |
+| Vector | Playing bag, betting history, transaction history |
+| Hash Table (own hash function) | Store catalog, inventory (item → qty), Bunot-Bunot prize table |
+| Heap (priority queue) | Event scheduler ordered by trigger time |
+| Stack | Pogs pop–roll–restack, cart undo |
+| BST → AVL | Pog album keyed by design #. IDs arrive mostly sorted, which degrades a plain BST |
+| DLL (circular) | Store shelf browsing ◀ ▶ |
+| Deque | Sari-sari pila with singit |
 
-The full team split is in [TEAM.md](TEAM.md).
+Operations and complexities are in [ADT.md](ADT.md).
 
 ## 11. Deliverables
 
@@ -198,7 +197,7 @@ The full team split is in [TEAM.md](TEAM.md).
 
 ## 12. Out of scope
 
-Agents and teammates must not add any of these:
+The following are deliberately excluded:
 
 - Multiplayer or online features
 - Graph or pathfinding, and Map or Set ADTs

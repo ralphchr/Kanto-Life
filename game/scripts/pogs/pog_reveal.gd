@@ -256,6 +256,8 @@ func show_card(pog_id: int, design_name: String, rarity_label: String,
 
 	_apply_card_data()
 	_start_sequence()
+	modulate.a = 0.0
+	create_tween().tween_property(self, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _apply_card_data() -> void:
@@ -276,7 +278,7 @@ func _apply_card_data() -> void:
 	else:
 		_badge_lbl.text = "x%d" % _dup_count
 		_badge_panel.add_theme_stylebox_override("panel", KantoTheme.box(KantoTheme.PAPER_DARK, 2, 4))
-		_hint_lbl.text = "Already in your album x%d  -  Click or press any key" % _dup_count
+		_hint_lbl.text = "Already in your album  -  Click or press any key"
 
 	var is_rare: bool = _rarity_index >= 2
 	_holo_overlay.visible = is_rare
@@ -346,6 +348,8 @@ func _process(delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if _dismissed:
+		if event is InputEventKey or event is InputEventMouseButton:
+			get_viewport().set_input_as_handled()  # still fading out
 		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
@@ -371,6 +375,9 @@ func _dismiss() -> void:
 	_dismissed = true
 	if _tw != null and _tw.is_valid():
 		_tw.kill()
+	var out: Tween = create_tween()
+	out.tween_property(self, "modulate:a", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await out.finished
 	finished.emit()
 
 

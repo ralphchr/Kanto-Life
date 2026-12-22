@@ -54,8 +54,10 @@ func begin(player: HubPlayer, npcs: Node) -> void:
 func end() -> void:
 	if _tween != null:
 		_tween.kill()
+	_lookout(false)
 	if _player != null and is_instance_valid(_player):
-		_player.global_position = Vector3(global_position.x, 0.0, minf(global_position.z + 0.8, 0.0))
+		if _is_seated:  # still walking over: they stop where they are
+			_player.global_position = Vector3(global_position.x, 0.0, minf(global_position.z + 0.8, 0.0))
 		_player.visible = true
 		_player.call("stop_walking")
 	queue_free()
@@ -68,7 +70,15 @@ func _sit() -> void:
 	_is_seated = true
 	SoundBank.play_sfx(&"cloth_rustle", self)
 	_set_state(&"look")
+	_lookout(true)
 	seated.emit()
+
+
+## While sitting, the street camera looks out over the roofs.
+func _lookout(on: bool) -> void:
+	var camera: StreetCamera = get_viewport().get_camera_3d() as StreetCamera
+	if camera != null:
+		camera.set_lookout(on)
 
 
 func _process(delta: float) -> void:

@@ -89,6 +89,18 @@ func _ready() -> void:
 		position = _waypoints[0]
 
 
+func set_available(on: bool) -> void:
+	visible = on and not (_sheltered_hidden or _at_home_hidden)
+	set_process(on)
+
+
+## The bubble lives on its own CanvasLayer, which does not hide with this node.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not visible and _bubble_root != null:
+		_bubble_show_timer = 0.0
+		SpeechBubble.hide_now(_bubble_root)
+
+
 func set_shelter(on: bool) -> void:
 	_sheltering = on
 	if on:
@@ -96,8 +108,9 @@ func set_shelter(on: bool) -> void:
 			return
 		_wait_timer = 0.0
 		_set_prop_visible(false)
+		_bubble_show_timer = 0.0
 		if _bubble_root != null:
-			_bubble_root.visible = false
+			SpeechBubble.show_bubble(_bubble_root, false)
 	else:
 		_sheltered_hidden = false
 		if not _at_home_hidden and not _heading_home:
@@ -155,14 +168,10 @@ func _process(delta: float) -> void:
 		if _heading_home:
 			_at_home_hidden = true
 			visible = false
-			if _bubble_root != null:
-				_bubble_root.visible = false
 			return
 		if _sheltering:
 			_sheltered_hidden = true
 			visible = false
-			if _bubble_root != null:
-				_bubble_root.visible = false
 			return
 		if _waypoints.size() > 1:
 			_wp_idx = (_wp_idx + 1) % _waypoints.size()
@@ -175,9 +184,8 @@ func _process(delta: float) -> void:
 	position += to_target.normalized() * _current_speed * delta
 	position = _clamp_pos(position, _bounds)
 	var anim: StringName = _walk_anim(to_target)
-	if _sprite.animation != anim:
-		_sprite.play(anim)
-	_sprite.speed_scale = HubPlayer.walk_scale(_current_speed)
+	HubPlayer.play_keeping_stride(_sprite, anim)
+	_sprite.speed_scale = HubPlayer.walk_scale(_current_speed) * HubTime.speed
 
 
 func _current_waypoint() -> Vector3:
@@ -217,6 +225,7 @@ func _play_idle(_delta: float) -> void:
 			if _sprite.animation != &"idle_down":
 				_sprite.play(&"idle_down")
 			_sprite.scale.y = 0.88
+			_sprite.position.y = _base_sprite_y * 0.88  # scaling is about the middle; keep the feet down
 			_set_prop_visible(false)
 		&"bounce":
 			if _sprite.animation != &"idle_down":
@@ -309,7 +318,7 @@ func _update_bubble(delta: float) -> void:
 	if _bubble_show_timer > 0.0:
 		_bubble_show_timer -= delta
 		if _bubble_show_timer <= 0.0:
-			_bubble_root.visible = false
+			SpeechBubble.show_bubble(_bubble_root, false)
 			return
 		SpeechBubble.position_bubble_over_world(_bubble_parts, get_viewport(), global_position + Vector3(0.0, 2.05, 0.0))
 		return

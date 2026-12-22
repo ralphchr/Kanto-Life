@@ -52,6 +52,7 @@ func _ready() -> void:
 	UiSettings.load_and_apply(false, get_tree())
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mouse_filter = Control.MOUSE_FILTER_IGNORE  # otherwise clicks never reach _unhandled_input to skip a card
 
 	var backdrop := ColorRect.new()
 	backdrop.color = BG_DARK

@@ -52,23 +52,27 @@ static func preset_look(id: StringName) -> CharacterLook:
 			i.sheet_path = CastSheets.path_for_id(&"ineng")
 			return i
 		&"tambay":
-			var tb: CharacterLook = CharacterLook.make(Color("b6784a"), Color("241814"), Color("f0e8d4"), Color("3a684a"), 3, true)
+			var tb: CharacterLook = CharacterLook.make(Color("c68a60"), Color("2a2326"), Color("f3ede2"), Color("3a684a"), 3, true)
 			tb.build = 2; tb.posture = 1; tb.face_style = 5; tb.outfit_style = 4
 			tb.shoe_style = 1; tb.accessory = &"towel"; tb.festive = &"tinsel"; tb.idle_quirk = 3
+			tb.sheet_path = CastSheets.path_for_id(&"tambay")
 			return tb
 		&"lola":
-			var l: CharacterLook = CharacterLook.make(Color("b8784a"), Color("c8c4bc"), Color("8a5aa8"), Color("5a4468"), 12, true)
+			var l: CharacterLook = CharacterLook.make(Color("c68a60"), Color("c8c4bc"), Color("8a5aa8"), Color("5a4468"), 12, true)
 			l.height_offset = -3; l.posture = 2; l.face_style = 4; l.outfit_style = 5
 			l.bottom_style = 2; l.shoe_style = 1; l.accessory = &"fan"; l.festive = &"scarf"
+			l.sheet_path = CastSheets.path_for_id(&"lola")
 			return l
 		&"tito":
-			var tt: CharacterLook = CharacterLook.make(Color("a86c44"), Color("1a1620"), Color("f0ead6"), Color("4a4a58"), 14, true)
+			var tt: CharacterLook = CharacterLook.make(Color("8f5a3a"), Color("2a2326"), Color("efe6d4"), Color("4a4a58"), 14, true)
 			tt.build = 3; tt.face_style = 6; tt.outfit_style = 6
 			tt.bottom_style = 1; tt.accessory = &"mug"; tt.festive = &"reindeer"
+			tt.sheet_path = CastSheets.path_for_id(&"tito")
 			return tt
 		&"vendor":
-			var v: CharacterLook = CharacterLook.make(Color("c68658"), Color("2a1c18"), Color("4a90b8"), Color("3a4858"), 13, true)
+			var v: CharacterLook = CharacterLook.make(Color("c68a60"), Color("3f2a22"), Color("5aa0c8"), Color("3f4d75"), 13, true)
 			v.outfit_style = 9; v.bottom_style = 1; v.shoe_style = 1; v.accessory = &"ice_candy"; v.festive = &"scarf"
+			v.sheet_path = CastSheets.path_for_id(&"vendor")
 			return v
 		&"customer_0":
 			var c0: CharacterLook = CharacterLook.make(Color("d69868"), Color("1e1612"), Color("f4ecd8"), Color("2f5a9a"), 4, false)
@@ -102,17 +106,36 @@ static func preset_look(id: StringName) -> CharacterLook:
 			kk.sheet_path = CastSheets.path_for_id(&"kite_kid")
 			return kk
 		&"aling_nena":
-			var an: CharacterLook = CharacterLook.make(Color("cfa074"), Color("2e201a"), Color("3aa6a0"), Color("5a4438"), 9, true)
+			var an: CharacterLook = CharacterLook.make(Color("e2a982"), Color("3f2a22"), Color("3aa6a0"), Color("5a4438"), 9, true)
 			an.outfit_style = 5; an.bottom_style = 2; an.shoe_style = 1; an.accessory = &"market_bag"; an.festive = &"sampaguita"; an.idle_quirk = 2
+			an.sheet_path = CastSheets.path_for_id(&"aling_nena")
 			return an
 		&"mang_tonyo":
-			var mt: CharacterLook = CharacterLook.make(Color("b6784c"), Color("1e1a18"), Color("3d6cb8"), Color("323846"), 14, true)
+			var mt: CharacterLook = CharacterLook.make(Color("c68a60"), Color("2a2326"), Color("3f6fc0"), Color("3a3e4c"), 14, true)
 			mt.build = 2; mt.face_style = 6; mt.outfit_style = 2; mt.bottom_style = 1; mt.shoe_style = 1; mt.accessory = &"towel"; mt.festive = &"scarf"
+			mt.sheet_path = CastSheets.path_for_id(&"mang_tonyo")
 			return mt
 		&"mom":
-			var mom: CharacterLook = CharacterLook.make(Color("d69a6e"), Color("221814"), Color("d86452"), Color("364660"), 11, true)
+			var mom: CharacterLook = CharacterLook.make(Color("e2a982"), Color("2a2326"), Color("2f8a5f"), Color("3a4660"), 11, true)
 			mom.build = 1; mom.face_style = 2; mom.outfit_style = 5; mom.bottom_style = 2; mom.shoe_style = 1; mom.festive = &"apron"
+			mom.sheet_path = CastSheets.path_for_id(&"mom")
 			return mom
+		&"crowd_0":
+			var cr0: CharacterLook = CharacterLook.make(Color("c68a60"), Color("c8c4bc"), Color("7a5296"), Color("4a3858"), 1, true)
+			cr0.sheet_path = CastSheets.path_for_id(&"crowd_0")
+			return cr0
+		&"crowd_1":
+			var cr1: CharacterLook = CharacterLook.make(Color("8f5a3a"), Color("2a2326"), Color("efe6d4"), Color("5a5a68"), 0, true)
+			cr1.sheet_path = CastSheets.path_for_id(&"crowd_1")
+			return cr1
+		&"crowd_2":
+			var cr2: CharacterLook = CharacterLook.make(Color("e2a982"), Color("3f2a22"), Color("e0a92e"), Color("7a2f3c"), 1, true)
+			cr2.sheet_path = CastSheets.path_for_id(&"crowd_2")
+			return cr2
+		&"crowd_3":
+			var cr3: CharacterLook = CharacterLook.make(Color("c68a60"), Color("2a2326"), Color("3f6fc0"), Color("2a3552"), 2, true)
+			cr3.sheet_path = CastSheets.path_for_id(&"crowd_3")
+			return cr3
 		_:
 			var p: CharacterLook = CharacterLook.make(Color("e8ae80"), Color("4e2e1a"), Color("d62839"), Color("466052"), 0, false)
 			p.outfit_style = 0; p.bottom_style = 3; p.accessory = &"backpack"

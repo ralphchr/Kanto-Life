@@ -5,15 +5,12 @@ It uses the real C++ rules with a new player wallet when run alone.
 The `seed` property controls the first board's reproducible shuffle.
 Build the GDExtension after changing C++.
 
-## Shared hub connection (Ralph)
+## Hub connection
 
-The hub can instantiate this controller as an overlay, call
-`set_game_state(gs)` before adding it to the tree, and connect `closed` to
-its normal activity-close handler. `progress_changed(summary)` supplies the
-same HUD summary as `KantoGameState.get_hud_summary()` after each successful draw.
-
-The controller does not edit the street menu. The store's Shop / Bunot-Bunot
-choice still needs the hub connection described in `docs/tasks/ralph.md`.
+The hub opens this controller as an overlay from the store's Shop / Bunot-Bunot
+choice. It calls `set_game_state(gs)` before adding it to the tree and listens to
+`closed`. `progress_changed(summary)` supplies the same HUD summary as
+`KantoGameState.get_hud_summary()` after each successful draw.
 
 ## Rules and ownership
 
@@ -23,9 +20,8 @@ choice still needs the hub connection described in `docs/tasks/ralph.md`.
   Closing and reopening a screen shares the same board. The board (paper
   order, drawn papers and legendary order) is saved and restored on load;
   saves from before this was added begin a fresh board.
-- Rewards use Ralph's shared `src/rules/pogs_loot.h` directly:
+- Rewards use the shared `src/rules/pogs_loot.h`:
   `roll_blind_pack` for three-pog packs and `roll_design` for rare prizes.
-  No temporary prize helpers are needed.
 - `src/bind/bunot_session.*`: converts the C++ results into display values.
 - `game/scripts/bunot/bunot_screen.gd`: input, animation order and screen refresh.
   The existing view and art are unchanged.

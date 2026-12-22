@@ -3,8 +3,9 @@ extends Control
 ## on cream and road backgrounds, plus a night-tinted row and silhouette toggle.
 
 const IDS: Array[StringName] = [
-	&"player", &"buboy", &"tisoy", &"ineng", &"tambay",
-	&"lola", &"tito", &"vendor",
+	&"player", &"buboy", &"tisoy", &"ineng", &"cg",
+	&"aling_nena", &"mom", &"lola", &"mang_tonyo", &"vendor", &"tambay", &"tito",
+	&"crowd_0", &"crowd_1", &"crowd_2", &"crowd_3",
 	&"customer_0", &"customer_1", &"customer_2", &"customer_3",
 	&"jogger", &"kite_kid",
 ]

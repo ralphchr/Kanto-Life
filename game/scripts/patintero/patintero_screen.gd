@@ -41,6 +41,7 @@ var _game_state: Object = null
 var _tap_dir: int = DIR_NONE
 var _my_rest_ticks: int = 0
 var _playing: bool = false
+var _asking_leave: bool = false
 var _last_timer_sec: int = -1
 var _step_samples: Array[AudioStream] = []
 var _step_rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -113,6 +114,13 @@ func _restore_active_overlay_focus() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _defender_overlay.visible:
+		_handle_defender_keys(event)
+		return
+	if _view.call("is_result_visible") and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_on_leave_pressed()
+		return
 	if not _playing:
 		return
 	var pressed_up: bool = event.is_action_pressed("move_up", false)
@@ -132,6 +140,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif pressed_right:
 			_tap_dir = DIR_RIGHT
 		get_viewport().set_input_as_handled()
+
+
+## Esc goes back; A / D move along the lines like the arrow keys already do.
+func _handle_defender_keys(event: InputEvent) -> void:
+	var step: int = 0
+	if event.is_action_pressed("ui_cancel"):
+		_on_defender_back()
+	elif event.is_action_pressed("move_left"):
+		step = -1
+	elif event.is_action_pressed("move_right"):
+		step = 1
+	else:
+		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if step != 0 and focused != null and focused.get_parent() == _defender_list:
+		var at: int = posmod(focused.get_index() + step, _defender_list.get_child_count())
+		(_defender_list.get_child(at) as Button).grab_focus()
+	get_viewport().set_input_as_handled()
 
 
 # ================================================================== session glue
@@ -202,7 +228,7 @@ func _start_match(is_attacker: bool, defender_index: int) -> void:
 	SoundBank.play_sfx(&"pat_whistle_start", self)
 
 	_playing = true
-	await get_tree().create_timer(START_TELEGRAPH_TIME).timeout
+	await get_tree().create_timer(START_TELEGRAPH_TIME, false).timeout
 	if is_inside_tree() and _playing and is_instance_valid(_tick_timer):
 		_tick_timer.start()
 
@@ -385,8 +411,8 @@ func _pause_for_tag() -> void:
 	if not is_instance_valid(_tick_timer) or _tick_timer.is_stopped():
 		return
 	_tick_timer.paused = true
-	await get_tree().create_timer(TAG_HIT_PAUSE_TIME).timeout
-	if is_inside_tree() and is_instance_valid(_tick_timer) and _playing:
+	await get_tree().create_timer(TAG_HIT_PAUSE_TIME, false).timeout
+	if is_inside_tree() and is_instance_valid(_tick_timer) and _playing and not _asking_leave:
 		_tick_timer.paused = false
 
 
@@ -416,7 +442,9 @@ func leave_immediately() -> void:
 func _on_leave_pressed() -> void:
 	if _playing:
 		_tick_timer.paused = true
+		_asking_leave = true
 		LeaveConfirm.ask(self, leave_immediately, func() -> void:
+			_asking_leave = false
 			if is_instance_valid(_tick_timer):
 				_tick_timer.paused = false)
 		return

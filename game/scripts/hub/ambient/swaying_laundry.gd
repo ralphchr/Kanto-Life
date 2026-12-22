@@ -10,7 +10,9 @@ const LINES: Array[Dictionary] = [
 var _pivots: Array[Node3D] = []
 var _phases: Array[float] = []
 var _raining: bool = false
-var _time: float = 0.0
+var _phase: float = 0.0
+var _freq: float = 1.8
+var _amp: float = 0.08
 
 
 func _ready() -> void:
@@ -40,9 +42,10 @@ func set_raining(on: bool) -> void:
 
 func _process(delta: float) -> void:
 	delta *= HubTime.speed
-	_time += delta
-	var freq: float = 4.2 if _raining else 1.8
-	var amp: float = 0.24 if _raining else 0.08
+	# The wind picks up and dies down over a moment; the swing's phase never jumps.
+	_freq = move_toward(_freq, 4.2 if _raining else 1.8, delta * 2.0)
+	_amp = move_toward(_amp, 0.24 if _raining else 0.08, delta * 0.15)
+	_phase += delta * _freq
 	for i: int in range(_pivots.size()):
-		_pivots[i].rotation.x = sin(_time * freq + _phases[i]) * amp
-		_pivots[i].rotation.z = cos(_time * freq * 0.7 + _phases[i]) * (amp * 0.35)
+		_pivots[i].rotation.x = sin(_phase + _phases[i]) * _amp
+		_pivots[i].rotation.z = cos(_phase * 0.7 + _phases[i]) * (_amp * 0.35)

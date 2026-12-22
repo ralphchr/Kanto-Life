@@ -40,7 +40,7 @@ bool npc_available(const std::string& id, int minute_of_day);
 bool any_activity_available(int minute_of_day);
 std::string npc_closed_hint(const std::string& spot_id, int minute_of_day);
 
-// Shared game state read and written by all activities (BRIEF §4–6, TEAM.md).
+// Shared game state read and written by all activities (docs/BRIEF.md sections 4 to 6).
 class GameState {
 public:
     GameState();

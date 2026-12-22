@@ -13,8 +13,8 @@ const STAGE_SIZE: Vector2 = Vector2(1280, 720)
 const ZOOM: int = 2
 const SLOT_COUNT: int = 30
 const SLOT_PX: Vector2 = Vector2(64, 64)
-const CARD_POS: Vector2 = Vector2(100, 228)
-const CARD_SIZE: Vector2 = Vector2(600, 440)
+const CARD_POS: Vector2 = Vector2(100, 184)
+const CARD_SIZE: Vector2 = Vector2(600, 520)
 
 const TEX_PANEL_CREAM: Texture2D = preload("res://ui/kanto_pvb_flow/draw_top_bar/panel_cream_9slice.png")
 const TEX_TICKET_GOLD: Texture2D = preload("res://ui/kanto_pvb_flow/draw_top_bar/ticket_gold_9slice.png")
@@ -82,6 +82,9 @@ var _prize_rect: TextureRect
 var _fx: Control
 var _ribbon: TextureRect
 var _busy: bool = false
+var _cursor: int = -1  # slip picked with the keyboard, -1 until a direction is pressed
+var _rays: TextureRect
+var _shown_pesos: int = -1
 
 
 func _ready() -> void:
@@ -116,13 +119,18 @@ func _ready() -> void:
 
 func set_pesos(n: int) -> void:
 	var amount_text: String = "%d" % n
-	_pesos_label.text = amount_text
+	if _shown_pesos >= 0 and n != _shown_pesos:
+		PanelAnim.count_up(_pesos_label, _shown_pesos, n)
+	else:
+		_pesos_label.text = amount_text
+	_shown_pesos = n
 	_layout_coins_panel(amount_text)
 
 
 ## entries: Array of {prize_id: StringName, name: String, remaining: int}
 func set_prize_list(entries: Array) -> void:
 	for child: Node in _prize_box.get_children():
+		_prize_box.remove_child(child)
 		child.queue_free()
 	for entry: Variant in entries:
 		var e: Dictionary = entry
@@ -150,7 +158,10 @@ func play_reveal(index: int, number: int, prize_id: StringName, prize_name: Stri
 	_dim.visible = true
 	_dim.modulate.a = 0.0
 	_card.visible = true
-	_card.scale = Vector2(0.6, 0.6)
+	var still: bool = PanelAnim.reduced_motion()
+	_card.scale = Vector2.ONE if still else Vector2(0.9, 0.9)
+	# Esc and Leave do nothing while the paper is being opened, so say so.
+	_top_leave_btn.modulate.a = 0.45
 	_card.modulate.a = 0.0
 	var open: Tween = create_tween().set_parallel(true)
 	open.tween_property(_dim, "modulate:a", 1.0, 0.25)
@@ -161,14 +172,18 @@ func play_reveal(index: int, number: int, prize_id: StringName, prize_name: Stri
 	_slip.scale = Vector2.ONE
 	_slip.position = from - _slip.size / 2.0
 	_sound(&"bunot_pick")
+	var tug: Tween = create_tween()  # the pull: the paper gives a little, then comes free
+	tug.tween_property(_slip, "position:y", _slip.position.y + 8.0, 0.08).set_ease(Tween.EASE_OUT)
+	tug.tween_property(_slip, "position:y", _slip.position.y - 20.0, 0.08).set_ease(Tween.EASE_IN)
+	await tug.finished
 	var fly: Tween = create_tween().set_parallel(true)
-	fly.tween_property(_slip, "position", _card_point(Vector2(300, 190)) - _slip.size / 2.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	fly.tween_property(_slip, "scale", Vector2(2, 2), 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	fly.tween_property(_slip, "position", _card_point(Vector2(300, 190)) - _slip.size / 2.0, 0.29).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	fly.tween_property(_slip, "scale", Vector2(2, 2), 0.29).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await fly.finished
 	_sound(&"bunot_unfold")
 	for f: int in range(1, frames.size()):
 		_slip.texture = frames[f]
-		await get_tree().create_timer(0.1).timeout
+		await get_tree().create_timer(0.1, false).timeout
 	_slip.texture = ART.paper_unfolded(number)
 	var pop: Tween = create_tween()
 	pop.tween_property(_slip, "scale", Vector2(2.25, 2.25), 0.08)
@@ -177,12 +192,12 @@ func play_reveal(index: int, number: int, prize_id: StringName, prize_name: Stri
 	_sound(&"bunot_drumroll")
 	var base_x: float = _slip.position.x
 	var shake: Tween = create_tween()
-	for _i: int in range(7):
+	for _i: int in range(0 if still else 7):
 		shake.tween_property(_slip, "position:x", base_x + 5.0, 0.04)
 		shake.tween_property(_slip, "position:x", base_x - 5.0, 0.04)
 	shake.tween_property(_slip, "position:x", base_x, 0.04)
 	await shake.finished
-	await get_tree().create_timer(0.25).timeout
+	await get_tree().create_timer(0.25, false).timeout
 	var slide: Tween = create_tween()
 	slide.tween_property(_slip, "position", _card_point(Vector2(160, 190)) - _slip.size / 2.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await slide.finished
@@ -194,6 +209,8 @@ func play_reveal(index: int, number: int, prize_id: StringName, prize_name: Stri
 		node.visible = true
 		fade.tween_property(node, "modulate:a", 1.0, 0.25)
 	await fade.finished
+	_top_leave_btn.modulate.a = 1.0
+	_again_btn.grab_focus()
 
 
 func show_new_board() -> void:
@@ -202,6 +219,8 @@ func show_new_board() -> void:
 	for i: int in range(SLOT_COUNT):
 		var slot: TextureButton = _slots[i]
 		slot.pivot_offset = SLOT_PX / 2.0
+		if PanelAnim.reduced_motion():
+			continue
 		slot.scale = Vector2.ZERO
 		var t: Tween = create_tween()
 		@warning_ignore("integer_division")
@@ -255,11 +274,53 @@ func demo_fill() -> void:
 	set_prize_list([
 		{"prize_id": &"nothing", "name": "Too bad!", "remaining": 10},
 		{"prize_id": &"candy", "name": "Candy", "remaining": 8},
-		{"prize_id": &"peso5", "name": "₱5", "remaining": 5},
+		{"prize_id": &"peso5", "name": "5 Pesos", "remaining": 5},
 		{"prize_id": &"blind_pack", "name": "Blind Pack", "remaining": 4},
 		{"prize_id": &"rare_pog", "name": "Rare Pog", "remaining": 2},
 		{"prize_id": &"legendary_pog", "name": "Legendary Pog", "remaining": 1}])
 	set_slots([])
+
+
+# ---------------------------------------------------------------- keyboard
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if event.is_action_pressed("ui_cancel"):
+		if not _busy or _again_btn.visible:
+			get_viewport().set_input_as_handled()
+			leave_pressed.emit()
+		return
+	if _busy:
+		return
+	var step := Vector2i.ZERO
+	var moves: Dictionary = {"left": Vector2i.LEFT, "right": Vector2i.RIGHT, "up": Vector2i.UP, "down": Vector2i.DOWN}
+	for move: String in moves:
+		if event.is_action_pressed("ui_" + move) or event.is_action_pressed("move_" + move):
+			step = moves[move]
+	if step != Vector2i.ZERO:
+		_move_cursor(step)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_accept") and _cursor >= 0:
+		_on_slot_pressed(_cursor)
+		get_viewport().set_input_as_handled()
+
+
+## Steps over the 6 x 5 grid, wrapping at the edges.
+func _move_cursor(step: Vector2i) -> void:
+	@warning_ignore("integer_division")
+	var cell := Vector2i(_cursor % ART.GRID_COLS, _cursor / ART.GRID_COLS)
+	cell = Vector2i.ZERO if _cursor < 0 else cell + step
+	_select_slot(posmod(cell.y, ART.GRID_ROWS) * ART.GRID_COLS + posmod(cell.x, ART.GRID_COLS))
+
+
+func _select_slot(index: int) -> void:
+	if _cursor >= 0 and not _slot_removed[_cursor]:
+		_slots[_cursor].texture_normal = ART.paper_folded(_variant_for(_cursor))
+	_cursor = index
+	if not _slot_removed[_cursor]:
+		_slots[_cursor].texture_normal = ART.paper_selected(_variant_for(_cursor))
+	_on_slot_hover(index, true)
 
 
 # ---------------------------------------------------------------- building
@@ -273,6 +334,7 @@ func _build_slots() -> void:
 		b.custom_minimum_size = SLOT_PX
 		b.position = Vector2(ART.slot_origin(i) * ZOOM)
 		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(_on_slot_pressed.bind(i))
 		b.mouse_entered.connect(_on_slot_hover.bind(i, true))
 		b.mouse_exited.connect(_on_slot_hover.bind(i, false))
@@ -404,7 +466,7 @@ func _build_top_button(
 	var btn: BaseButton = BaseButton.new()
 	btn.position = Vector2(box.position)
 	btn.size = Vector2(box.size)
-	btn.focus_mode = Control.FOCUS_ALL
+	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var bg: NinePatchRect = _make_nine_patch(tex_normal, Rect2i(Vector2i.ZERO, box.size))
@@ -536,29 +598,32 @@ func _build_reveal() -> void:
 	_band.add_child(_band_label)
 	_name_label = Label.new()
 	_name_label.theme_type_variation = &"Title"
-	_name_label.position = Vector2(0, 298)
-	_name_label.size = Vector2(CARD_SIZE.x, 44)
+	_name_label.position = Vector2(0, 316)
+	_name_label.size = Vector2(CARD_SIZE.x, 56)
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_card.add_child(_name_label)
 	_sub_label = Label.new()
 	_sub_label.theme_type_variation = &"Hint"
-	_sub_label.position = Vector2(0, 342)
+	_sub_label.position = Vector2(0, 390)
 	_sub_label.size = Vector2(CARD_SIZE.x, 30)
 	_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_card.add_child(_sub_label)
 	_again_btn = Button.new()
 	_again_btn.text = "Draw Again (₱5)"
-	_again_btn.position = Vector2(50, 380)
-	_again_btn.size = Vector2(240, 48)
+	_again_btn.position = Vector2(34, 438)
+	_again_btn.size = Vector2(258, 52)
 	_again_btn.pressed.connect(_on_again)
 	_card.add_child(_again_btn)
 	_leave_btn = Button.new()
 	_leave_btn.theme_type_variation = &"TealButton"
 	_leave_btn.text = "Leave"
-	_leave_btn.position = Vector2(310, 380)
-	_leave_btn.size = Vector2(240, 48)
+	_leave_btn.position = Vector2(308, 438)
+	_leave_btn.size = Vector2(258, 52)
 	_leave_btn.pressed.connect(func() -> void: leave_pressed.emit())
 	_card.add_child(_leave_btn)
+	_rays = _tex_rect(ART.prize_rays(), Vector2(220, 220))
+	_rays.visible = false
+	_overlay_stage.add_child(_rays)
 	_slip = _tex_rect(ART.paper_unfolded(1), Vector2(96, 96))
 	_slip.pivot_offset = Vector2(48, 48)
 	_slip.visible = false
@@ -615,6 +680,11 @@ func _show_prize(prize_id: StringName) -> void:
 	_prize_rect.scale = Vector2.ZERO
 	_prize_rect.rotation = 0.0
 	_prize_rect.visible = true
+	if prize_id != &"nothing":
+		_rays.position = at - _rays.size / 2.0
+		_rays.modulate.a = 0.0
+		_rays.visible = true
+		create_tween().tween_property(_rays, "modulate:a", 1.0, 0.2)
 	var pop: Tween = create_tween()
 	pop.tween_property(_prize_rect, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	match prize_id:
@@ -626,7 +696,7 @@ func _show_prize(prize_id: StringName) -> void:
 			pop.tween_property(_prize_rect, "rotation", 0.0, 0.06)
 		&"legendary_pog":
 			_sound(&"bunot_win_legendary")
-			_flash.modulate.a = 0.9
+			_flash.modulate.a = 0.0 if PanelAnim.reduced_motion() else 0.9
 			create_tween().tween_property(_flash, "modulate:a", 0.0, 0.5)
 			_play_strip(ART.glow_ring_frames(), at, 5, 8.0, 3)
 			_play_strip(ART.confetti_burst_frames(), at, 5, 10.0, 1)
@@ -639,7 +709,7 @@ func _show_prize(prize_id: StringName) -> void:
 			_sound(&"bunot_win_small")
 			_play_strip(ART.sparkle_burst_frames(), at, 4, 10.0, 1)
 	await pop.finished
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.5, false).timeout
 
 
 ## Plays frames centred on `at` at integer `zoom`, `loops` times, then frees itself. Not awaited.
@@ -661,6 +731,7 @@ func _end_reveal() -> void:
 	_card.visible = false
 	_slip.visible = false
 	_prize_rect.visible = false
+	_rays.visible = false
 	for child: Node in _fx.get_children():
 		child.queue_free()
 
@@ -720,7 +791,8 @@ func _on_slot_pressed(index: int) -> void:
 
 func _on_slot_hover(index: int, inside: bool) -> void:
 	_hide_hand()
-	if not inside or _busy or _slot_removed[index] or _hand == null:
+	# The keyboard keeps its hand over a drawn slip too, so the player can see where they are.
+	if not inside or _busy or _hand == null or (_slot_removed[index] and index != _cursor):
 		return
 	_hand.visible = true
 	var home: Vector2 = _slot_center(index) + Vector2(-16, 24)

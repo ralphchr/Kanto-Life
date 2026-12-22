@@ -354,23 +354,25 @@ func _build_resolution_selector() -> Array[Control]:
 	add_child(_res_right_btn)
 	PanelAnim.bind_press_feedback(_res_right_btn)
 	_focus_items.append(_res_right_btn)
+	for arrow: TextureButton in [_res_left_btn, _res_right_btn]:
+		arrow.gui_input.connect(_on_resolution_key.bind(arrow))
 
 	return [hdr, _res_left_btn, _res_val_lbl, _res_right_btn]
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+## Left / Right on an arrow button change the resolution. This runs from gui_input, before the
+## focus navigation that would otherwise jump to another control.
+func _on_resolution_key(event: InputEvent, button: TextureButton) -> void:
+	var delta: int = 0
+	if event.is_action_pressed("ui_left"):
+		delta = -1
+	elif event.is_action_pressed("ui_right"):
+		delta = 1
+	if delta == 0:
 		return
-	var owner: Control = get_viewport().gui_get_focus_owner()
-	if owner == _res_left_btn or owner == _res_right_btn:
-		if event.is_action_pressed("ui_left"):
-			sfx.emit(&"ui_click")
-			_cycle_resolution(-1)
-			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("ui_right"):
-			sfx.emit(&"ui_click")
-			_cycle_resolution(1)
-			get_viewport().set_input_as_handled()
+	button.accept_event()
+	sfx.emit(&"ui_click")
+	_cycle_resolution(delta)
 
 
 func _build_checkboxes() -> Array[Array]:
@@ -518,6 +520,7 @@ func _snap_final() -> void:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	_fx_tweens.clear()
+	_focus_highlight.modulate.a = 1.0
 	for ctrl: Control in _anim_nodes:
 		if not is_instance_valid(ctrl):
 			continue
@@ -546,6 +549,8 @@ func _play_open() -> void:
 	if is_instance_valid(_xmas_frame):
 		_xmas_frame.restart_fade_in(0.0 if reduced else OPEN_PAGE_TIME)
 	_open_tween = _new_tween(true)
+	_focus_highlight.modulate.a = 0.0  # it must not show before the row under it
+	_open_tween.tween_property(_focus_highlight, "modulate:a", 1.0, 0.15).set_delay(0.0 if reduced else WAVE_BASE_DELAY + WAVE_STEP)
 
 	if reduced:
 		for ctrl: Control in _anim_nodes:

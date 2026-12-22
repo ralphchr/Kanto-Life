@@ -139,7 +139,7 @@ var _challenge_banner: PogsChallengeBanner = null
 var _leave_match_btn: Button = null
 var _album_before: Dictionary = {}
 var _newest_unlocked_id: int = 0
-var _revealing: bool = false
+var _result_buttons: Array[Button] = []
 
 
 class _ConfettiLayer extends Control:
@@ -641,7 +641,7 @@ func _tray(title_text: String, accent: Color, card_x: int, label_file: String, t
 	tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.add_theme_font_override("font", KantoTheme.font_ui_semibold())
-	tip.add_theme_font_size_override("font_size", 24)
+	tip.add_theme_font_size_override("font_size", 26)
 	tip.add_theme_color_override("font_color", PVB_BLUE_SUB)
 	card.add_child(tip)
 	return [card, score, grid, name_lbl, tip]
@@ -1154,6 +1154,7 @@ func _build_result(parent: Control) -> void:
 	exit_btn.add_theme_font_size_override("font_size", 30)
 	row.add_child(again_btn)
 	row.add_child(exit_btn)
+	_result_buttons = [again_btn, exit_btn]
 
 
 # ---------------------------------------------------------------- helpers
@@ -1208,16 +1209,37 @@ func _clear(node: Node) -> void:
 		child.queue_free()
 
 
+## A pause that stops with the screen: a tween bound to this node, unlike a SceneTreeTimer.
+func _wait(seconds: float) -> void:
+	var pause: Tween = create_tween()
+	pause.tween_interval(seconds)
+	await pause.finished
+
+
+## Fades a screen in when it first appears, so phases never hard cut.
+func _set_shown(c: CanvasItem, on: bool) -> void:
+	if on and not c.visible:
+		c.modulate.a = 0.0
+		create_tween().tween_property(c, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	c.visible = on
+
+
+static func _pogs_word(count: int) -> String:
+	return "pog" if absi(count) == 1 else "pogs"
+
+
 ## Quick scale-in so presses and new panels feel responsive. Never blocks input.
 func _pop(c: Control) -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or PanelAnim.reduced_motion():
 		return
-	await get_tree().process_frame
-	if not is_instance_valid(c):
-		return
+	if c.has_meta(&"pop") and (c.get_meta(&"pop") as Tween).is_valid():
+		(c.get_meta(&"pop") as Tween).kill()
+	# shrink before the first frame is drawn, so it never shows full size and then jumps small
 	c.pivot_offset = c.size * 0.5
-	c.scale = Vector2(0.92, 0.92)
-	create_tween().tween_property(c, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	c.scale = Vector2(0.95, 0.95)
+	var tw: Tween = create_tween()
+	c.set_meta(&"pop", tw)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## A face-up pog with a rarity-colored border and a name tooltip.
@@ -1253,7 +1275,10 @@ func _fill_chips(box: Control, ids: PackedInt32Array, px: int) -> void:
 				var r: int = clampi(int(info.get("rarity_index", 0)), 0, 3)
 				art.texture = PogFaces.texture_for(id, r)
 				art.tooltip_text = "#%d %s (%s)" % [id, String(info.get("name", "")), String(info.get("rarity", ""))]
-				art.visible = true
+				if not art.visible:
+					art.visible = true
+					art.pivot_offset = art.size * 0.5
+					_pop(art)
 			else:
 				art.texture = null
 				art.visible = false
@@ -1286,14 +1311,14 @@ func _show_only_panel(active: Control) -> void:
 	for p: Control in [_stake_panel, _rps_panel, _slam_panel, _result_panel]:
 		p.visible = (p == active and not in_pre_match)
 	var show_stage: bool = (not in_pre_match and active != _result_panel)
-	_stack_head.visible = show_stage
-	_stage_frame.visible = show_stage
+	_set_shown(_stack_head, show_stage)
+	_set_shown(_stage_frame, show_stage)
 	if _viewport_frame != null:
-		_viewport_frame.visible = show_stage
+		_set_shown(_viewport_frame, show_stage)
 	if _tray_you_frame != null:
-		_tray_you_frame.visible = not in_pre_match
+		_set_shown(_tray_you_frame, not in_pre_match)
 	if _tray_opp_frame != null:
-		_tray_opp_frame.visible = not in_pre_match
+		_set_shown(_tray_opp_frame, not in_pre_match)
 	if _buboy_chip != null:
 		_buboy_chip.visible = (_phase == Phase.BATO_BATO_PIK or _phase == Phase.REVEAL or _phase == Phase.OPPONENT_TURN)
 	_hint_label.visible = (not in_pre_match and active != _result_panel)
@@ -1303,11 +1328,11 @@ func _show_only_panel(active: Control) -> void:
 	if not show_stage and _flip_counter_panel != null:
 		_flip_counter_panel.visible = false
 	if _rival_select != null:
-		_rival_select.visible = (_phase == Phase.RIVAL_SELECT)
+		_set_shown(_rival_select, _phase == Phase.RIVAL_SELECT)
 	if _challenge_ui != null:
-		_challenge_ui.visible = (_phase == Phase.STAKE or _phase == Phase.CHALLENGE_BANNER)
-	if _challenge_banner != null:
-		_challenge_banner.visible = (_phase == Phase.CHALLENGE_BANNER)
+		_set_shown(_challenge_ui, _phase == Phase.STAKE or _phase == Phase.CHALLENGE_BANNER)
+	if _challenge_banner != null and _phase == Phase.CHALLENGE_BANNER:
+		_challenge_banner.visible = true  # it hides itself once it has faded out
 	if _leave_match_btn != null:
 		_leave_match_btn.visible = (not in_pre_match and active != _result_panel)
 	if not in_pre_match and active != null:
@@ -1381,7 +1406,7 @@ func _animate_flip_counter(total_flips: int) -> void:
 	if total_flips <= 0:
 		_flip_counter_panel.visible = false
 		return
-	_flip_counter_panel.visible = true
+	_flip_counter_panel.visible = false  # appears with its first count
 	_flip_counter_tween = create_tween()
 	_flip_counter_tween.tween_interval(PogStage.DROP_TIME + 0.06)
 	for i: int in range(1, total_flips + 1):
@@ -1393,6 +1418,7 @@ func _animate_flip_counter(total_flips: int) -> void:
 func _set_flip_counter_step(n: int) -> void:
 	if _flip_counter_panel == null or not is_instance_valid(_flip_counter_panel):
 		return
+	_flip_counter_panel.visible = true
 	var is_combo: bool = n >= 3
 	_flip_counter_label.text = ("x%d FLIPS!" % n) if is_combo else ("x%d" % n)
 	_flip_counter_label.add_theme_color_override("font_color", KantoTheme.GOLD if is_combo else KantoTheme.CREAM)
@@ -1487,12 +1513,12 @@ func _enter_stake_phase() -> void:
 	var p_bag: int = int(info.get("player_bag_count", 0))
 	var o_bag: int = int(info.get("opponent_bag_count", 0))
 	if _you_bag_lbl != null:
-		_you_bag_lbl.text = "Bag: %d pog(s)" % p_bag
+		_you_bag_lbl.text = "Bag: %d %s" % [p_bag, _pogs_word(p_bag)]
 	if _opp_bag_lbl != null:
-		_opp_bag_lbl.text = "Bag: %d pog(s)" % o_bag
+		_opp_bag_lbl.text = "Bag: %d %s" % [o_bag, _pogs_word(o_bag)]
 	if _vs_accept_lbl != null:
 		_vs_accept_lbl.text = "Bets: %d - %d" % [lo, hi]
-	_bag_label.text = "Your bag: %d pog(s)   |   %s's bag: %d" % [p_bag, _opp_name(), o_bag]
+	_bag_label.text = "Your bag: %d %s   |   %s's bag: %d" % [p_bag, _pogs_word(p_bag), _opp_name(), o_bag]
 	for i: int in range(_opp_pills.size()):
 		var active: bool = i == _opponent_index
 		_opp_pills[i].add_theme_stylebox_override("normal", KantoTheme.box(KantoTheme.ORANGE if active else KantoTheme.PAPER, 3, 6))
@@ -1605,7 +1631,6 @@ func _on_confirm_stake_pressed() -> void:
 
 func _snapshot_album_before() -> void:
 	_album_before.clear()
-	_newest_unlocked_id = 0
 	if _game_state == null or not ClassDB.class_exists(&"PogsAlbumView"):
 		return
 	var av: Object = ClassDB.instantiate(&"PogsAlbumView")
@@ -1788,6 +1813,13 @@ func _calc_power_accuracy(n: float) -> float:
 	return clampf(pow(maxf(0.0, 1.0 - (dist - half_w) * 2.6), 1.6), 0.0, 1.0)
 
 
+func _set_slam_enabled(on: bool) -> void:
+	_slam_button.disabled = not on
+	_slam_button.modulate.a = 1.0 if on else 0.45
+	if not on:
+		_slam_button.release_focus()
+
+
 func _enter_player_aim() -> void:
 	_phase = Phase.PLAYER_AIM
 	_phase_enter_frame = Engine.get_process_frames()
@@ -1800,7 +1832,8 @@ func _enter_player_aim() -> void:
 	_aim_row.modulate.a = 1.0
 	_power_row.modulate.a = 0.45
 	_power_needle.visible = false
-	_slam_button.disabled = false
+	_set_slam_enabled(true)
+	_flip_counter_panel.visible = false
 	_set_slam_btn_textures("btn_lock_aim")
 	_show_only_panel(_slam_panel)
 	_layout_bars()
@@ -1913,6 +1946,7 @@ func _on_slam_button_pressed() -> void:
 	elif _phase == Phase.PLAYER_POWER:
 		_sound(&"pogs_power_lock")
 		_stage.hide_aim_guide()
+		_set_slam_enabled(false)  # also drops focus, so Space reaches the fast-forward
 		var power_acc: float = _calc_power_accuracy(_norm(_power_t))
 		_phase = Phase.FLIP_ANIM
 		var stack_before: PackedInt32Array = _session.call("get_stack_ids")
@@ -1928,15 +1962,14 @@ func _enter_opponent_turn() -> void:
 	_aim_row.modulate.a = 0.45
 	_power_row.modulate.a = 0.45
 	_power_needle.visible = false
-	_slam_button.disabled = true
+	_set_slam_enabled(false)
+	_flip_counter_panel.visible = false
 	_buboy_dots = 3
 	_buboy_dot_timer = 0.0
 	_set_opp_status("%s is aiming..." % _opp_name())
 	_show_only_panel(_slam_panel)
 	_layout_bars()
-	await get_tree().create_timer(OPPONENT_AIM_DELAY).timeout
-	if not is_inside_tree():
-		return
+	await _wait(OPPONENT_AIM_DELAY)
 	var stack_before: PackedInt32Array = _session.call("get_stack_ids")
 	var out: Dictionary = _session.call("opponent_slam")
 	var opp_aim: float = float(out.get("aim", 0.5))
@@ -1954,7 +1987,7 @@ func _play_flip_animation(stack_before: PackedInt32Array, outcome: Dictionary,
 	var actor: String = "You" if was_player else _opp_name()
 	var is_over: bool = bool(outcome.get("is_over", false))
 	var is_winning_slam: bool = is_over and int(outcome.get("player_won_count", 0)) > int(outcome.get("opponent_won_count", 0))
-	_hint_label.text = "%s flipped %d pog(s)!" % [actor, flipped.size()]
+	_hint_label.text = "%s slammed!" % actor  # the count is only told once the pogs have landed
 	_animate_flip_counter(flipped.size())
 	_stage.play_slam(stack_before, flipped, aim_acc, power_acc, slammer_kind, was_player, _session, is_winning_slam)
 	await _stage.outcome_finished
@@ -1966,12 +1999,10 @@ func _play_flip_animation(stack_before: PackedInt32Array, outcome: Dictionary,
 	if not is_over:
 		var next_turn_text: String = "Your turn!" if next_is_player else ("%s's turn!" % _opp_name())
 		if flipped.size() > 0:
-			_hint_label.text = "%s flipped %d pog(s)! %s" % [actor, flipped.size(), next_turn_text]
+			_hint_label.text = "%s flipped %d %s! %s" % [actor, flipped.size(), _pogs_word(flipped.size()), next_turn_text]
 		else:
 			_hint_label.text = "No flips! %s" % next_turn_text
-	await get_tree().create_timer(POST_SLAM_BEAT).timeout
-	if not is_inside_tree():
-		return
+	await _wait(POST_SLAM_BEAT)
 	if is_over:
 		_enter_result_phase()
 	elif next_is_player:
@@ -1987,40 +2018,34 @@ func _enter_result_phase() -> void:
 	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
 	var net: int = p_won.size() - _stake_n  # each side put in _stake_n pogs
 	_show_result_view(p_won, o_won, net)
-	if not p_won.is_empty():
-		_play_won_reveals(p_won)
+	_finish_result(p_won)
+
+
+## The result buttons stay off until the reveals are over, then take focus for keyboard players.
+func _finish_result(p_won: PackedInt32Array) -> void:
+	for b: Button in _result_buttons:
+		b.disabled = true
+	if p_won.is_empty():
+		await _wait(0.4)  # so a held-over fast-forward press does not restart the match
+	else:
+		await _play_won_reveals(p_won)
+	for b: Button in _result_buttons:
+		b.disabled = false
+	_result_buttons[0].grab_focus()
 
 
 func _play_won_reveals(p_won: PackedInt32Array) -> void:
-	if _revealing or not is_inside_tree():
-		return
-	_revealing = true
-	await get_tree().create_timer(REVEAL_START_DELAY).timeout
-	if not is_inside_tree():
-		_revealing = false
-		return
+	await _wait(REVEAL_START_DELAY)
 
-	var seen_new: Dictionary = {}
 	var any_new: bool = false
 	for id_val: int in p_won:
-		var was_had: bool = bool(_album_before.get(id_val, true))
-		if not was_had and not seen_new.has(id_val):
-			seen_new[id_val] = true
+		if not bool(_album_before.get(id_val, true)):
 			_album_before[id_val] = true
 			_newest_unlocked_id = id_val
 			any_new = true
 			await _run_one_reveal(id_val, true, 1)
-			if not is_inside_tree():
-				_revealing = false
-				return
-	if not any_new and not p_won.is_empty():
-		var first_id: int = p_won[0]
-		var cnt: int = 0
-		for id_val: int in p_won:
-			if id_val == first_id:
-				cnt += 1
-		await _run_one_reveal(first_id, false, maxi(2, cnt + 1))
-	_revealing = false
+	if not any_new:
+		await _run_one_reveal(p_won[0], false, p_won.count(p_won[0]))
 
 
 func _run_one_reveal(pog_id: int, is_new: bool, dup_count: int) -> void:
@@ -2069,8 +2094,8 @@ func _show_result_view(p_won: PackedInt32Array, o_won: PackedInt32Array, net: in
 	_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_banner.add_theme_stylebox_override("panel", KantoTheme.box(fill, 3, 8))
 	_banner_label.text = word
-	_net_label.text = "Net: %s%d pog(s)   (you won %d, %s won %d)" % [
-		"+" if net > 0 else "", net, p_won.size(), _opp_name(), o_won.size()]
+	_net_label.text = "Net: %s%d %s   (you won %d, %s won %d)" % [
+		"+" if net > 0 else "", net, _pogs_word(net), p_won.size(), _opp_name(), o_won.size()]
 	_fill_chips(_result_row, p_won, 64)
 	_hint_label.text = "Match complete."
 	_show_only_panel(_result_panel)
@@ -2154,7 +2179,8 @@ func is_round_in_progress() -> bool:
 
 func request_leave() -> void:
 	if is_round_in_progress():
-		LeaveConfirm.ask(self, leave_immediately)
+		process_mode = Node.PROCESS_MODE_DISABLED  # the match waits while the question is up
+		LeaveConfirm.ask(self, leave_immediately, func() -> void: process_mode = Node.PROCESS_MODE_INHERIT)
 	else:
 		leave_immediately()
 
@@ -2176,7 +2202,8 @@ func leave_immediately() -> void:
 		_sfx_player.stop()
 	if _session != null and _session.has_method("abandon_match"):
 		_session.call("abandon_match")
-	match_finished.emit({"slam_count": 0, "abandoned": true, "newest_id": 0})
+	process_mode = Node.PROCESS_MODE_INHERIT
+	match_finished.emit({"slam_count": 0, "abandoned": true, "newest_id": _newest_unlocked_id})
 
 
 func _on_exit_pressed() -> void:

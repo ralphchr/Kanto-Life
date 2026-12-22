@@ -80,6 +80,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	delta *= HubTime.speed
 	_time += delta
+	if act == Act.HOP:
+		_sprite.speed_scale = HubPlayer.walk_scale(WALK_SPEED) * HubTime.speed
 	match act:
 		Act.HOP:
 			var before: Vector3 = position

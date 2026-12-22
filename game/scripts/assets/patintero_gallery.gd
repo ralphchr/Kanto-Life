@@ -95,7 +95,7 @@ func _build_court() -> void:
 
 func _build_sprites() -> void:
 	for team: StringName in [&"attacker", &"defender"]:
-		var flow: HFlowContainer = _section("%s: character_frames(team, 0..%d), 24x24, shown 2x" % [String(team).to_upper(), Art.variation_count(team) - 1])
+		var flow: HFlowContainer = _section("%s: character_frames(team, 0..%d), 24x43, shown 3x" % [String(team).to_upper(), Art.variation_count(team) - 1])
 		var frames: SpriteFrames = Art.character_frames(team, 0)
 		for dir: StringName in Art.DIRS:
 			for kind: String in ["idle", "walk", "crossing"]:
