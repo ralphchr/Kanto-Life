@@ -6,7 +6,7 @@ extends SubViewportContainer
 
 signal outcome_finished
 
-enum Landing { FACE_DOWN, FACE_UP, EDGE, KNOCKED_AWAY }
+enum Landing { STAYED, FLIPPED, EDGE, KNOCKED_AWAY }
 
 const POG_RADIUS: float = 0.20
 const POG_HEIGHT: float = 0.20 * 0.18  # 0.18 x radius so the stack reads clearly
@@ -282,10 +282,10 @@ func play_slam(stack_before: PackedInt32Array, flipped_ids: PackedInt32Array,
 	for i: int in range(total_pogs):
 		var pog: Node3D = _pogs_root.get_child(i) as Node3D
 		var land_kind: int = landings[i]
-		var arc: float = 0.10 if land_kind == Landing.FACE_DOWN else (0.16 if land_kind == Landing.KNOCKED_AWAY else 0.56)
+		var arc: float = 0.10 if land_kind == Landing.STAYED else (0.16 if land_kind == Landing.KNOCKED_AWAY else 0.56)
 		var delay: float = impact_at + (STAGGER_TIME * float(i) / float(maxi(1, total_pogs)))
 		var flight: float = FLIGHT_TIME
-		if land_kind == Landing.FACE_DOWN:
+		if land_kind == Landing.STAYED:
 			# survivors hop together and drop only after the flipped pogs have left, so none pass through each other
 			delay = impact_at + STAGGER_TIME
 			flight = FLIGHT_TIME - STAGGER_TIME
@@ -300,7 +300,7 @@ func _on_flight_finished(landings: Array[int], by_player: bool) -> void:
 	_slammer.visible = false
 	var won_nodes: Array[Node3D] = []
 	for i: int in range(landings.size()):
-		if landings[i] != Landing.FACE_DOWN:
+		if landings[i] != Landing.STAYED:
 			won_nodes.append(_pogs_root.get_child(i) as Node3D)
 
 	if won_nodes.is_empty():
@@ -339,19 +339,19 @@ func _assign_landings(stack_before: PackedInt32Array, flipped_ids: PackedInt32Ar
 			remaining_flipped.remove_at(found_idx)
 			var roll: float = rng.randf()
 			if roll < 0.70:
-				out.append(Landing.FACE_UP)
+				out.append(Landing.FLIPPED)
 			elif roll < 0.80:
 				out.append(Landing.EDGE)
 			else:
 				out.append(Landing.KNOCKED_AWAY)
 		else:
-			out.append(Landing.FACE_DOWN)
+			out.append(Landing.STAYED)
 	return out
 
 
 func _plan_landings(landings: Array[int]) -> Array[Transform3D]:
 	var ends: Array[Transform3D] = []
-	var survivors: int = landings.count(Landing.FACE_DOWN)
+	var survivors: int = landings.count(Landing.STAYED)
 	var scattered: int = maxi(1, landings.size() - survivors)
 	var angle: float = rng.randf() * TAU
 	var side: float = PI * float(rng.randi_range(0, 1))
@@ -359,16 +359,16 @@ func _plan_landings(landings: Array[int]) -> Array[Transform3D]:
 	for i: int in range(landings.size()):
 		var from: Transform3D = (_pogs_root.get_child(i) as Node3D).transform
 		var ground: float = POG_HEIGHT * 0.5 + float(i) * 0.001
-		# flipped pogs finish face up with their picture upright to the camera
-		var face_up: Basis = Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)) * Basis(Vector3.RIGHT, PI)
+		# flipped pogs finish turned over, plain back up
+		var turned: Basis = Basis(Vector3.UP, rng.randf_range(-0.3, 0.3)) * Basis(Vector3.RIGHT, PI)
 		match landings[i]:
-			Landing.FACE_DOWN:
+			Landing.STAYED:
 				survivors -= 1
 				ends.append(Transform3D(from.basis, Vector3(0.0, _level_height(survivors), 0.0)))
-			Landing.FACE_UP:
+			Landing.FLIPPED:
 				angle += TAU / float(scattered)
 				var spot: Vector3 = _spot(angle, NEAR_RING)
-				ends.append(Transform3D(face_up, spot + Vector3.UP * ground))
+				ends.append(Transform3D(turned, spot + Vector3.UP * ground))
 			Landing.EDGE:
 				angle += TAU / float(scattered)
 				var spot: Vector3 = _spot(angle, NEAR_RING)
@@ -379,7 +379,7 @@ func _plan_landings(landings: Array[int]) -> Array[Transform3D]:
 			Landing.KNOCKED_AWAY:
 				side += PI
 				var spot: Vector3 = _spot(side + rng.randf_range(-FAR_SPREAD, FAR_SPREAD), FAR_RING)
-				ends.append(Transform3D(face_up, spot + Vector3.UP * ground))
+				ends.append(Transform3D(turned, spot + Vector3.UP * ground))
 	return ends
 
 

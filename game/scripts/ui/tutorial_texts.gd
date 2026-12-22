@@ -7,7 +7,7 @@ const GAMES: Dictionary = {
 	&"pogs": {
 		"name": "Pogs",
 		"steps": [
-			["The goal", "You and your rival each put the same number of Pogs in one face-down stack. Slam the stack, and every Pog that flips over is yours."],
+			["The goal", "You and your rival each put the same number of Pogs in one stack, picture side up. Slam the stack, and every Pog that flips over is yours."],
 			["Pick a rival and a bet", "Pick a rival, then how many Pogs to bet. Crossed-out numbers are bets your rival will not take. Press Enter or click CHALLENGE! to start."],
 			["Who slams first?", "Play Bato-bato-pik. Press 1 for Rock, 2 for Scissors or 3 for Paper, or click a hand. The winner slams first, and a tie is played again."],
 			["Slam!", "Press Space, E or click once to lock the aim cursor in the green zone. Press again to stop the power needle in the gold sweet spot. Then your rival slams, and you take turns."],

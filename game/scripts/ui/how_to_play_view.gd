@@ -75,7 +75,7 @@ func _ready() -> void:
 	_add_tex("chip_legendary.png", 1469, 728)
 
 	_make_label("Pogs", 993, 333, 120, 38, f_bold, 32, COL_INK)
-	_make_desc("Place a bet, play rock-paper-scissors, and slam. Face-up pogs are yours.", 993, 374, 520, 68, f_atk)
+	_make_desc("Place a bet, play rock-paper-scissors, and slam. Flipped pogs are yours.", 993, 374, 520, 68, f_atk)
 
 	_make_label("Patintero", 993, 459, 200, 38, f_bold, 32, COL_INK)
 	_make_desc("Cross the court and get back without getting tagged.", 993, 500, 489, 68, f_atk)

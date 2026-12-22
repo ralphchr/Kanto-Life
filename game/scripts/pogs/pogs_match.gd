@@ -444,7 +444,7 @@ func _build_ui() -> void:
 	root.add_child(stack_chip)
 	stack_chip.add_child(_img("icon_stack_pog.png", Vector2(17, 5)))
 	_stack_label = Label.new()
-	_stack_label.text = "6 face-down"
+	_stack_label.text = "6 in stack"
 	_stack_label.position = Vector2(67, 11)
 	_stack_label.size = Vector2(190, 34)
 	_stack_label.add_theme_font_override("font", KantoTheme.font_ui())
@@ -2233,7 +2233,7 @@ func _refresh_stack_display() -> void:
 	var summary: Dictionary = _session.call("get_match_summary")
 	var p_won: PackedInt32Array = summary.get("player_won", PackedInt32Array())
 	var o_won: PackedInt32Array = summary.get("opponent_won", PackedInt32Array())
-	_stack_label.text = "%d face-down" % stack_ids.size()
+	_stack_label.text = "%d in stack" % stack_ids.size()
 	if _phase != Phase.FLIP_ANIM:
 		_stage.show_stack(stack_ids, _session)
 	_tray_you_label.text = str(p_won.size())
