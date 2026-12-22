@@ -30,7 +30,7 @@ const SPECS: Array[Dictionary] = [
 	},
 	{
 		"adt": "stack", "title": "Restacking the pogs after a slam",
-		"trigger": "When you slam the pile in a Pogs match (press Enter or click once to lock aim and again to lock power), every pog is popped off the top, rolled for a flip, and the face-down ones are put back in the same order.",
+		"trigger": "When you slam the pile in a Pogs match (press Enter or click once to lock aim and again to lock power), every pog is popped off the top, rolled for a flip, and the ones that did not flip are put back in the same order.",
 		"file": "src/rules/pogs_rules.cpp", "anchor": "Stack<int> survivors_reversed;", "count": 24,
 		"focus": ["state.stack.pop()", "survivors_reversed.push", "survivors_reversed.pop()", "state.stack.push"],
 		"why": "A pile of pogs is last in, first out: you can only touch the top one, so a Stack is the natural fit. Popping the whole pile puts the survivors in reverse order, so a second Stack flips them back when they are pushed onto the pile again.",

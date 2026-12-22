@@ -18,7 +18,7 @@ Dynamic-array LIFO stack (`new[]` / `delete[]`, doubles capacity on overflow).
 | `clear()` | `O(1)` | Resets `size_` to `0` |
 
 **Where used:**
-- **Pogs pop–roll–restack (`src/rules/pogs_rules.cpp`):** Every pog is popped top-down (`depth = 0, 1, ...`), rolled against `flip_probability`, and face-down survivors are pushed onto a temporary `Stack<int>` and popped back onto the main stack so their original top-to-bottom order is preserved.
+- **Pogs pop–roll–restack (`src/rules/pogs_rules.cpp`):** Every pog is popped top-down (`depth = 0, 1, ...`), rolled against `flip_probability`, and unflipped survivors are pushed onto a temporary `Stack<int>` and popped back onto the main stack so their original top-to-bottom order is preserved.
 - **Store cart undo (Member D):** Pops the last item added to the cart.
 
 ---

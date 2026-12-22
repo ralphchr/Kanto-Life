@@ -97,14 +97,14 @@ complete a 30-design Pog album.
 
 1. **Stake:** the player picks n (pogs per side). The opponent accepts or refuses based on its stake range, with a refusal line.
 2. **Bato-bato-pik** decides who slams first. A tie replays.
-3. **Stack:** both sides' pogs are shuffled (Fisher-Yates, seeded RNG) into one face-down stack of 2n.
+3. **Stack:** both sides' pogs are shuffled (Fisher-Yates, seeded RNG) into one stack of 2n, picture side up.
 4. **Slam:** two presses. First a drifting target locks `aim_accuracy` (0..1). Then a swinging power meter locks `power_accuracy` (0..1).
-5. **Outcome:** each pog ends "not face-down" with
+5. **Outcome:** each pog flips over with
    `p = clamp(base_p + aim·power·skill_weight + slammer_bonus + top_bonus(depth), min_p, max_p)`.
    - Defaults: `base_p 0.10`, `skill_weight 0.45`, `min_p 0.05`, `max_p 0.85`, `top_bonus 0.15` fading to 0 over `top_bonus_depth 3`.
    - `slammer_bonus = bigat·0.10 − gilid·0.05`.
    - Sweet-spot width = `0.20 · (1 + gilid·0.60 − bigat·0.40)`, clamped to 0.01–1.0.
-6. **Pop–roll–restack:** pop every pog top-down (pop order = depth), roll it, and send each winner to the slammer. The face-down survivors are pushed back in their original order.
+6. **Pop–roll–restack:** pop every pog top-down (pop order = depth), roll it, and send each winner to the slammer. The unflipped survivors are pushed back in their original order.
 7. The match ends when the stack is empty. Each side keeps what it won.
 
 - **Opponents** (collections persist and are saved):

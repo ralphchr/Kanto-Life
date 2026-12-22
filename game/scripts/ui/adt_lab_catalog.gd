@@ -30,7 +30,7 @@ const ENTRIES: Array[Dictionary] = [
 	{
 		"adt": "stack",
 		"title": "Restacking the pogs after a slam",
-		"trigger": "When you slam the pile in a Pogs match (press Enter or click once to lock aim and again to lock power), every pog is popped off the top, rolled for a flip, and the face-down ones are put back in the same order.",
+		"trigger": "When you slam the pile in a Pogs match (press Enter or click once to lock aim and again to lock power), every pog is popped off the top, rolled for a flip, and the ones that did not flip are put back in the same order.",
 		"file": "src/rules/pogs_rules.cpp",
 		"first_line": 142,
 		"last_line": 165,
