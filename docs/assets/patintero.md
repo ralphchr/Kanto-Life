@@ -9,6 +9,11 @@ review screen `game/scenes/assets/patintero_gallery.tscn`. No game rules live he
 - Lines: `line_rows` are full-width chalk lines; `center_col` gets a vertical line from the first to the last line row (T pieces at the ends, cross in the middle).
 - In the view, the court is scaled 1.25x to 1.5x depending on window height. Player sprites (24x24) are placed so the team ring sits on the tile (`_cell_pos`: col*32+16, row*32+11).
 
+## Court players
+- Sheets in `game/characters/patintero/`: `blue_01..14` (runners), `red_01..14` (guards), 40x52 frames, feet on the bottom row, drawn 1 sprite pixel per court unit. `ring_blue/ring_red` sit under the feet; `dust.png` is 4 frames of 16x8.
+- `patintero_frames.gd` cuts the sheets; `patintero_animator.gd` picks the move (runner: ready, sprint, skid; guard: guard, shuffle, tag) from what the sprite does on screen. A guard's direction is where they look. The lunge never decides a tag.
+- The screen's intro chips and role cards still use the older `character_frames` art below.
+
 ## PatinteroArt (static, all deterministic)
 - `tile_names()`, `tile(kind, on_road=false) -> ImageTexture` 32x32. Kinds: road_a/b/c, line_h, line_v, corner_tl/tr/bl/br, t_up/t_down/t_left/t_right, cross, start_zone, end_zone, curb_l, curb_r (overlay), detail_pebbles, detail_cap, detail_dust (overlays).
 - `court_texture(cols, rows, line_rows: Array, center_col) -> ImageTexture` (cols*32 x rows*32). `backdrop_tile() -> ImageTexture` 32x32 tileable.

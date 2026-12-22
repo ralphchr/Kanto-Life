@@ -27,6 +27,14 @@ const DIR_DOWN_LEFT: int = 7
 const DIR_DOWN_RIGHT: int = 8
 const FRAME_PAD: int = 6
 
+const CAST_DIR := "res://characters/patintero/"
+## Which kid's sheet each player wears. Picture only; no kid is on both teams.
+const CAST_NUMBERS: Dictionary = {&"attacker": ["05", "06", "12"], &"defender": ["07", "13", "01", "08"]}
+const YOU_NUMBER: String = "10"
+const FEET_Y: float = 11.0  # feet below the sprite node, court units (one court unit is one sprite pixel)
+const TAG_REACH: float = 20.0  # court units, about 60 screen px
+const TAG_WAIT: float = 0.8  # one lunge per guard at most this often
+
 const COL_CHALK: Color = Color("#f3efe4")
 const COL_SUB: Color = Color("#c9c3b3")
 const COL_MUTED: Color = Color("#a9b0bb")
@@ -191,6 +199,7 @@ func _load_assets() -> void:
 
 
 func _process(delta: float) -> void:
+	_animate_players(delta)
 	if _you_tag != null and _you_tag.visible:
 		_update_you_tag_pos()
 		if _you_timer > 0.0:
@@ -385,22 +394,15 @@ func preview_move(dir: int) -> void:
 	_play(_my_id, facing, &"walk")
 
 
-func place_player(id: int, team: StringName, col: int, row: int, facing: StringName, state: StringName) -> void:
+func place_player(id: int, team: StringName, col: int, row: int, _facing: StringName, state: StringName) -> void:
 	var spr: AnimatedSprite2D = _sprites.get(id)
 	var target: Vector2 = _cell_pos(col, row)
 	if spr == null:
 		spr = AnimatedSprite2D.new()
-		var variation: int = id % Art.variation_count(team)
-		spr.sprite_frames = Art.character_frames(team, variation)
 		spr.set_meta(&"team", team)
 		spr.position = target
-		spr.scale = Vector2.ONE
-		spr.offset = Vector2(0.0, -9.0)
-		var shadow := Sprite2D.new()
-		shadow.texture = Art.contact_shadow()
-		shadow.position = Vector2(2.0, 10.0)  # falls away from the top-left light
-		shadow.show_behind_parent = true
-		spr.add_child(shadow)
+		spr.centered = false
+		spr.offset = Vector2(-21.0, FEET_Y - PatinteroFrames.FH)
 		_players.add_child(spr)
 		_sprites[id] = spr
 	elif spr.get_meta(&"tile_target", target) != target:
@@ -409,17 +411,10 @@ func place_player(id: int, team: StringName, col: int, row: int, facing: StringN
 		var tween: Tween = create_tween()
 		tween.tween_property(spr, "position", target, MOVE_TIME)
 		tween.tween_interval(SETTLE_TIME)
-		tween.tween_callback(_settle.bind(id))
 		_tweens[id] = tween
 	spr.set_meta(&"tile_target", target)
 	spr.z_index = col * 2 + (0 if state == &"tagged" else 1)
 	_states[id] = state
-	const SCREEN_FACING := {&"up": &"right", &"down": &"left", &"left": &"up", &"right": &"down"}
-	var pose: StringName = state
-	var movement: Tween = _tweens.get(id)
-	if pose == &"idle" and movement != null and movement.is_running():
-		pose = &"walk"
-	_play(id, SCREEN_FACING.get(facing, &"down"), pose)
 	if id == _my_id:
 		_update_you_tag_pos()
 
@@ -483,13 +478,96 @@ func set_pips(alive: int, tagged: int, lines_crossed: int, lines_total: int) -> 
 func set_my_player(id: int) -> void:
 	var changed: bool = (_my_id != -1 and id != _my_id)
 	_my_id = id
+	_dress_players()
 	if changed and _hud_root.visible:
 		_show_you_marker(YOU_RESPAWN_SHOW_TIME)
 	_update_you_tag_pos()
 
 
+## Gives each new player a kid's sheet and an animator. A player keeps both until the court is rebuilt.
+func _dress_players() -> void:
+	var taken: Dictionary = {&"attacker": 0, &"defender": 0}
+	var ids: Array = _sprites.keys()
+	ids.sort()
+	for id: int in ids:
+		var spr: AnimatedSprite2D = _sprites[id]
+		if spr.has_node(^"Animator"):
+			continue
+		var team: StringName = spr.get_meta(&"team")
+		var runner: bool = team == &"attacker"
+		var number: String = YOU_NUMBER
+		if id != _my_id:
+			var numbers: Array = CAST_NUMBERS[team]
+			number = numbers[int(taken[team]) % numbers.size()]
+			taken[team] += 1
+		var colour: String = "blue" if runner else "red"
+		var ring := Sprite2D.new()
+		ring.texture = load(CAST_DIR + "ring_%s.png" % colour)
+		ring.position = Vector2(0.0, FEET_Y - 1.0)
+		ring.show_behind_parent = true
+		spr.add_child(ring)
+		var animator := PatinteroAnimator.new()
+		animator.name = "Animator"
+		animator.sprite = spr
+		animator.role = "runner" if runner else "guard"
+		animator.sheet = load(CAST_DIR + "%s_%s.png" % [colour, number])
+		animator.dust_sheet = load(CAST_DIR + "dust.png") if runner else null
+		animator.feet_y = FEET_Y
+		spr.add_child(animator)
+
+
+## Feeds each animator what its sprite is doing on screen. Tags are decided by the rules, never here.
+func _animate_players(delta: float) -> void:
+	for id: int in _sprites:
+		var spr: AnimatedSprite2D = _sprites[id]
+		var animator: PatinteroAnimator = spr.get_node_or_null(^"Animator")
+		if animator == null:
+			continue
+		var velocity: Vector2 = (spr.position - spr.get_meta(&"last_position", spr.position)) / maxf(delta, 0.001)
+		spr.set_meta(&"last_position", spr.position)
+		var movement: Tween = _tweens.get(id)
+		if movement == null or not movement.is_running():
+			velocity = Vector2.ZERO
+		elif velocity.is_zero_approx():  # the short rest between two steps of a held key
+			velocity = spr.get_meta(&"last_velocity", Vector2.ZERO)
+		spr.set_meta(&"last_velocity", velocity)
+		var wait: float = maxf(0.0, float(spr.get_meta(&"tag_wait", 0.0)) - delta)
+		spr.set_meta(&"tag_wait", wait)
+		if is_result_visible():  # leave the cheer, and let the last lunge finish
+			var anim: String = spr.animation
+			if anim != "cheer" and not (anim.begins_with("tag") and spr.is_playing()):
+				animator.stand()
+		elif _states.get(id) == &"tagged":
+			animator.stand()
+		elif animator.role == "runner":
+			animator.move(velocity)
+		else:
+			var look: Vector2 = _to_nearest_runner(spr.position)
+			animator.move(velocity, Vector2.ZERO if look == Vector2.INF else look)
+			if wait <= 0.0 and look.length() <= TAG_REACH:
+				animator.tag(look)
+				spr.set_meta(&"tag_wait", TAG_WAIT)
+
+
+## Vector to the closest runner still in play, or Vector2.INF when there is none.
+func _to_nearest_runner(from: Vector2) -> Vector2:
+	var best: Vector2 = Vector2.INF
+	for id: int in _sprites:
+		var spr: AnimatedSprite2D = _sprites[id]
+		if spr.get_meta(&"team") == &"attacker" and _states.get(id) != &"tagged" and (spr.position - from).length() < best.length():
+			best = spr.position - from
+	return best
+
+
 func show_tag_fx(col: int, row: int) -> void:
 	_play_once(Art.tag_slap_frames(), _cell_pos(col, row) + Vector2(0, 4), 130)
+	# A real tag is instant, so the guard beside it may not have lunged on distance alone.
+	for spr: AnimatedSprite2D in _sprites.values():
+		var animator: PatinteroAnimator = spr.get_node_or_null(^"Animator")
+		var to_tag: Vector2 = _cell_pos(col, row) - spr.position
+		if animator != null and animator.role == "guard" and to_tag.length() <= TILE:
+			animator.tag(to_tag)
+			spr.set_meta(&"tag_wait", TAG_WAIT)
 
 
 func show_dust(col: int, row: int) -> void:
@@ -1047,11 +1125,11 @@ func _update_you_tag_pos() -> void:
 	if spr == null or not is_instance_valid(spr):
 		return
 	var screen_pos: Vector2 = _holder.position + Vector2(FRAME_PAD, FRAME_PAD) + spr.position * _scale
-	# Sprite is 24x43 with offset.y = -9 at scale 1.0; top of hair (~y=4) is ~26.5 * _scale above center.
-	var head_y: float = screen_pos.y - 26.5 * _scale
+	# A fixed height above the feet (144 px at 3x), so the marker does not bob with the sprite's frames.
+	var bottom: float = screen_pos.y + (FEET_Y - 48.0) * _scale
 	_you_tag.position = Vector2(
 		roundf(screen_pos.x - _you_tag.size.x * 0.5),
-		roundf(head_y - 18.0 - _you_tag.size.y)
+		roundf(bottom - _you_tag.size.y)
 	)
 
 
