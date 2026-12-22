@@ -143,6 +143,21 @@ static func preset_look(id: StringName) -> CharacterLook:
 			return p
 
 
+## Street walkers: the kids and CG have animation sheets, everyone else keeps character_frames.
+static func street_frames(look: CharacterLook) -> SpriteFrames:
+	var sheet: String = "" if look == null else CastSheets.anim_path(look.sheet_path)
+	if sheet.is_empty():
+		return character_frames(look)
+	return CastFrames.build(load(sheet) as Texture2D, CastSheets.walk_style(look.sheet_path), PIXEL_SIZE)
+
+
+## Frame height that goes with street_frames. Shadows keep frame_height.
+static func street_height(look: CharacterLook) -> int:
+	if look != null and not CastSheets.anim_path(look.sheet_path).is_empty():
+		return CastFrames.FH
+	return frame_height(look)
+
+
 static func character_frames(look: CharacterLook) -> SpriteFrames:
 	if look != null and not look.sheet_path.is_empty():
 		return CastSheets.frames_for_path(look.sheet_path)
