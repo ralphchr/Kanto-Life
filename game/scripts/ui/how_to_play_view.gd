@@ -304,7 +304,7 @@ func _make_desc(text: String, x: int, y: int, w: int, h: int, font: Font) -> Lab
 	return lbl
 
 
-## Motion is skipped (final state shown at once) when the player turned screen shake off.
+## Motion is skipped (final state shown at once) when the player turned motion effects off.
 func _calm() -> bool:
 	return not UiSettings.screen_shake
 

@@ -11,13 +11,14 @@ uniform float day_gain = 1.0;
 uniform float night_gain = 0.8;
 uniform bool fade_in = false;
 uniform float twinkle = 0.0;
+uniform bool calm = false; // reduced motion: hold the pulse steady
 
 void fragment() {
 	vec4 c = texture(tex, UV * repeat);
 	float lit = mix(day_gain, night_gain, strength);
 	// Bright pixels (the lights) pulse a little when twinkle > 0.
 	float bright = max(c.r, max(c.g, c.b));
-	lit += twinkle * strength * bright * (0.5 + 0.5 * sin(TIME * 3.0 + UV.x * 40.0 + UV.y * 23.0));
+	lit += twinkle * strength * bright * (calm ? 0.5 : 0.5 + 0.5 * sin(TIME * 3.0 + UV.x * 40.0 + UV.y * 23.0));
 	ALBEDO = c.rgb * lit;
 	ALPHA = c.a * (fade_in ? smoothstep(0.05, 0.5, strength) : 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;

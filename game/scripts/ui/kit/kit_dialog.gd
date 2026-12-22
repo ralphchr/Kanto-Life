@@ -84,7 +84,7 @@ func open_dialog(title: String, text: String, ok_text: String = "OK", cancel_tex
 	tw.tween_property(_panel, "modulate:a", 1.0, 0.10 if reduced else 0.15)
 	if not reduced:
 		tw.tween_property(_panel, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_ok.grab_focus()
+	(_cancel if _cancel.visible else _ok).grab_focus()  # a stray press must not leave or quit
 
 
 func _finish(ok: bool) -> void:

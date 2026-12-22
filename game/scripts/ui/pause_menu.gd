@@ -62,7 +62,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if visible and _view == View.MAIN and _cursor_pog != null and _cursor_pog.visible:
-		_bob_t += delta
+		_bob_t = 0.0 if PanelAnim.reduced_motion() else _bob_t + delta
 		_cursor_pog.position.y = _cursor_base_y + sin(_bob_t * 5.0) * 2.0
 
 

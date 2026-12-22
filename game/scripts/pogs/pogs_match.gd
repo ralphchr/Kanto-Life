@@ -10,6 +10,8 @@ const RIVAL_PRESETS: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
 const HAND_NAMES: Array[String] = ["Rock", "Scissors", "Paper"]
 const AIM_ZONE: float = 0.11  # width of the green good zone (fraction of the bar)
 const AIM_SPEED: float = 3.8
+## The bet screen ignores Enter this long, so a double tap on Play Again does not also place the bet.
+const STAKE_CONFIRM_DELAY_MS: int = 300
 const POWER_SPEED: float = 5.0
 const METER_RIVAL_SPEED_MULT: Array[float] = [1.0, 1.15, 1.30]
 const RPS_RESULT_TIME: float = 3.20
@@ -40,6 +42,7 @@ var _session: Object = null
 var _game_state: Object = null
 var _phase: Phase = Phase.RIVAL_SELECT
 var _phase_enter_frame: int = -1
+var _stake_enter_ms: int = -STAKE_CONFIRM_DELAY_MS
 var _opponent_index: int = 0
 var _rival_names: Array[String] = []
 var _stake_n: int = 1
@@ -156,6 +159,8 @@ class _ConfettiLayer extends Control:
 		visible = false
 
 	func burst(count: int = 64) -> void:
+		if PanelAnim.reduced_motion():  # the banner word and colour already say who won
+			return
 		_pieces.clear()
 		var w: float = size.x if size.x > 0.0 else 1280.0
 		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -1419,13 +1424,17 @@ func _set_flip_counter_step(n: int) -> void:
 	if _flip_counter_panel == null or not is_instance_valid(_flip_counter_panel):
 		return
 	_flip_counter_panel.visible = true
+	_buboy_chip.visible = false  # the rival's status chip sits on the same corner
 	var is_combo: bool = n >= 3
 	_flip_counter_label.text = ("x%d FLIPS!" % n) if is_combo else ("x%d" % n)
 	_flip_counter_label.add_theme_color_override("font_color", KantoTheme.GOLD if is_combo else KantoTheme.CREAM)
 	_flip_counter_panel.pivot_offset = _flip_counter_panel.size * 0.5
+	_play_flip_tick(n - 1)
+	if PanelAnim.reduced_motion():
+		_flip_counter_panel.scale = Vector2.ONE
+		return
 	_flip_counter_panel.scale = Vector2(1.28, 0.78)
 	create_tween().tween_property(_flip_counter_panel, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_play_flip_tick(n - 1)
 
 
 func demo_flip_counter(count: int = 3) -> void:
@@ -1496,6 +1505,7 @@ func _on_rival_chosen(idx: int) -> void:
 
 func _enter_stake_phase() -> void:
 	_phase = Phase.STAKE
+	_stake_enter_ms = Time.get_ticks_msec()
 	if _challenge_banner != null:
 		_challenge_banner.stop()
 	var info: Dictionary = _session.call("get_opponent_info", _opponent_index)
@@ -1868,7 +1878,8 @@ func _process(delta: float) -> void:
 		_rps_reveal_elapsed += delta
 		if _rps_reveal_elapsed >= RPS_RESULT_TIME:
 			_dismiss_round_result_plate()
-	if (_phase == Phase.BATO_BATO_PIK or _phase == Phase.OPPONENT_TURN) and _buboy_status_label != null:
+	if (_phase == Phase.BATO_BATO_PIK or _phase == Phase.OPPONENT_TURN) and _buboy_status_label != null \
+			and not PanelAnim.reduced_motion():
 		_buboy_dot_timer += delta
 		if _buboy_dot_timer >= 0.38:
 			_buboy_dot_timer = 0.0
@@ -1903,8 +1914,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_enter_rival_select_phase()
 			get_viewport().set_input_as_handled()
 			return
-		if event.is_action_pressed("ui_accept"):
-			_on_confirm_stake_pressed()
+		# a focused button (How to play, Change rival) takes Enter itself; it does not mark it handled
+		if event.is_action_pressed("ui_accept") and get_viewport().gui_get_focus_owner() == null:
+			if Time.get_ticks_msec() - _stake_enter_ms >= STAKE_CONFIRM_DELAY_MS:
+				_on_confirm_stake_pressed()
 			get_viewport().set_input_as_handled()
 			return
 		return
@@ -2028,7 +2041,10 @@ func _finish_result(p_won: PackedInt32Array) -> void:
 	if p_won.is_empty():
 		await _wait(0.4)  # so a held-over fast-forward press does not restart the match
 	else:
+		var row: Control = _result_buttons[0].get_parent() as Control
+		row.modulate.a = 0.0  # they would sit right behind the reveal caption
 		await _play_won_reveals(p_won)
+		row.modulate.a = 1.0
 	for b: Button in _result_buttons:
 		b.disabled = false
 	_result_buttons[0].grab_focus()

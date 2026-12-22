@@ -34,7 +34,7 @@ const CHECKBOXES: Array = [
 	[&"fullscreen", "Fullscreen", 154, 560, 544],
 	[&"vsync", "VSync", 88, 620, 604],
 	[&"shadows", "Shadows", 130, 680, 664],
-	[&"screen_shake", "Screen shake", 201, 740, 724],
+	[&"screen_shake", "Motion effects", 201, 740, 724],
 	[&"show_controls", "Show controls", 214, 800, 784],
 ]
 
@@ -220,6 +220,12 @@ func _build_audio_sliders() -> Array[Array]:
 		s.add_theme_icon_override("grabber", grabber_tex)
 		s.add_theme_icon_override("grabber_highlight", grabber_tex)
 		s.value_changed.connect(func(x: float) -> void: _on_slider(key, x))
+		# arrows move 5% a press (1% is 100 presses on a gamepad); the mouse keeps the fine step
+		s.gui_input.connect(func(e: InputEvent) -> void:
+			var dir: int = int(e.is_action_pressed("ui_right", true)) - int(e.is_action_pressed("ui_left", true))
+			if dir != 0:
+				s.value += 0.05 * dir
+				s.accept_event())
 		s.drag_ended.connect(func(_changed: bool) -> void:
 			flush_save()
 			if key == &"sfx":

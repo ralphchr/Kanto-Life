@@ -131,6 +131,6 @@ func _update_anim(move: Vector2) -> void:
 
 ## Standing still, the kid breathes: a tiny stretch about the feet. Walking resets it.
 func _breathe(moving: bool) -> void:
-	var stretch: float = 1.0 if moving else 1.0 + 0.016 * sin(Time.get_ticks_msec() * 0.0026)
+	var stretch: float = 1.0 if moving or PanelAnim.reduced_motion() else 1.0 + 0.016 * sin(Time.get_ticks_msec() * 0.0026)
 	_anim_sprite.scale.y = stretch
 	_anim_sprite.position.y = _sprite_base_y * stretch

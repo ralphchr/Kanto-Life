@@ -292,13 +292,17 @@ func _update_bar() -> void:
 	while _lit < n:
 		var s: TextureRect = _segs[_lit]
 		s.visible = true
-		s.scale = Vector2(1.25, 1.25)
-		create_tween().tween_property(s, "scale", Vector2.ONE, 0.12)
+		if not PanelAnim.reduced_motion():
+			s.scale = Vector2(1.25, 1.25)
+			create_tween().tween_property(s, "scale", Vector2.ONE, 0.12)
 		_lit += 1
 	_pct.text = "%d%%" % int(round(_shown * 100.0))
 
 
 func _flip() -> void:
+	if PanelAnim.reduced_motion():
+		_next_face()
+		return
 	var t: Tween = create_tween()
 	t.tween_property(_pog_top, "scale:x", 0.0, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	t.tween_callback(_next_face)

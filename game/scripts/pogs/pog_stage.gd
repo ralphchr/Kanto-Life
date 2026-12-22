@@ -393,14 +393,15 @@ func _on_hit(point: Vector3, strength: float, is_whiff: bool, is_winning_slam: b
 	var active_tween: Tween = _tween
 	if active_tween != null and active_tween.is_valid():
 		active_tween.pause()
-	_pogs_root.scale.y = SQUASH_SCALE_Y if not is_whiff else 0.93
+	if not PanelAnim.reduced_motion():
+		_pogs_root.scale.y = SQUASH_SCALE_Y if not is_whiff else 0.93
 	_slammer.position.y -= _top_center().y * (1.0 - _pogs_root.scale.y)
 	_dust.position = point
 	_dust.emitting = true
 	if _sparks != null and (not is_whiff or is_winning_slam):
 		_sparks.position = point
 		_sparks.emitting = true
-	if is_winning_slam:
+	if is_winning_slam and not PanelAnim.reduced_motion():
 		_trigger_slow_mo()
 	var stop_dur: float = (HIT_STOP_TIME * (1.4 if is_winning_slam else 1.0)) / (3.0 if _fast_forward else 1.0)
 	get_tree().create_timer(stop_dur, true, false, true).timeout.connect(_end_hit_stop.bind(active_tween, strength))
@@ -521,7 +522,7 @@ func _material_for(design_id: int, band: int, session: Object) -> ShaderMaterial
 		mat.set_shader_parameter(&"band_color", BAND_COLORS[band])
 		mat.set_shader_parameter(&"radius", POG_RADIUS)
 		mat.set_shader_parameter(&"height", POG_HEIGHT)
-		mat.set_shader_parameter(&"foil", 0.0 if rarity_idx < 2 else (0.35 if rarity_idx == 2 else 0.6))
+		mat.set_shader_parameter(&"foil", 0.0 if rarity_idx < 2 or PanelAnim.reduced_motion() else (0.35 if rarity_idx == 2 else 0.6))
 		mat.next_pass = _outline_mat
 		_mat_cache[key] = mat
 	return _mat_cache[key] as ShaderMaterial

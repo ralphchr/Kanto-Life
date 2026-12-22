@@ -30,6 +30,14 @@ func _ready() -> void:
 		if child is Button:
 			(child as Button).focus_mode = Control.FOCUS_NONE
 
+## "?" / H (left-stick click on a gamepad) presses How to use; a tutorial or pause menu pauses this away.
+func _unhandled_input(event: InputEvent) -> void:
+	var k: InputEventKey = event as InputEventKey
+	if k != null and k.pressed and not k.echo and k.keycode in [KEY_QUESTION, KEY_SLASH, KEY_H]:
+		get_viewport().set_input_as_handled()
+		TutorialOverlay.open_for(self, &"store")
+
+
 func _refresh_all() -> void:
 	if _session == null or _view == null:
 		return
@@ -81,6 +89,7 @@ func _on_add(id: StringName) -> void:
 		if error_text == "Sold out.":
 			_view.show_sold_out(id)
 	else:
+		_view.clear_message()
 		_view.show_pickup(id)
 	_refresh_all()
 

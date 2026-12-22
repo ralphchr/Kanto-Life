@@ -125,7 +125,8 @@ var _redraw_accum: float = 0.0
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
-	_time += delta
+	if not PanelAnim.reduced_motion():
+		_time += delta  # held: no flicker or blinking bulbs
 	_redraw_accum += delta
 	if _redraw_accum < REDRAW_STEP:
 		return

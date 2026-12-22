@@ -318,7 +318,7 @@ func _process(delta: float) -> void:
 		var nodes: Array[TextureRect] = layer["nodes"]
 		var textures: Array[ImageTexture] = layer["textures"]
 		var fps: float = layer["fps"]
-		if fps > 0.0:
+		if fps > 0.0 and not PanelAnim.reduced_motion():
 			nodes[0].texture = textures[int(_time * fps) % textures.size()]
 		nodes[0].position.x = -MARGIN_X
 	if _typing:

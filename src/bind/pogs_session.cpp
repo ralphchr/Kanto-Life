@@ -365,7 +365,13 @@ void PogsSession::finish_match_payout() {
     for (int i = 0; i < state_.opponent_won_count; ++i) {
         push_opponent_pog(state_.opponent_won[i]);
     }
-    state_.softdrinks_buff = false;
+    if (state_.softdrinks_buff && game_state_.is_valid()) {
+        // The match is over, so its drink leaves the bag. Another one there counts for the next match.
+        game_state_->raw().use_item("softdrinks");
+        state_.softdrinks_buff = game_state_->raw().item_count("softdrinks") > 0;
+    } else {
+        state_.softdrinks_buff = false;
+    }
 }
 
 }  // namespace godot

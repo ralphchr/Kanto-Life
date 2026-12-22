@@ -98,7 +98,7 @@ func _process(delta: float) -> void:
 				else:
 					a.root.position = _clamp_pos(a.root.position + to_t.normalized() * spd * delta)
 					a.root.scale.x = 1.0 if to_t.x >= 0.0 else -1.0
-					a.root.position.y += absf(sin(_time * (14.0 if a.state == 3 else 8.0))) * 0.03
+					a.root.position.y += 0.0 if PanelAnim.reduced_motion() else absf(sin(_time * (14.0 if a.state == 3 else 8.0))) * 0.03
 					a.stride += spd * delta
 			1:  # sit
 				a.timer -= delta
@@ -121,6 +121,9 @@ func _pose(a: Animal, delta: float) -> void:
 	elif a.state == 2:
 		head = -0.35 + sin(_time * 6.0) * 0.18
 		tail = sin(_time * 2.5) * 0.15
+	if PanelAnim.reduced_motion():
+		head = -0.35 if a.state == 2 else 0.0
+		tail = 0.0
 	a.head.rotation.z = move_toward(a.head.rotation.z, head, delta * 2.5)
 	a.tail.rotation.z = move_toward(a.tail.rotation.z, tail, delta * 2.5)
 	var walking: bool = a.state == 0 or a.state == 3

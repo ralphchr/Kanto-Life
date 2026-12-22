@@ -27,9 +27,9 @@ if "tests" in COMMAND_LINE_TARGETS:
     Alias("tests", test_bin)
     Return()
 
-# GDExtension build (requires godot-cpp submodule at godot-cpp/)
+# GDExtension build (requires godot-cpp cloned into godot-cpp/)
 if not os.path.exists("godot-cpp/SConstruct"):
-    print("ERROR: godot-cpp/SConstruct not found. Run: git submodule update --init --recursive")
+    print("ERROR: godot-cpp/SConstruct not found. Clone it as shown in docs/SETUP.md")
     Exit(1)
 
 env = SConscript("godot-cpp/SConstruct")

@@ -474,7 +474,7 @@ func _animate_birds() -> void:
 		return
 	var lead: float = fposmod(_time * 2.6, 90.0) - 45.0
 	for i: int in range(BIRDS):
-		var flap: float = sin(_time * 9.0 + i * 1.9)
+		var flap: float = 0.6 if PanelAnim.reduced_motion() else sin(_time * 9.0 + i * 1.9)
 		var at: Vector3 = Vector3(lead - absf(i - 2.5) * 0.9, 3.55 + sin(_time * 0.7 + i) * 0.15 + (i % 3) * 0.16, -11.6 - i * 0.35)
 		_birds.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1.0, flap, 1.0)), at))
 
@@ -492,7 +492,7 @@ func _animate_smoke() -> void:
 
 ## Far-off fireworks over the hills once it is dark.
 func _animate_sparks(delta: float) -> void:
-	_sparks.visible = _hour >= 19.5 or _hour < 1.0
+	_sparks.visible = (_hour >= 19.5 or _hour < 1.0) and not PanelAnim.reduced_motion()  # no flashes
 	if not _sparks.visible:
 		return
 	var hues: Array[Color] = [Color(1.6, 0.5, 0.4), Color(1.6, 1.3, 0.4), Color(0.5, 1.4, 0.7), Color(0.6, 0.9, 1.7), Color(1.5, 0.6, 1.4)]

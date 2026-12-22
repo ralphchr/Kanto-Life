@@ -4,7 +4,7 @@ extends RefCounted
 ## All tweens use TWEEN_PAUSE_PROCESS and ignore time_scale so paused overlays animate smoothly.
 ## When UiSettings.screen_shake is false (reduced motion), scale bounces/overshoots collapse to crisp fades.
 
-const IN_TIME: float = 0.30
+const IN_TIME: float = 0.24
 const OUT_TIME: float = 0.16
 const REDUCED_TIME: float = 0.10
 const FROM_SCALE: float = 0.92
