@@ -69,7 +69,7 @@ func _ready() -> void:
 
 	# Collected count (39px #2b1d14 + 27px #7a5634 "/30")
 	var count_box := HBoxContainer.new()
-	count_box.position = Vector2(1324, 159)
+	count_box.position = Vector2(1308, 159)
 	count_box.size = Vector2(70, 46)
 	count_box.add_theme_constant_override("separation", 0)
 	count_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -99,8 +99,8 @@ func _ready() -> void:
 	fill_sb.texture_margin_bottom = 6.0
 
 	_progress = ProgressBar.new()
-	_progress.position = Vector2(1410, 168)
-	_progress.size = Vector2(300, 27)
+	_progress.position = Vector2(1440, 168)
+	_progress.size = Vector2(270, 27)
 	_progress.show_percentage = false
 	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_progress.add_theme_stylebox_override("background", track_sb)
@@ -213,8 +213,10 @@ func _change_page(delta: int) -> void:
 	if _tween != null:
 		_tween.kill()
 	_slots_root.modulate.a = 0.0
-	_tween = create_tween()
+	_slots_root.position.x = 0.0 if PanelAnim.reduced_motion() else 36.0 * signf(float(delta))
+	_tween = create_tween().set_parallel(true)
 	_tween.tween_property(_slots_root, "modulate:a", 1.0, FADE_SECONDS)
+	_tween.tween_property(_slots_root, "position:x", 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _render_page() -> void:
@@ -243,6 +245,13 @@ func _render_page() -> void:
 		var slot := _build_slot(entries[idx] as Dictionary)
 		slot.position = Vector2(255 + col * 495, 243 + row * 327)
 		_slots_root.add_child(slot)
+		if _highlight_id > 0 and int((entries[idx] as Dictionary).get("id", 0)) == _highlight_id:
+			_highlight_id = 0  # one time, on the pog just won
+			slot.pivot_offset = slot.size * 0.5
+			var tw: Tween = slot.create_tween()
+			tw.tween_interval(0.3)
+			tw.tween_property(slot, "scale", Vector2(1.06, 1.06), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(slot, "scale", Vector2.ONE, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 
 
 func _build_slot(entry: Dictionary) -> Control:
@@ -268,6 +277,9 @@ func _build_slot(entry: Dictionary) -> Control:
 	slot.add_child(sash)
 
 	if is_unlocked:
+		if rarity_idx >= 2:
+			slot.add_child(_foil_frame(rarity_idx))
+
 		var backing := TextureRect.new()
 		backing.texture = _backing_tex
 		backing.stretch_mode = TextureRect.STRETCH_KEEP
@@ -293,6 +305,14 @@ func _build_slot(entry: Dictionary) -> Control:
 		var nm := _make_plain_label(String(entry.get("name", "")), _font_bold, 33, COL_INK)
 		nm.position = Vector2(228, 121)
 		nm.size = Vector2(210, 39)
+		if _font_bold.get_string_size(nm.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 33).x > nm.size.x:
+			# long names take two lines, so the number moves up to make room
+			num.position.y = 52.0
+			nm.position.y = 90.0
+			nm.size.y = 78.0
+			nm.add_theme_font_size_override("font_size", 30)
+			nm.add_theme_constant_override("line_spacing", -4)
+			nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		slot.add_child(nm)
 
 		if rarity_idx == 0:
@@ -339,6 +359,28 @@ func _build_slot(entry: Dictionary) -> Control:
 		slot.add_child(lock_ic)
 
 	return slot
+
+
+## Rare and legendary cards get a tinted, bordered face with corner stars.
+func _foil_frame(rarity_idx: int) -> Control:
+	var col: Color = KantoTheme.RARITY_COLORS[rarity_idx]
+	var panel := Panel.new()
+	panel.position = Vector2(12, 12)
+	panel.size = Vector2(426, 270)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", KantoTheme.flat(Color(col, 0.10 if rarity_idx == 2 else 0.18), col, 3 if rarity_idx == 2 else 6, 4))
+	var spots: Array[Vector2] = [Vector2(396, 24), Vector2(372, 48)]
+	if rarity_idx == 3:
+		spots.append_array([Vector2(396, 228), Vector2(24, 234), Vector2(48, 210)])
+	for at: Vector2 in spots:
+		for bar: Rect2 in [Rect2(6, 0, 6, 18), Rect2(0, 6, 18, 6)]:
+			var star := ColorRect.new()
+			star.color = col.darkened(0.1)
+			star.position = at + bar.position
+			star.size = bar.size
+			star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			panel.add_child(star)
+	return panel
 
 
 func _make_nav_btn(stem: String, x: int, y: int, w: int, h: int, on_press: Callable) -> TextureButton:

@@ -112,6 +112,8 @@ static func _draw_face(design_id: int, rarity_idx: int) -> Image:
 				var painted: Color = motif.get_pixel(x, y)
 				if painted.a > 0.0:
 					color = painted
+				elif motif.get_pixel(maxi(0, x - 1), maxi(0, y - 2)).a > 0.0:
+					color = bg_r[0]  # the motif's shadow, light from the top left
 				else:
 					color = bg_r[3] if (delta.x + delta.y < -4.0) else (bg_r[1] if (delta.x + delta.y > 5.0) else bg_r[2])
 			elif distance <= RIM_RADIUS:
@@ -125,6 +127,11 @@ static func _draw_face(design_id: int, rarity_idx: int) -> Image:
 static func _shine(image: Image, rarity_idx: int) -> void:
 	if rarity_idx < 2:
 		return
+	# foil beads set around the rim: eight on a rare, sixteen on a legendary
+	var beads: int = 8 if rarity_idx == 2 else 16
+	for i: int in range(beads):
+		var at: Vector2 = Vector2.ONE * SIZE * 0.5 + Vector2.from_angle(TAU * float(i) / float(beads)) * 13.8
+		image.set_pixelv(Vector2i(at.floor()), CREAM)
 	var glints: Array[Vector2i] = [
 		Vector2i(4, 9), Vector2i(5, 8), Vector2i(5, 7), Vector2i(6, 6),
 		Vector2i(7, 5), Vector2i(8, 5), Vector2i(9, 4), Vector2i(3, 12),
