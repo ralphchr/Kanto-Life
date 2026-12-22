@@ -80,16 +80,22 @@ func _ready() -> void:
 	UiSettings.load_and_apply()
 
 
+## One row, so a long peso count pushes the next counter along instead of running under its icon.
 func _build_top_left() -> void:
-	var coin_row: HBoxContainer = _make_counter_row(Vector2(30.0, 27.0), "hud_icon_coin.png")
+	var counters := HBoxContainer.new()
+	counters.position = Vector2(30.0, 27.0)
+	counters.add_theme_constant_override("separation", 24)
+	counters.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(counters)
+	var coin_row: HBoxContainer = _make_counter_row(counters, 171.0, "hud_icon_coin.png")
 	_coin_label = _make_sticker_label("50", 54, INK)
 	coin_row.add_child(_coin_label)
 
-	var pog_row: HBoxContainer = _make_counter_row(Vector2(225.0, 27.0), "hud_icon_pogs.png")
+	var pog_row: HBoxContainer = _make_counter_row(counters, 168.0, "hud_icon_pogs.png")
 	_pog_label = _make_sticker_label("10", 54, INK)
 	pog_row.add_child(_pog_label)
 
-	var album_row: HBoxContainer = _make_counter_row(Vector2(417.0, 30.0), "hud_icon_album.png")
+	var album_row: HBoxContainer = _make_counter_row(counters, 0.0, "hud_icon_album.png")
 	var num_box: HBoxContainer = HBoxContainer.new()
 	num_box.add_theme_constant_override("separation", 0)
 	num_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -102,10 +108,10 @@ func _build_top_left() -> void:
 	album_row.add_child(num_box)
 
 
-func _make_counter_row(pos: Vector2, icon_name: String) -> HBoxContainer:
+func _make_counter_row(parent: Control, min_width: float, icon_name: String) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 9)
-	row.position = pos
+	row.custom_minimum_size.x = min_width
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var icon: TextureRect = TextureRect.new()
@@ -114,7 +120,7 @@ func _make_counter_row(pos: Vector2, icon_name: String) -> HBoxContainer:
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(icon)
-	add_child(row)
+	parent.add_child(row)
 	return row
 
 
@@ -254,6 +260,9 @@ func set_hud_visible(show_hud: bool, immediate: bool = false) -> void:
 			var b: BaseButton = _buttons.get_button(id)
 			if b != null:
 				b.disabled = not show_hud
+	if _toast != null:  # it sits above every overlay, so queued toasts wait until the street is back
+		_toast.visible = show_hud
+		_toast.process_mode = Node.PROCESS_MODE_ALWAYS if show_hud else Node.PROCESS_MODE_DISABLED
 	if _fade_tween != null:
 		_fade_tween.kill()
 	var target: float = 1.0 if show_hud else 0.0
@@ -305,9 +314,12 @@ func show_clock_toast(text: String) -> void:
 	add_child(lbl)
 	var tw: Tween = create_tween()
 	tw.tween_property(lbl, "modulate:a", 1.0, 0.16)
-	tw.parallel().tween_property(lbl, "offset_top", 136.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if PanelAnim.reduced_motion():
+		lbl.offset_top = 136.0
+	else:
+		tw.parallel().tween_property(lbl, "offset_top", 136.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(1.6)
-	tw.tween_property(lbl, "modulate:a", 0.0, 0.35)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(lbl.queue_free)
 
 

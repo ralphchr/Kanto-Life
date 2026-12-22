@@ -219,7 +219,7 @@ func _play_idle(_delta: float) -> void:
 		&"wave":
 			if _sprite.animation != &"idle_down":
 				_sprite.play(&"idle_down")
-			_sprite.position.y = _base_sprite_y + absf(sin(_idle_time * 4.5)) * 0.025
+			_sprite.position.y = _base_sprite_y + (0.0 if PanelAnim.reduced_motion() else absf(sin(_idle_time * 4.5)) * 0.025)
 			_set_prop_visible(false)
 		&"sit":
 			if _sprite.animation != &"idle_down":
@@ -232,15 +232,16 @@ func _play_idle(_delta: float) -> void:
 				_sprite.play(&"idle_down")
 			_set_prop_visible(true)
 			if _prop != null:
-				_prop.position = Vector3(0.28, 0.14 + absf(sin(_idle_time * 5.0)) * 0.34, 0.08)
+				_prop.position = Vector3(0.28, 0.14 + (0.0 if PanelAnim.reduced_motion() else absf(sin(_idle_time * 5.0)) * 0.34), 0.08)
 		&"sweep":
 			var sw: StringName = &"idle_left" if fmod(_idle_time, 1.6) < 0.8 else &"idle_right"
 			if _sprite.animation != sw:
 				_sprite.play(sw)
 			_set_prop_visible(true)
 			if _prop != null:
-				_prop.position = Vector3(sin(_idle_time * 4.0) * 0.22, 0.25, 0.1)
-				_prop.rotation.z = sin(_idle_time * 4.0) * 0.25
+				var swing: float = 0.0 if PanelAnim.reduced_motion() else sin(_idle_time * 4.0)
+				_prop.position = Vector3(swing * 0.22, 0.25, 0.1)
+				_prop.rotation.z = swing * 0.25
 		_:
 			if _sprite.animation != &"idle_down":
 				_sprite.play(&"idle_down")

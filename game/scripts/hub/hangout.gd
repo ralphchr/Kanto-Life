@@ -147,7 +147,7 @@ func _emit_effect() -> void:
 func _float_up(tex: Texture2D, from: Vector3, rise: float) -> void:
 	var s: Sprite3D = _overlay(tex, from)
 	var tw: Tween = s.create_tween().set_parallel(true)
-	tw.tween_property(s, "position:y", from.y + 0.5 * rise, 1.4)
+	tw.tween_property(s, "position:y", from.y if PanelAnim.reduced_motion() else from.y + 0.5 * rise, 1.4)
 	tw.tween_property(s, "modulate:a", 0.0, 1.4).set_delay(0.6)
 	tw.chain().tween_callback(s.queue_free)
 
@@ -155,7 +155,7 @@ func _float_up(tex: Texture2D, from: Vector3, rise: float) -> void:
 func _fall(tex: Texture2D, from: Vector3) -> void:
 	var s: Sprite3D = _overlay(tex, from)
 	var tw: Tween = s.create_tween().set_parallel(true)
-	tw.tween_property(s, "position:y", 0.3, 0.9)
+	tw.tween_property(s, "position:y", from.y if PanelAnim.reduced_motion() else 0.3, 0.9)
 	tw.tween_property(s, "modulate:a", 0.0, 0.9).set_delay(0.5)
 	tw.chain().tween_callback(s.queue_free)
 

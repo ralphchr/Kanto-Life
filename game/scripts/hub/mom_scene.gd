@@ -203,7 +203,7 @@ func _walk_pair_to(player: Node3D, target: Vector3, speed: float) -> void:
 		if player_anim != null:
 			HubPlayer.play_keeping_stride(player_anim, walk_anim)
 		player.global_position = player.global_position.move_toward(target, speed * dt)
-		player.rotation.z = sin(elapsed * 18.0) * 0.14
+		player.rotation.z = 0.0 if PanelAnim.reduced_motion() else sin(elapsed * 18.0) * 0.14
 		offset_x = move_toward(offset_x, lead, 4.0 * dt)
 		_mom.position = player.global_position + Vector3(offset_x, 0.0, 0.0)
 		await get_tree().process_frame
