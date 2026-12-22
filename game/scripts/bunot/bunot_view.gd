@@ -144,6 +144,8 @@ func set_slots(removed: Array) -> void:
 		gone[int(i)] = true
 	for i: int in range(SLOT_COUNT):
 		_set_slot_removed(i, gone.has(i))
+	if _cursor >= 0:
+		_select_slot(_cursor)
 	_left_label.text = "%d slips left on the board" % (SLOT_COUNT - gone.size())
 
 
@@ -167,8 +169,34 @@ func play_reveal(index: int, number: int, prize_id: StringName, prize_name: Stri
 	open.tween_property(_dim, "modulate:a", 1.0, 0.25)
 	open.tween_property(_card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	open.tween_property(_card, "modulate:a", 1.0, 0.2)
-	_slip.texture = frames[0]
 	_slip.visible = true
+	_slip.modulate.a = 1.0
+	if still:
+		_slip.texture = ART.paper_unfolded(number)
+		_slip.scale = Vector2(2, 2)
+		_slip.position = _card_point(Vector2(160, 190)) - _slip.size / 2.0
+		_slip.modulate.a = 0.0
+		_sound(&"bunot_unfold")
+		var appear: Tween = create_tween()
+		appear.tween_property(_slip, "modulate:a", 1.0, 0.2)
+		await appear.finished
+	else:
+		await _open_slip(frames, from, number)
+	await _show_prize(prize_id)
+	var shown: Array[CanvasItem] = [_band, _name_label, _sub_label, _again_btn, _leave_btn]
+	var fade: Tween = create_tween().set_parallel(true)
+	for node: CanvasItem in shown:
+		node.modulate.a = 0.0
+		node.visible = true
+		fade.tween_property(node, "modulate:a", 1.0, 0.25)
+	await fade.finished
+	_top_leave_btn.modulate.a = 1.0
+	_again_btn.grab_focus()
+
+
+## The paper is pulled off its peg, unfolds beside the card and rattles.
+func _open_slip(frames: Array[Texture2D], from: Vector2, number: int) -> void:
+	_slip.texture = frames[0]
 	_slip.scale = Vector2.ONE
 	_slip.position = from - _slip.size / 2.0
 	_sound(&"bunot_pick")
@@ -192,7 +220,7 @@ func play_reveal(index: int, number: int, prize_id: StringName, prize_name: Stri
 	_sound(&"bunot_drumroll")
 	var base_x: float = _slip.position.x
 	var shake: Tween = create_tween()
-	for _i: int in range(0 if still else 7):
+	for _i: int in range(7):
 		shake.tween_property(_slip, "position:x", base_x + 5.0, 0.04)
 		shake.tween_property(_slip, "position:x", base_x - 5.0, 0.04)
 	shake.tween_property(_slip, "position:x", base_x, 0.04)
@@ -201,16 +229,6 @@ func play_reveal(index: int, number: int, prize_id: StringName, prize_name: Stri
 	var slide: Tween = create_tween()
 	slide.tween_property(_slip, "position", _card_point(Vector2(160, 190)) - _slip.size / 2.0, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await slide.finished
-	await _show_prize(prize_id)
-	var shown: Array[CanvasItem] = [_band, _name_label, _sub_label, _again_btn, _leave_btn]
-	var fade: Tween = create_tween().set_parallel(true)
-	for node: CanvasItem in shown:
-		node.modulate.a = 0.0
-		node.visible = true
-		fade.tween_property(node, "modulate:a", 1.0, 0.25)
-	await fade.finished
-	_top_leave_btn.modulate.a = 1.0
-	_again_btn.grab_focus()
 
 
 func show_new_board() -> void:
@@ -226,6 +244,15 @@ func show_new_board() -> void:
 		@warning_ignore("integer_division")
 		t.tween_property(slot, "scale", Vector2.ONE, 0.18).set_delay(0.03 * float(i % 10) + 0.03 * float(i / 6)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_ribbon.visible = true
+	_ribbon.modulate.a = 1.0
+	if PanelAnim.reduced_motion():
+		_ribbon.position = Vector2(100, 300)
+		var fade: Tween = create_tween()
+		fade.tween_interval(1.2)
+		fade.tween_property(_ribbon, "modulate:a", 0.0, 0.2)
+		await fade.finished
+		_ribbon.visible = false
+		return
 	_ribbon.position = Vector2(-640, 300)
 	var r: Tween = create_tween()
 	r.tween_property(_ribbon, "position:x", 100.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -301,8 +328,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if step != Vector2i.ZERO:
 		_move_cursor(step)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("ui_accept") and _cursor >= 0:
-		_on_slot_pressed(_cursor)
+	elif event.is_action_pressed("ui_accept"):
+		if _cursor < 0:
+			_move_cursor(Vector2i.ZERO)  # the first press only shows where the cursor is
+		else:
+			_on_slot_pressed(_cursor)
 		get_viewport().set_input_as_handled()
 
 
@@ -677,7 +707,9 @@ func _prepare_card(prize_id: StringName, prize_name: String, number: int) -> voi
 func _show_prize(prize_id: StringName) -> void:
 	var at: Vector2 = _card_point(Vector2(440, 190))
 	_prize_rect.position = at - Vector2(96, 96)
-	_prize_rect.scale = Vector2.ZERO
+	var still: bool = PanelAnim.reduced_motion()
+	_prize_rect.scale = Vector2.ONE if still else Vector2.ZERO
+	_prize_rect.modulate.a = 0.0 if still else 1.0
 	_prize_rect.rotation = 0.0
 	_prize_rect.visible = true
 	if prize_id != &"nothing":
@@ -686,17 +718,21 @@ func _show_prize(prize_id: StringName) -> void:
 		_rays.visible = true
 		create_tween().tween_property(_rays, "modulate:a", 1.0, 0.2)
 	var pop: Tween = create_tween()
-	pop.tween_property(_prize_rect, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if still:
+		pop.tween_property(_prize_rect, "modulate:a", 1.0, 0.2)
+	else:
+		pop.tween_property(_prize_rect, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	match prize_id:
 		&"nothing":
 			_sound(&"bunot_sayang")
 			_play_strip(ART.sayang_puff_frames(), at, 4, 7.0, 1)
-			pop.tween_property(_prize_rect, "rotation", 0.12, 0.06)
-			pop.tween_property(_prize_rect, "rotation", -0.12, 0.1)
-			pop.tween_property(_prize_rect, "rotation", 0.0, 0.06)
+			if not still:
+				pop.tween_property(_prize_rect, "rotation", 0.12, 0.06)
+				pop.tween_property(_prize_rect, "rotation", -0.12, 0.1)
+				pop.tween_property(_prize_rect, "rotation", 0.0, 0.06)
 		&"legendary_pog":
 			_sound(&"bunot_win_legendary")
-			_flash.modulate.a = 0.0 if PanelAnim.reduced_motion() else 0.9
+			_flash.modulate.a = 0.0 if still else 0.9
 			create_tween().tween_property(_flash, "modulate:a", 0.0, 0.5)
 			_play_strip(ART.glow_ring_frames(), at, 5, 8.0, 3)
 			_play_strip(ART.confetti_burst_frames(), at, 5, 10.0, 1)
@@ -714,6 +750,8 @@ func _show_prize(prize_id: StringName) -> void:
 
 ## Plays frames centred on `at` at integer `zoom`, `loops` times, then frees itself. Not awaited.
 func _play_strip(frames: Array[Texture2D], at: Vector2, zoom: int, fps: float, loops: int) -> void:
+	if PanelAnim.reduced_motion():
+		return  # confetti, sparkles, rings and puffs are decoration
 	var rect: TextureRect = _tex_rect(frames[0], frames[0].get_size() * float(zoom))
 	rect.position = at - rect.size / 2.0
 	_fx.add_child(rect)
@@ -734,6 +772,8 @@ func _end_reveal() -> void:
 	_rays.visible = false
 	for child: Node in _fx.get_children():
 		child.queue_free()
+	if _cursor >= 0:
+		_on_slot_hover(_cursor, true)
 
 
 func _on_again() -> void:
@@ -797,6 +837,8 @@ func _on_slot_hover(index: int, inside: bool) -> void:
 	_hand.visible = true
 	var home: Vector2 = _slot_center(index) + Vector2(-16, 24)
 	_hand.position = home
+	if PanelAnim.reduced_motion():
+		return
 	_hand_tween = create_tween().set_loops()
 	_hand_tween.tween_property(_hand, "position:y", home.y + 6.0, 0.25)
 	_hand_tween.tween_property(_hand, "position:y", home.y, 0.25)
