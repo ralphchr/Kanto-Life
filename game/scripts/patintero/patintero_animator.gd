@@ -6,7 +6,7 @@ extends Node
 
 ## Speed the sprint was drawn for, in sprite pixels per second. The legs stay within 0.7x to 1.4x.
 const SPRINT_SPEED: float = 120.0
-const SKID_COOLDOWN: float = 0.3
+const SKID_COOLDOWN: float = 1.0  # a zig-zagging runner skids at most once a second
 const MOVING_SPEED: float = 4.0
 
 var sprite: AnimatedSprite2D
