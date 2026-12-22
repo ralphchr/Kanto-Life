@@ -12,6 +12,8 @@ const POG_RADIUS: float = 0.20
 const POG_HEIGHT: float = 0.20 * 0.18  # 0.18 x radius so the stack reads clearly
 const MAX_MISS: float = POG_RADIUS * 1.45
 const DROP_HEIGHT: float = 0.85
+const LOOK_AT: Vector3 = Vector3(0.0, 0.09, 0.0)
+const FRAMED_POGS: int = 6
 const REBOUND_HEIGHT: float = 1.55
 const YAW_JITTER: float = 0.15
 
@@ -61,6 +63,7 @@ var _aim_guide: AimGuide
 var _dust: CPUParticles3D
 var _sparks: CPUParticles3D
 var _camera_home: Vector3 = Vector3.ZERO
+var _camera_start: Vector3 = Vector3.ZERO  # where the scene puts it, framing up to FRAMED_POGS
 
 var _pog_mesh: CylinderMesh = null
 var _pog_back_tex: Texture2D = null
@@ -92,8 +95,9 @@ func _ready() -> void:
 	_slammer = $SubViewport/Stage3D/Slammer as MeshInstance3D
 	_aim_guide = $SubViewport/AimGuide as AimGuide
 	_camera.fov = 30.0
-	_camera.look_at(Vector3(0.0, 0.09, 0.0), Vector3.UP)
+	_camera.look_at(LOOK_AT, Vector3.UP)
 	_camera_home = _camera.position
+	_camera_start = _camera.position
 
 	_setup_table()
 	_setup_vignette()
@@ -167,6 +171,14 @@ func hide_aim_guide() -> void:
 		_aim_guide.hide()
 
 
+## A tall stack (a big bet) moves the camera up and back at the same angle, so its top stays in view.
+## Only on a rebuild, so the camera never jumps between turns.
+func _frame_stack(count: int) -> void:
+	var extra: float = float(maxi(0, count - FRAMED_POGS))
+	_camera_home = LOOK_AT + (_camera_start - LOOK_AT) * (1.0 + extra * 0.08) + Vector3.UP * (extra * POG_HEIGHT * 0.75)
+	_camera.position = _camera_home
+
+
 ## Rebuilds the visible stack. ids[0] = top of stack (matches PogsSession.get_stack_ids).
 ## The pogs left over from the last slam are kept where they settled, so nothing jumps between turns.
 func show_stack(ids: PackedInt32Array, session: Object = null) -> void:
@@ -179,6 +191,7 @@ func show_stack(ids: PackedInt32Array, session: Object = null) -> void:
 	if _shows(ids):
 		return
 
+	_frame_stack(ids.size())
 	for old: Node in _pogs_root.get_children():
 		_pogs_root.remove_child(old)
 		old.queue_free()

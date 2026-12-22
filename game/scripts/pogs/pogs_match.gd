@@ -1511,7 +1511,7 @@ func _enter_stake_phase() -> void:
 		_challenge_banner.stop()
 	var info: Dictionary = _session.call("get_opponent_info", _opponent_index)
 	var lo: int = int(info.get("min_stake", 1))
-	var hi: int = mini(3, int(info.get("max_stake", 3)))
+	var hi: int = int(info.get("max_stake", 3))
 	_opp_option.select(_opponent_index)
 	_refresh_opp_labels()
 	_hint_label.text = _tr_cpp(String(info.get("challenge_splash", "Pick your bet, then press Enter.")))
