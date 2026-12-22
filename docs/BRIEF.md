@@ -1,7 +1,6 @@
 # Kanto Life: Game Brief
 
-Single source of truth for what the game is. If a feature is not in this file, it is not in the game.
-Change it only after the whole team agrees.
+The design reference for the game: its scope, rules and numbers.
 
 A 2.5D pixel-art Filipino neighborhood sandbox. Walk one kanto street during the
 Christmas break (Pasko), play four activities that share one wallet and one Pogs collection, and
@@ -14,7 +13,7 @@ complete a 30-design Pog album.
 - **Engine:** Godot **4.6.2** (standard build, not .NET).
 - **Language:** C++ through **GDExtension**, using **godot-cpp `10.0.0-stable`** built with `api_version=4.6`. Build tool: **SCons**.
 - **Compilers:** Windows uses **MSVC** (Visual Studio 2022 Build Tools). macOS uses **Apple clang** (Xcode Command Line Tools).
-  Setup: [SETUP-WINDOWS.md](SETUP-WINDOWS.md), [SETUP-MACOS.md](SETUP-MACOS.md).
+  Setup: [SETUP.md](SETUP.md).
 - **C++ owns every data structure and the game state stored in them.** GDScript does
   UI, input, animation and glue only, and asks C++ for data when it needs to draw.
 - **No STL containers** (`vector`, `map`, `unordered_map`, `set`, `queue`, `stack`,
@@ -173,18 +172,18 @@ complete a 30-design Pog album.
 
 ## 10. Data structures (8, each with one job)
 
-| Structure | Owner | Used for |
-|---|---|---|
-| Array (fixed, 1D and 2D) | C | Patintero court grid, Bunot-Bunot board slots |
-| Vector | A | Playing bag, betting history, transaction history |
-| Hash Table (own hash function) | A | Store catalog, inventory (item → qty), Bunot-Bunot prize table |
-| Heap (priority queue) | A | Event scheduler ordered by trigger time |
-| Stack | B | Pogs pop–roll–restack, cart undo |
-| BST → AVL | B | Pog album keyed by design #. IDs arrive mostly sorted, which degrades a plain BST |
-| DLL (circular) | D | Store shelf browsing ◀ ▶ |
-| Deque | D | Sari-sari pila with singit |
+| Structure | Used for |
+|---|---|
+| Array (fixed, 1D and 2D) | Patintero court grid, Bunot-Bunot board slots |
+| Vector | Playing bag, betting history, transaction history |
+| Hash Table (own hash function) | Store catalog, inventory (item → qty), Bunot-Bunot prize table |
+| Heap (priority queue) | Event scheduler ordered by trigger time |
+| Stack | Pogs pop–roll–restack, cart undo |
+| BST → AVL | Pog album keyed by design #. IDs arrive mostly sorted, which degrades a plain BST |
+| DLL (circular) | Store shelf browsing ◀ ▶ |
+| Deque | Sari-sari pila with singit |
 
-The full team split is in [TEAM.md](TEAM.md).
+Operations and complexities are in [ADT.md](ADT.md).
 
 ## 11. Deliverables
 
@@ -198,7 +197,7 @@ The full team split is in [TEAM.md](TEAM.md).
 
 ## 12. Out of scope
 
-Agents and teammates must not add any of these:
+The following are deliberately excluded:
 
 - Multiplayer or online features
 - Graph or pathfinding, and Map or Set ADTs

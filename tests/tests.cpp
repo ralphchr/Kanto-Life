@@ -33,7 +33,7 @@ static int g_tests_failed = 0;
         }                                                                   \
     } while (0)
 
-#include "kevin_tests.h"
+#include "deque_dll_tests.h"
 static bool approx_eq(double a, double b, double eps = 1e-6) {
     return std::fabs(a - b) <= eps;
 }
@@ -1549,7 +1549,7 @@ static void test_finalization_invariants() {
           "Reset Pogs match awards no pogs");
 }
 
-void test_store_rules();  // tests/test_kevin_store.cpp (assert-based; aborts on failure)
+void test_store_rules();  // tests/store_tests.cpp (assert-based; aborts on failure)
 
 static void test_bunot_save() {
     using namespace kanto;

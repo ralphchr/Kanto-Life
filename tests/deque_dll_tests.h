@@ -1,6 +1,6 @@
 
-#ifndef KANTO_KEVIN_TESTS_H
-#define KANTO_KEVIN_TESTS_H
+#ifndef KANTO_DEQUE_DLL_TESTS_H
+#define KANTO_DEQUE_DLL_TESTS_H
 
 #include "../src/adt/deque.h"
 #include "../src/adt/dll.h"
@@ -189,4 +189,4 @@ static void test_circular_dll() {
           "Circular DLL preserves insertion order after navigation");
 }
 
-#endif // KANTO_KEVIN_TESTS_H
+#endif // KANTO_DEQUE_DLL_TESTS_H

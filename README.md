@@ -108,11 +108,12 @@ To see them run, type `A`, `D`, `T` in order on the title screen. That opens the
 
 ## Build and run
 
-You need Godot 4.6.2, SCons, and a C++17 compiler (MSVC on Windows, Apple clang on macOS). Step-by-step setup: [Windows](docs/SETUP-WINDOWS.md), [macOS](docs/SETUP-MACOS.md).
+You need Godot 4.6.2, SCons, and a C++17 compiler (MSVC on Windows, Apple clang on macOS). Step-by-step setup and troubleshooting: [docs/SETUP.md](docs/SETUP.md).
 
 ```sh
-git clone --recurse-submodules https://github.com/ralphchr/Kanto-Life.git
+git clone https://github.com/ralphchr/Kanto-Life.git
 cd Kanto-Life
+git clone --branch 10.0.0-stable --depth 1 https://github.com/godotengine/godot-cpp.git
 scons api_version=4.6 -j8   # builds the GDExtension library into game/bin/
 scons tests -j8             # builds the test runner
 ./bin/tests                 # runs the tests (Windows: .\bin\tests.exe)
@@ -124,7 +125,8 @@ Then open `game/project.godot` in Godot and press Run. On Windows, close Godot b
 
 - [docs/BRIEF.md](docs/BRIEF.md): the game design
 - [docs/ADT.md](docs/ADT.md): the data structures
-- [docs/TEAM.md](docs/TEAM.md): who owns which files, and the interfaces between them
+- [docs/SETUP.md](docs/SETUP.md): building on Windows and macOS
+- [docs/ASSETS.md](docs/ASSETS.md): the art, sound and interface code
 
 ## Credits
 

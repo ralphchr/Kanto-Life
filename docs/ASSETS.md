@@ -1,9 +1,9 @@
 # Asset index
 
 All art and audio is generated in code (the only third-party files are the Jersey 10, Bungee and Pixelify Sans fonts, all SIL OFL).
-The activity screens below are **view-only**: they show what you give them and emit signals. No game rules live in them.
+The activity views below only draw what they are given and emit signals. No game rules live in them.
 
-To look at a gallery, open its scene in Godot and press **F6**.
+To see a gallery, open its scene in Godot and press **F6**.
 
 | Area | API note | Screen to plug into | Gallery |
 |---|---|---|---|
@@ -17,22 +17,8 @@ To look at a gallery, open its scene in Godot and press **F6**.
 | Intro and ending | [assets/ui-kit.md](assets/ui-kit.md) | `scenes/story/story_scene.tscn` | `scenes/assets/story_gallery.tscn` |
 | Characters & shading | [assets/characters.md](assets/characters.md) | `scripts/art/pixel_shade.gd`, `pixel_sprites.gd` | `scenes/assets/character_gallery.tscn` |
 
-## Next art pass
+## How the screens connect
 
-[prompts/pixel-art-upgrade.md](prompts/pixel-art-upgrade.md): better shading everywhere and a unique design for every character.
-
-[prompts/polish-audio-motion-ui.md](prompts/polish-audio-motion-ui.md): better sound effects and music, shadows, clouds, natural walking and the main UI.
-
-## Wired into the game
-
-The game starts at `scenes/flow/title_flow.tscn` (title, then the intro, then the hub). Transitions, music and sounds are
-connected for the title, intro, hub, pause menu, Pogs and album. Use `scripts/flow/screen_flow.gd` for a new transition.
-
-## Not wired yet
-
-- **Store, Bunot-Bunot and Patintero:** the backend, opening these screens from the hub spots, and their sounds
-  (connect their signals to `SoundBank` with the ids in each API note).
-- **Continue:** disabled on the title screen until a save system exists.
-- **Ending scene:** nothing plays it when the album reaches 30/30.
-- **Custom cursor:** `KitCursor.install()` is not called anywhere.
-- **Story scenes:** generating the art takes about a second, so show them under a transition.
+The game starts at `scenes/boot.tscn`, then `scenes/flow/title_flow.tscn` (title and intro), then the street in `scenes/hub/hub.tscn`.
+The hub opens each activity as an overlay and passes it the shared `KantoGameState`. Each activity has a controller (`*_screen.gd`) that
+calls the C++ session, and a view (`*_view.gd`) that only draws. Transitions go through `scripts/flow/screen_flow.gd`.

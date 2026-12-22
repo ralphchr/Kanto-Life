@@ -27,7 +27,7 @@ Display methods (plain values only):
 - Extras (not in the original list, one hook each for the finished assets): `set_my_player(id)` (gold arrow), `show_dust(col,row)`, `show_finish_flash(row)`, `show_cursor(col,row,valid)`, `hide_cursor()`.
 - The view hides the role overlay itself on choose, then emits `role_chosen`. `again_pressed` hides the result overlay.
 
-## Sound ids (another agent builds them)
+## Sound ids
 | id | when |
 |---|---|
 | `pat_whistle_start` | match begins |
