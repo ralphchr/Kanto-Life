@@ -113,6 +113,8 @@ func set_can_continue(can: bool) -> void:
 		_continue.disabled = not can
 		_continue.focus_mode = Control.FOCUS_ALL if can else Control.FOCUS_NONE
 		_wrap_buttons()
+		if _menu.visible and is_inside_tree():
+			(_continue if can else _start).grab_focus()  # a gamepad needs to see where it is
 
 
 func show_settings() -> void:
