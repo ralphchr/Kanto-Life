@@ -66,8 +66,9 @@ func _ready() -> void:
 	var look: CharacterLook = PixelSprites.preset_look(npc_id)
 	var height_px: int = PixelSprites.frame_height(look)
 	_sprite = AnimatedSprite3D.new()
-	_sprite.sprite_frames = PixelSprites.character_frames(look)
-	BlockKit.stand_up(_sprite, height_px, PixelSprites.PIXEL_SIZE)
+	_sprite.sprite_frames = PixelSprites.street_frames(look)
+	walk_speed = float(_sprite.sprite_frames.get_meta(&"walk_speed", walk_speed))  # the kids walk at the pace their feet show
+	BlockKit.stand_up(_sprite, PixelSprites.street_height(look), PixelSprites.PIXEL_SIZE)
 	_base_sprite_y = _sprite.position.y
 	BlockKit.add_shadow(self, height_px, PixelSprites.PIXEL_SIZE)
 	_sprite.add_to_group(&"char_sprites")
@@ -185,7 +186,7 @@ func _process(delta: float) -> void:
 	position = _clamp_pos(position, _bounds)
 	var anim: StringName = _walk_anim(to_target)
 	HubPlayer.play_keeping_stride(_sprite, anim)
-	_sprite.speed_scale = HubPlayer.walk_scale(_current_speed) * HubTime.speed
+	_sprite.speed_scale = HubPlayer.walk_scale(_current_speed, _sprite.sprite_frames) * HubTime.speed
 
 
 func _current_waypoint() -> Vector3:
@@ -276,7 +277,7 @@ func _on_sprite_frame_changed() -> void:
 		return
 	_sprite.scale.y = 1.0
 	_sprite.position.y = _base_sprite_y
-	if _sprite.frame != 0 and _sprite.frame != 2:
+	if not Footsteps.is_footfall(_sprite):
 		return
 	if _sprite.frame == _last_footstep_frame:
 		return
