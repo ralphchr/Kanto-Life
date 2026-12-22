@@ -84,6 +84,8 @@ func _process(delta: float) -> void:
 	var step: float = _anim_accum * HubTime.speed
 	_anim_accum = 0.0
 	_time += step
+	if PanelAnim.reduced_motion():
+		_time = 0.0  # animals, birds and moths hold their resting pose
 	_update_aso()
 	_update_pusa()
 	_update_birds()

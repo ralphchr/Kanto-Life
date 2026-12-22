@@ -52,6 +52,9 @@ func get_button(id: StringName) -> BaseButton:
 func _scale_to(btn: Control, target: float, time: float, trans: Tween.TransitionType) -> void:
 	if btn.has_meta(&"scale_tween"):
 		(btn.get_meta(&"scale_tween") as Tween).kill()
+	if PanelAnim.reduced_motion():
+		btn.scale = Vector2.ONE
+		return
 	var tw: Tween = btn.create_tween()
 	tw.tween_property(btn, "scale", Vector2(target, target), time).set_trans(trans).set_ease(Tween.EASE_OUT)
 	btn.set_meta(&"scale_tween", tw)
@@ -81,7 +84,7 @@ func _add_btn(id: StringName, png_name: String, on_press: Callable) -> TextureBu
 		_scale_to(btn, 0.88, 0.06, Tween.TRANS_QUAD))
 	btn.button_up.connect(func() -> void:
 		# springs past the hover size and settles
-		_scale_to(btn, 1.1 if btn.is_hovered() else 1.0, 0.28, Tween.TRANS_BACK))
+		_scale_to(btn, 1.1 if btn.is_hovered() else 1.0, 0.2, Tween.TRANS_BACK))
 	btn.pressed.connect(func() -> void:
 		SoundBank.play_sfx(&"ui_click", self)
 		on_press.call())

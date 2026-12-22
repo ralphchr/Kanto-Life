@@ -46,6 +46,7 @@ func _process(delta: float) -> void:
 	_freq = move_toward(_freq, 4.2 if _raining else 1.8, delta * 2.0)
 	_amp = move_toward(_amp, 0.24 if _raining else 0.08, delta * 0.15)
 	_phase += delta * _freq
+	var amp: float = 0.0 if PanelAnim.reduced_motion() else _amp
 	for i: int in range(_pivots.size()):
-		_pivots[i].rotation.x = sin(_phase + _phases[i]) * _amp
-		_pivots[i].rotation.z = cos(_phase * 0.7 + _phases[i]) * (_amp * 0.35)
+		_pivots[i].rotation.x = sin(_phase + _phases[i]) * amp
+		_pivots[i].rotation.z = cos(_phase * 0.7 + _phases[i]) * (amp * 0.35)
