@@ -60,6 +60,7 @@ StoreRules::StoreRules(GameState& state, unsigned seed)
     : state_(state), rng_(seed), last_restock_day_(state.day()) {
     for (int i = 0; i < kStoreProductCount; ++i) {
         catalog_[i] = make_store_item(static_cast<StoreProduct>(i));
+        catalog_index_.put(catalog_[i].id, i);
         sold_ever_[i] = catalog_[i].one_time && state_.item_count(catalog_[i].id) > 0;
         if (sold_ever_[i]) catalog_[i].stock = 0;
         if (!catalog_[i].one_time) {  // a loaded game keeps today's sales, so the shelf is not refilled
@@ -70,9 +71,9 @@ StoreRules::StoreRules(GameState& state, unsigned seed)
 }
 
 int StoreRules::find_index(const std::string& id) const {
-    for (int i = 0; i < kStoreProductCount; ++i)
-        if (catalog_[i].id == id) return i;
-    return -1;
+    int index = -1;  // stays -1 when the id is not in the table
+    catalog_index_.get(id, index);
+    return index;
 }
 
 int StoreRules::reserved_count(int index) const {
@@ -206,7 +207,7 @@ bool StoreRules::customer_arrives(int variant) {
 void StoreRules::customer_arrives(int variant, bool cuts) {
     if (variant < 0) variant = 0;
     if (variant > 3) variant = 3;
-    const StoreCustomer c{variant, cuts};
+    const StoreCustomer c{variant, cuts, ++customers_seen_};
     if (cuts) line_.push_front(c);
     else line_.push_back(c);
 }
@@ -261,7 +262,9 @@ PilaEvents StoreRules::step_pila(double dt_seconds) {
         arrival_timer_ = 0.0;
         next_arrival_s_ = std::uniform_real_distribution<double>(1.5, 3.5)(rng_);
         if (line_.size() < 3) {
-            events.cut = customer_arrives(std::uniform_int_distribution<int>(0, 3)(rng_));
+            const bool someone_waiting = !line_.empty();
+            const bool cut = customer_arrives(std::uniform_int_distribution<int>(0, 3)(rng_));
+            events.cut = cut && someone_waiting;
             events.changed = true;
         }
     }

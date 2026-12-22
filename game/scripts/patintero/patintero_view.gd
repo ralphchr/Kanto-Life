@@ -13,7 +13,8 @@ const UI_DIR := "res://ui/patintero/"
 const FONT_DIR := "res://fonts/pixelify_kanto/"
 
 const TILE: int = 32
-const MOVE_TIME: float = 0.32  # glides smoothly across the 450 ms player step cadence (150 ms * 3 ticks)
+const MOVE_TIME: float = 0.45  # the player steps every 3 ticks of 150 ms, so a held key glides without stopping
+const SETTLE_TIME: float = 0.06  # keeps the walk cycle going until the next step can arrive
 const PREVIEW_TIME: float = 0.08
 const BANNER_IN_TIME: float = 0.34
 const DIR_RIGHT: int = 1  # same numbers as patintero_screen.gd (screen directions)
@@ -61,10 +62,10 @@ var _reward_pesos: int = 20
 var _wins_left: int = 3
 
 var _holder: Control
+var _banderitas: TextureRect
 var _frame: ColorRect
 var _court_root: Control
 var _court_tex: TextureRect
-var _center_lane: ColorRect
 var _marks: Control
 var _players: Node2D
 var _fx: Node2D
@@ -243,13 +244,11 @@ func build_court(cols: int, rows: int, line_rows: Array, center_col: int, center
 	_rows = rows
 	for id: Variant in _sprites.keys():
 		remove_player(int(id))
-	_court_tex.texture = Art.court_texture(cols, rows, line_rows, center_col)
+	_court_tex.texture = Art.court_texture(cols, rows, line_rows, center_col, center_min, center_max)
 	# Rotate the painted floor clockwise. Players and HUD remain upright.
 	_court_tex.rotation = PI / 2.0
 	_court_tex.position = Vector2(rows * TILE, 0)
-	_center_lane.position = Vector2((rows - 1 - center_max) * TILE, center_col * TILE + 14)
-	_center_lane.size = Vector2((center_max - center_min + 1) * TILE, 4)
-	_draw_marks(line_rows, center_col, center_min, center_max)
+	_draw_light()
 	_fit_court()
 
 
@@ -393,6 +392,11 @@ func place_player(id: int, team: StringName, col: int, row: int, facing: StringN
 		spr.position = target
 		spr.scale = Vector2.ONE
 		spr.offset = Vector2(0.0, -9.0)
+		var shadow := Sprite2D.new()
+		shadow.texture = Art.contact_shadow()
+		shadow.position = Vector2(2.0, 10.0)  # falls away from the top-left light
+		shadow.show_behind_parent = true
+		spr.add_child(shadow)
 		_players.add_child(spr)
 		_sprites[id] = spr
 	elif spr.get_meta(&"tile_target", target) != target:
@@ -400,7 +404,8 @@ func place_player(id: int, team: StringName, col: int, row: int, facing: StringN
 			(_tweens[id] as Tween).kill()
 		var tween: Tween = create_tween()
 		tween.tween_property(spr, "position", target, MOVE_TIME)
-		tween.finished.connect(_settle.bind(id))
+		tween.tween_interval(SETTLE_TIME)
+		tween.tween_callback(_settle.bind(id))
 		_tweens[id] = tween
 	spr.set_meta(&"tile_target", target)
 	spr.z_index = col * 2 + (0 if state == &"tagged" else 1)
@@ -624,9 +629,10 @@ func _make_action_button(prefix: String, pos: Vector2, sz: Vector2, key_text: St
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(content)
 
-	var cap: NinePatchRect = _make_keycap(key_text, key_w)
-	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	content.add_child(cap)
+	if not key_text.is_empty():
+		var cap: NinePatchRect = _make_keycap(key_text, key_w)
+		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		content.add_child(cap)
 
 	var lbl := Label.new()
 	lbl.text = label_text
@@ -639,7 +645,7 @@ func _make_action_button(prefix: String, pos: Vector2, sz: Vector2, key_text: St
 		if pressed_now:
 			bg.texture = tex_pressed
 			content.position.y = 18.0
-		elif btn.is_hovered():
+		elif btn.is_hovered() or btn.has_focus():
 			bg.texture = tex_hover
 			content.position.y = 12.0
 		else:
@@ -650,6 +656,8 @@ func _make_action_button(prefix: String, pos: Vector2, sz: Vector2, key_text: St
 	btn.mouse_exited.connect(func() -> void: refresh_state.call(false))
 	btn.button_down.connect(func() -> void: refresh_state.call(true))
 	btn.button_up.connect(func() -> void: refresh_state.call(false))
+	btn.focus_entered.connect(func() -> void: refresh_state.call(false))
+	btn.focus_exited.connect(func() -> void: refresh_state.call(false))
 	btn.pressed.connect(on_press)
 	return btn
 
@@ -671,6 +679,11 @@ func _build_background() -> void:
 
 
 func _build_court_nodes() -> void:
+	_banderitas = TextureRect.new()
+	_banderitas.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_banderitas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_banderitas)
+
 	_holder = Control.new()
 	_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_holder)
@@ -706,11 +719,6 @@ func _build_court_nodes() -> void:
 	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_court_root.add_child(_marks)
 
-	_center_lane = ColorRect.new()
-	_center_lane.color = Art.CHALK
-	_center_lane.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_court_root.add_child(_center_lane)
-
 	_players = Node2D.new()
 	_players.y_sort_enabled = false
 	_court_root.add_child(_players)
@@ -740,6 +748,11 @@ func _fit_court() -> void:
 	_holder.size = _holder.custom_minimum_size
 	var top_y: float = 216.0
 	_holder.position = Vector2(roundf((view_sz.x - _holder.size.x) * 0.5), top_y)
+	if _banderitas != null:
+		var flags: int = int(_holder.size.x / 2.0)
+		_banderitas.texture = Art.banderitas(flags)
+		_banderitas.size = Vector2(flags, 16) * 2.0
+		_banderitas.position = Vector2(_holder.position.x, 141.0)
 
 	if _start_label != null and _finish_label != null:
 		var col_w: float = TILE * _scale
@@ -751,28 +764,22 @@ func _fit_court() -> void:
 	_update_you_tag_pos()
 
 
-func _draw_marks(line_rows: Array, center_col: int, center_min: int, center_max: int) -> void:
+## Warm light from the top left over the court, fading to a cool shade at the bottom right.
+func _draw_light() -> void:
 	for c: Node in _marks.get_children():
 		c.queue_free()
-	var tint := ColorRect.new()
-	tint.color = Color(KantoTheme.INK, 0.22)
-	tint.size = Vector2(_rows * TILE, _cols * TILE)
-	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_marks.add_child(tint)
-	for r: Variant in line_rows:
-		var x: float = (_rows - 1 - int(r)) * TILE + 16
-		_mark_bar(Rect2(x - 4, 0, 8, _cols * TILE), KantoTheme.INK)
-		_mark_bar(Rect2(x - 2, 0, 4, _cols * TILE), Art.CHALK)
-	_mark_bar(Rect2((_rows - 1 - center_max) * TILE - 2, center_col * TILE + 12, (center_max - center_min + 1) * TILE + 4, 8), KantoTheme.INK)
-
-
-func _mark_bar(rect: Rect2, color: Color) -> void:
-	var bar := ColorRect.new()
-	bar.color = color
-	bar.position = rect.position
-	bar.size = rect.size
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_marks.add_child(bar)
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color(1.0, 0.82, 0.48, 0.20), Color(1.0, 0.82, 0.48, 0.0), Color(0.08, 0.06, 0.24, 0.30)])
+	ramp.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	var tex := GradientTexture2D.new()
+	tex.gradient = ramp
+	tex.fill_to = Vector2(1.0, 1.0)
+	tex.width = _rows * TILE
+	tex.height = _cols * TILE
+	var light := TextureRect.new()
+	light.texture = tex
+	light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marks.add_child(light)
 
 
 # ================================================================== in-game HUD
@@ -968,7 +975,7 @@ func _build_hud() -> void:
 
 	_leave_btn = _make_action_button(
 		"btn_red_9slice", Vector2(1649, 981), Vector2(247, 81),
-		"Esc", 78.0, "Leave", true, func() -> void: leave_pressed.emit()
+		"", 0.0, "Leave", true, func() -> void: leave_pressed.emit()  # no key: Esc pauses mid-round
 	)
 	_hud_root.add_child(_leave_btn)
 
@@ -1034,6 +1041,10 @@ func _build_intro_overlay() -> void:
 	_intro_overlay.visible = false
 	_intro_overlay.z_index = 150
 	_intro_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_intro_overlay.gui_input.connect(func(event: InputEvent) -> void:
+		var click: InputEventMouseButton = event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			_intro_skip_requested = true)
 	add_child(_intro_overlay)
 
 	_intro_dim = ColorRect.new()
@@ -1416,8 +1427,8 @@ func _build_role_overlay() -> void:
 
 	# Footer hints (centred, top y 993, 51px gaps between groups)
 	var footer := HBoxContainer.new()
-	footer.position = Vector2(0, 993)
-	footer.size = Vector2(1920, 51)
+	footer.position = Vector2(0, 975)
+	footer.size = Vector2(1920, 81)
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	footer.add_theme_constant_override("separation", 51)
 	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1425,6 +1436,7 @@ func _build_role_overlay() -> void:
 
 	var g1 := HBoxContainer.new()
 	g1.add_theme_constant_override("separation", 12)
+	g1.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	g1.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g1.add_child(_make_keycap("A", 51.0))
 	g1.add_child(_make_keycap("D", 51.0))
@@ -1437,6 +1449,7 @@ func _build_role_overlay() -> void:
 
 	var g2 := HBoxContainer.new()
 	g2.add_theme_constant_override("separation", 12)
+	g2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	g2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g2.add_child(_make_keycap("Enter", 114.0))
 	var choose_lbl := Label.new()
@@ -1446,16 +1459,10 @@ func _build_role_overlay() -> void:
 	g2.add_child(choose_lbl)
 	footer.add_child(g2)
 
-	var g3 := HBoxContainer.new()
-	g3.add_theme_constant_override("separation", 12)
-	g3.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	g3.add_child(_make_keycap("Esc", 84.0))
-	var leave_lbl := Label.new()
-	leave_lbl.text = "Leave court"
-	leave_lbl.label_settings = _ls_chalk(27)
-	leave_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	g3.add_child(leave_lbl)
-	footer.add_child(g3)
+	footer.add_child(_make_action_button(
+		"btn_red_9slice", Vector2.ZERO, Vector2(360, 81),
+		"Esc", 78.0, "Leave court", true, func() -> void: leave_pressed.emit()
+	))
 
 
 func _select_side(idx: int, animate: bool = true) -> void:

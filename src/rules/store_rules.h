@@ -3,6 +3,7 @@
 
 #include "../adt/deque.h"
 #include "../adt/dll.h"
+#include "../adt/hash_table.h"
 #include "../adt/stack.h"
 #include "../adt/vector.h"
 #include "game_state.h"
@@ -71,6 +72,7 @@ public:
 struct StoreCustomer {
     int variant = 0;  // store view supports sprite variants 0..3
     bool cutter = false;
+    int id = 0;       // arrival number, so the screen can follow one kid through the line
 };
 
 struct StoreTransaction {
@@ -86,12 +88,12 @@ struct PilaEvents {
     bool cut = false;      // the arriving kid singit to the front
 };
 
-// Temporary catalog storage is a fixed 7-element array until Yesha's
-// HashTable<std::string, StoreItem> is available. No STL containers are used.
+// The catalog array keeps the shelf order; a HashTable maps each item id to its place in that array.
 // This class is pure C++ and never includes Godot headers.
 class StoreRules {
     GameState& state_;
     StoreItem catalog_[kStoreProductCount];
+    HashTable<std::string, int> catalog_index_;  // item id -> index in catalog_
     bool sold_ever_[kStoreProductCount]{};
     StoreShelf shelf_;
     StoreCart cart_;
@@ -100,6 +102,7 @@ class StoreRules {
     Vector<int> last_pack_pogs_;
     std::mt19937 rng_;
     int last_restock_day_;
+    int customers_seen_ = 0;
     double arrival_timer_ = 0.0;
     double next_arrival_s_ = 4.0;
     double serve_timer_ = 0.0;
@@ -108,9 +111,9 @@ class StoreRules {
     int reserved_count(int index) const;
     bool can_buy_one(int index, std::string& reason) const;
 public:
-    // O(n): initializes the catalog and local RNG with a reproducible seed.
+    // O(n): initializes the catalog, its id index and local RNG with a reproducible seed.
     explicit StoreRules(GameState& state, unsigned seed = 12345u);
-    // O(n): obtains an item's current record; false for unknown id.
+    // O(1) average: obtains an item's current record; false for unknown id.
     bool get_item(const std::string& id, StoreItem& out) const;
     // O(n): reads up to 4 shelf products, including current stock.
     Vector<StoreItem> visible_items() const;
@@ -118,7 +121,7 @@ public:
     void shelf_next();
     // O(1): selects the previous shelf item.
     void shelf_prev();
-    // O(n): validates and adds one product; error in reason.
+    // O(c) for a cart of c entries: validates and adds one product; error in reason.
     bool add_to_cart(const std::string& id, std::string& reason);
     // O(1): undoes the most recent cart addition.
     bool undo_last();
@@ -140,7 +143,7 @@ public:
     bool customer_arrives(int variant);
     // O(1) amortized: deterministic injection for tests; true means cutter.
     void customer_arrives(int variant, bool cuts);
-    // O(n): serves first NPC, buying one specified in-stock item (shared stock).
+    // O(1) average amortized: serves first NPC, buying one specified in-stock item (shared stock).
     bool serve_next_customer(const std::string& item_id, std::string& reason);
     // O(1): returns NPCs waiting in line.
     int line_size() const;

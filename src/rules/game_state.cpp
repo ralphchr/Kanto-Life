@@ -12,32 +12,30 @@ constexpr float kPlayableSpanMinutes =
 constexpr int kRainFadeMinutes = 10;
 constexpr int kOvercastLeadMinutes = 45;
 constexpr int kOvercastClearMinutes = 20;
+constexpr int kMaxSavedDay = 100000;  // a damaged save beyond this would stall the weather loop
 
 void week_rain_days(int week, int& out_a, int& out_b) {
-    int min_a = (week <= 0) ? 1 : 0;
-    if (week > 0) {
-        int prev_a = 0;
-        int prev_b = 0;
-        week_rain_days(week - 1, prev_a, prev_b);
-        if (prev_b == 6) {
-            min_a = 1;
+    // Each week depends on the one before (no rain on two days in a row), so walk up from week 0.
+    int previous_b = 0;
+    for (int w = 0; w <= week; ++w) {
+        const int min_a = (w == 0 || previous_b == 6) ? 1 : 0;
+        int pairs_a[21]{};
+        int pairs_b[21]{};
+        int count = 0;
+        for (int a = min_a; a <= 4; ++a) {
+            for (int b = a + 2; b <= 6; ++b) {
+                pairs_a[count] = a;
+                pairs_b[count] = b;
+                ++count;
+            }
         }
+        std::mt19937 rng(0x5241494Eu ^ static_cast<unsigned int>(w * 7919 + 17));
+        std::uniform_int_distribution<int> pick(0, count - 1);
+        const int idx = pick(rng);
+        out_a = pairs_a[idx];
+        out_b = pairs_b[idx];
+        previous_b = out_b;
     }
-    int pairs_a[21]{};
-    int pairs_b[21]{};
-    int count = 0;
-    for (int a = min_a; a <= 4; ++a) {
-        for (int b = a + 2; b <= 6; ++b) {
-            pairs_a[count] = a;
-            pairs_b[count] = b;
-            ++count;
-        }
-    }
-    std::mt19937 rng(0x5241494Eu ^ static_cast<unsigned int>(week * 7919 + 17));
-    std::uniform_int_distribution<int> pick(0, count - 1);
-    const int idx = pick(rng);
-    out_a = pairs_a[idx];
-    out_b = pairs_b[idx];
 }
 }  // namespace
 
@@ -506,7 +504,8 @@ bool valid_event(const Event& event) {
 }
 
 bool GameState::import_state(const SaveData& data) {
-    if (data.version != 1 || data.pesos < 0 || data.day < 1 || data.patintero_wins_today < 0 ||
+    if (data.version != 1 || data.pesos < 0 || data.day < 1 || data.day > kMaxSavedDay ||
+        data.patintero_wins_today < 0 ||
         !std::isfinite(data.time_of_day) || data.time_of_day < 0.0f || data.time_of_day >= 1.0f ||
         !std::isfinite(data.elapsed_seconds) || data.elapsed_seconds < 0.0 ||
         (data.curfew_pending && !data.curfew_triggered_today)) return false;

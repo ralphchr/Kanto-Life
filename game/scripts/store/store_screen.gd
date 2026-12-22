@@ -5,8 +5,7 @@ signal closed
 const VIEW_SCENE: PackedScene = preload("res://scenes/store/store_view.tscn")
 var _session: Object = null
 var _view: Control = null
-var _pila_names: Array[String] = []
-var _prev_pila_variants: Array[int] = []
+var _pila_names: Dictionary = {}  # kid id -> name
 
 func set_store_session(session: Object) -> void:
 	_session = session
@@ -26,43 +25,32 @@ func _ready() -> void:
 	_view.leave_pressed.connect(close)
 	_refresh_all()
 	TutorialOverlay.attach(self, &"store", 234.0, 22.0)  # "? How to use" button beside Leave
+	# Keys drive the shelf here, so Enter must not press the help button again after closing it.
+	for child: Node in get_children():
+		if child is Button:
+			(child as Button).focus_mode = Control.FOCUS_NONE
 
-func _refresh_all(did_cut: bool = false) -> void:
+func _refresh_all() -> void:
 	if _session == null or _view == null:
 		return
 	_session.call("sync_day")
 	_view.set_pesos(int(_session.call("get_pesos")))
 	_view.set_items(_session.call("get_visible_items"))
 	_view.set_cart(_session.call("get_cart_lines"), int(_session.call("get_cart_total")))
-	_view.set_pila(_sync_pila_names(_session.call("get_pila"), did_cut))
+	_view.set_pila(_named_pila(_session.call("get_pila")))
 
 
-func _sync_pila_names(raw_pila: Array, did_cut: bool) -> Array:
-	var cur_variants: Array[int] = []
-	for entry: Variant in raw_pila:
-		var v: int = int(entry.get("variant", 0)) if entry is Dictionary else int(entry)
-		cur_variants.append(v)
-	if did_cut:
-		if not _prev_pila_variants.is_empty() and cur_variants.size() == _prev_pila_variants.size() and not _pila_names.is_empty():
-			_pila_names.pop_front()
-		_pila_names.push_front(NamePool.pick_one(_pila_names))
-	else:
-		if not _prev_pila_variants.is_empty() and cur_variants.size() < _prev_pila_variants.size():
-			while _pila_names.size() > cur_variants.size():
-				_pila_names.pop_front()
-		elif not _prev_pila_variants.is_empty() and cur_variants.size() == _prev_pila_variants.size() and cur_variants != _prev_pila_variants:
-			if not _pila_names.is_empty():
-				_pila_names.pop_front()
-			_pila_names.append(NamePool.pick_one(_pila_names))
-	while _pila_names.size() > cur_variants.size():
-		_pila_names.pop_back()
-	while _pila_names.size() < cur_variants.size():
-		_pila_names.append(NamePool.pick_one(_pila_names))
-	_prev_pila_variants = cur_variants
-	var enriched: Array = []
-	for i: int in range(cur_variants.size()):
-		enriched.append({"variant": cur_variants[i], "name": _pila_names[i]})
-	return enriched
+## Each kid keeps the name given on arrival, looked up by the number the C++ line gives them.
+func _named_pila(line: Array) -> Array:
+	var kept: Dictionary = {}
+	var used: Array[String] = []
+	for entry: Dictionary in line:
+		var id: int = int(entry["id"])
+		kept[id] = _pila_names[id] if _pila_names.has(id) else NamePool.pick_one(used)
+		used.append(str(kept[id]))
+		entry["name"] = kept[id]
+	_pila_names = kept
+	return line
 
 
 ## The pila moves while you shop: kids arrive (some singit), get served, and buy from the same stock.
@@ -73,9 +61,10 @@ func _process(delta: float) -> void:
 	if not bool(pila.get("changed", false)):
 		return
 	var did_cut: bool = bool(pila.get("cut", false))
-	_refresh_all(did_cut)
-	if did_cut and not _pila_names.is_empty():
-		_view.show_bubble(0, "%s: Singit ako ha!" % _pila_names[0])
+	_refresh_all()
+	if did_cut:
+		var front: Dictionary = (_session.call("get_pila") as Array)[0]
+		_view.show_bubble(0, "%s: Singit ako ha!" % _pila_names[int(front["id"])])
 
 func _on_prev() -> void:
 	_session.call("shelf_prev")
@@ -91,6 +80,8 @@ func _on_add(id: StringName) -> void:
 		_view.show_error(error_text)
 		if error_text == "Sold out.":
 			_view.show_sold_out(id)
+	else:
+		_view.show_pickup(id)
 	_refresh_all()
 
 func _on_undo() -> void:

@@ -43,10 +43,11 @@ public:
 
     // O(1) amortized: pushes value onto the top of the stack.
     void push(const T& value) {
+        T copy = value;  // value may refer to an element that grow() is about to delete
         if (size_ == capacity_) {
             grow();
         }
-        data_[size_++] = value;
+        data_[size_++] = copy;
     }
 
     // O(1): removes and returns the top element (precondition: !empty()).

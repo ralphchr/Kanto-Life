@@ -109,7 +109,7 @@ void test_store_rules() {
         assert(pila.get_item(make_store_item(static_cast<StoreProduct>(i)).id, it));
         stock_before += it.stock;
     }
-    for (int i = 0; i < 1200; ++i) {  // 120 simulated seconds
+    for (int i = 0; i < 6000; ++i) {  // 600 simulated seconds, so a singit past a waiting kid happens
         const PilaEvents e = pila.step_pila(0.1);
         if (e.cut) ++cuts;
         if (pila.line_size() > longest) longest = pila.line_size();
