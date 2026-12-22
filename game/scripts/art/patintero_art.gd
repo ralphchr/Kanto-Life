@@ -5,6 +5,21 @@ extends RefCounted
 
 const TILE: int = 32
 const SPRITE: int = 24
+const SPRITE_W: int = 24
+const SPRITE_H: int = 43
+const SHEET_DIR := "res://characters/sprites/"
+const RUNNER_SHEETS: Array[String] = [
+	SHEET_DIR + "patintero_runner_0.png",
+	SHEET_DIR + "patintero_runner_1.png",
+	SHEET_DIR + "patintero_runner_2.png",
+]
+const GUARD_SHEETS: Array[String] = [
+	SHEET_DIR + "patintero_guard_0.png",
+	SHEET_DIR + "patintero_guard_1.png",
+	SHEET_DIR + "patintero_guard_2.png",
+	SHEET_DIR + "patintero_guard_3.png",
+]
+const SHEET_DIRS: Array[String] = ["down", "left", "right", "up"]
 const INK: Color = Color("1a1020")
 const CHALK: Color = Color("f4ecd8")
 const ASPHALT: Color = Color("77726e")
@@ -27,6 +42,7 @@ const ATTACKER_VARIATIONS: int = 3
 const DEFENDER_VARIATIONS: int = 4
 
 static var _frames_cache: Dictionary = {}
+static var _sheet_image_cache: Dictionary = {}
 
 
 # ================================================================== helpers
@@ -459,321 +475,103 @@ static func variation_count(team: StringName) -> int:
 	return ATTACKER_VARIATIONS if team == &"attacker" else DEFENDER_VARIATIONS
 
 
+static func _sheet_path(team: StringName, variation: int) -> String:
+	var list: Array[String] = RUNNER_SHEETS if team == &"attacker" else GUARD_SHEETS
+	return list[posmod(variation, list.size())]
+
+
+static func _sheet_image(team: StringName, variation: int) -> Image:
+	var path: String = _sheet_path(team, variation)
+	if _sheet_image_cache.has(path):
+		return _sheet_image_cache[path] as Image
+	var tex: Texture2D = load(path) as Texture2D
+	if tex == null:
+		return Image.create_empty(SPRITE_W * 4, SPRITE_H * 7, false, Image.FORMAT_RGBA8)
+	var img: Image = tex.get_image()
+	if img != null:
+		img.clear_mipmaps()
+		img.convert(Image.FORMAT_RGBA8)
+		_sheet_image_cache[path] = img
+	return img
+
+
 static func _look(team: StringName, variation: int) -> Dictionary:
 	if team == &"attacker":
 		var looks: Array[Dictionary] = [
-			{"skin": Color("c68a5a"), "hair": Color("1e1612"), "shirt": Color("3b78e0"), "shorts": Color("f0e8d0"), "style": 0, "stripe": Color("ffffff"), "cap": ATTACK},
-			{"skin": Color("e2b28a"), "hair": Color("4a3222"), "shirt": Color("2f62c8"), "shorts": Color("2b3a5a"), "style": 1, "stripe": Color("ffffff"), "cap": ATTACK},
-			{"skin": Color("9a6440"), "hair": Color("1a1020"), "shirt": Color("4f8cf2"), "shorts": Color("f0b838"), "style": 2, "stripe": Color("ffffff"), "cap": Color("2a4fa8")},
+			{"variation": 0, "skin": Color("e2a982"), "hair": Color("2a2326"), "shirt": Color("3f6fc0"), "shorts": Color("c9a56a")},
+			{"variation": 1, "skin": Color("ebbd9a"), "hair": Color("6e4428"), "shirt": Color("5aa0c8"), "shorts": Color("3f4d75")},
+			{"variation": 2, "skin": Color("c68a60"), "hair": Color("3f2a22"), "shirt": Color("3f6fc0"), "shorts": Color("2a4e8c")},
 		]
-		return looks[variation % looks.size()]
+		return looks[posmod(variation, looks.size())]
 	var dl: Array[Dictionary] = [
-		{"skin": Color("c68a5a"), "hair": Color("1e1612"), "shirt": Color("d9433a"), "shorts": Color("4a4450"), "style": 0, "stripe": GOLD, "cap": DEFEND},
-		{"skin": Color("be7e52"), "hair": Color("1a1020"), "shirt": Color("c23a2e"), "shorts": Color("2b2230"), "style": 1, "stripe": GOLD, "cap": DEFEND},
-		{"skin": Color("e2b28a"), "hair": Color("7a4a22"), "shirt": Color("e05a48"), "shorts": Color("4a4450"), "style": 3, "stripe": GOLD, "cap": DEFEND},
-		{"skin": Color("8a5a3a"), "hair": Color("1e1612"), "shirt": Color("b8322a"), "shorts": Color("5a5a64"), "style": 2, "stripe": GOLD, "cap": Color("8e2220")},
+		{"variation": 0, "skin": Color("e2a982"), "hair": Color("2a2326"), "shirt": Color("c8303c"), "shorts": Color("4a4a52")},
+		{"variation": 1, "skin": Color("c68a60"), "hair": Color("2a2326"), "shirt": Color("c8303c"), "shorts": Color("3a4660")},
+		{"variation": 2, "skin": Color("ebbd9a"), "hair": Color("7a3a24"), "shirt": Color("c8303c"), "shorts": Color("5a5048")},
+		{"variation": 3, "skin": Color("8f5a3a"), "hair": Color("2a2326"), "shirt": Color("7a2f3c"), "shorts": Color("c9a56a")},
 	]
-	return dl[variation % dl.size()]
+	return dl[posmod(variation, dl.size())]
 
 
-## SpriteFrames for one player look. Animations: idle_<dir> (2 frames), walk_<dir> (4), crossing_<dir> (2),
-## tagged (2), cheer (2), with dir in down/up/left/right. Frames are 24x24, feet near the bottom center.
+static func _frame_coords(kind: String, dir: String, step: int) -> Vector2i:
+	var dir_idx: int = SHEET_DIRS.find(dir)
+	if dir_idx < 0:
+		dir_idx = 0
+	match kind:
+		"idle":
+			return Vector2i(1, dir_idx)
+		"walk":
+			return Vector2i(posmod(step, 4), dir_idx)
+		"crossing":
+			return Vector2i(dir_idx, 4 + posmod(step, 2))
+		"tagged":
+			return Vector2i(posmod(step, 2), 6)
+		"cheer":
+			return Vector2i(2 + posmod(step, 2), 6)
+		_:
+			return Vector2i(1, dir_idx)
+
+
+## SpriteFrames for one B1-style Patintero player. Animations: idle_<dir> (1 frame), walk_<dir> (4),
+## crossing_<dir> (2), tagged (2), cheer (2), with dir in down/up/left/right. Frames are 24x43.
 static func character_frames(team: StringName, variation: int) -> SpriteFrames:
 	var key: String = "frames_%s_%d" % [team, variation]
 	if _frames_cache.has(key):
 		return _frames_cache[key]
+	var sheet: Texture2D = load(_sheet_path(team, variation)) as Texture2D
 	var frames: SpriteFrames = SpriteFrames.new()
-	frames.remove_animation(&"default")
-	var look: Dictionary = _look(team, variation)
+	if frames.has_animation(&"default"):
+		frames.remove_animation(&"default")
 	for dir: StringName in DIRS:
-		_add_anim(frames, StringName("idle_%s" % dir), 2.0, team, look, "idle", String(dir), 2)
-		_add_anim(frames, StringName("walk_%s" % dir), 8.0, team, look, "walk", String(dir), 4)
-		_add_anim(frames, StringName("crossing_%s" % dir), 10.0, team, look, "crossing", String(dir), 2)
-	_add_anim(frames, &"tagged", 3.0, team, look, "tagged", "down", 2)
-	_add_anim(frames, &"cheer", 6.0, team, look, "cheer", "down", 2)
+		var d: String = String(dir)
+		_add_sheet_anim(frames, StringName("idle_%s" % d), 2.0, sheet, "idle", d, 1, false)
+		_add_sheet_anim(frames, StringName("walk_%s" % d), 8.0, sheet, "walk", d, 4, true)
+		_add_sheet_anim(frames, StringName("crossing_%s" % d), 10.0, sheet, "crossing", d, 2, true)
+	_add_sheet_anim(frames, &"tagged", 3.0, sheet, "tagged", "down", 2, true)
+	_add_sheet_anim(frames, &"cheer", 6.0, sheet, "cheer", "down", 2, true)
 	_frames_cache[key] = frames
 	return frames
 
 
-static func _add_anim(frames: SpriteFrames, anim: StringName, fps: float, team: StringName, look: Dictionary, kind: String, dir: String, count: int) -> void:
+static func _add_sheet_anim(frames: SpriteFrames, anim: StringName, fps: float, sheet: Texture2D, kind: String, dir: String, count: int, loop: bool) -> void:
 	frames.add_animation(anim)
 	frames.set_animation_speed(anim, fps)
-	frames.set_animation_loop(anim, true)
+	frames.set_animation_loop(anim, loop)
 	for step: int in range(count):
-		frames.add_frame(anim, _tex(char_image(team, look, kind, dir, step)))
+		var rc: Vector2i = _frame_coords(kind, dir, step)
+		var at := AtlasTexture.new()
+		at.atlas = sheet
+		at.region = Rect2(rc.x * SPRITE_W, rc.y * SPRITE_H, SPRITE_W, SPRITE_H)
+		frames.add_frame(anim, at)
 
 
-## One composed 24x24 frame (team ring + shadow + outlined body).
+## One composed 24x43 B1-style Patintero frame sliced from the pre-built character sheet.
 static func char_image(team: StringName, look: Dictionary, kind: String, dir: String, step: int) -> Image:
-	var img: Image = _img(SPRITE, SPRITE)
-	match kind:
-		"tagged":
-			_body_tagged(img, look, step)
-		"cheer":
-			var jump: int = 2 if step == 1 else 0
-			_body_fb(img, look, false, 0, false, -jump, 21 - jump, true)
-		_:
-			var walking: bool = kind != "idle"
-			var crouch: int = 2 if kind == "crossing" else 0
-			var s: int = step * 2 if kind == "crossing" else step
-			if dir == "left" or dir == "right":
-				_body_side(img, look, s, walking, crouch, 21, -1 if kind == "crossing" else 0)
-			else:
-				_body_fb(img, look, dir == "up", s, walking, crouch, 21, false)
-	PixelTextures.outline(img, INK)
-	if kind == "tagged":
-		_stars(img, step)
-	if kind == "crossing":
-		_speed_lines(img, dir)
-	if dir == "right":
-		img.flip_x()
-	var out: Image = _img(SPRITE, SPRITE)
-	_team_ring(out, team)
-	out.blend_rect(img, Rect2i(0, 0, SPRITE, SPRITE), Vector2i.ZERO)
-	return out
+	var src: Image = _sheet_image(team, int(look.get("variation", 0)))
+	var rc: Vector2i = _frame_coords(kind, dir, step)
+	return src.get_region(Rect2i(rc.x * SPRITE_W, rc.y * SPRITE_H, SPRITE_W, SPRITE_H))
 
 
-static func _team_ring(img: Image, team: StringName) -> void:
-	var c: Color = team_color(team)
-	for y: int in range(SPRITE):
-		for x: int in range(SPRITE):
-			var nd: float = pow((x + 0.5 - 12.0) / 10.8, 2.0) + pow((y + 0.5 - 21.0) / 3.3, 2.0)
-			if nd <= 0.5:
-				img.set_pixel(x, y, Color(c.darkened(0.45), 0.8))
-			elif nd <= 1.0:
-				img.set_pixel(x, y, Color(c.lightened(0.15), 0.95))
-
-
-static func _hair_front(img: Image, look: Dictionary, ht: int) -> void:
-	var hair: Color = look["hair"]
-	var cap: Color = look["cap"]
-	var stripe: Color = look["stripe"]
-	match int(look["style"]):
-		0:
-			_rounded(img, 7, ht, 10, 4, hair)
-			_blk(img, 7, ht + 4, 1, 2, hair)
-			_blk(img, 16, ht + 4, 1, 2, hair)
-			_blk(img, 8, ht + 3, 3, 1, hair)
-			_px(img, 9, ht + 1, hair.lightened(0.3))
-		1:
-			_rounded(img, 7, ht, 10, 4, hair)
-			_blk(img, 6, ht + 2, 2, 10, hair)
-			_blk(img, 16, ht + 2, 2, 10, hair)
-			_blk(img, 8, ht + 3, 4, 1, hair)
-			_px(img, 9, ht + 1, hair.lightened(0.3))
-		2:
-			_blk(img, 7, ht + 4, 1, 2, hair)
-			_blk(img, 16, ht + 4, 1, 2, hair)
-			_rounded(img, 7, ht - 1, 10, 4, cap)
-			_blk(img, 6, ht + 3, 12, 1, cap.darkened(0.35))
-			_px(img, 10, ht, cap.lightened(0.35))
-		_:
-			_rounded(img, 7, ht, 10, 3, hair)
-			_blk(img, 7, ht + 3, 10, 1, stripe if stripe != Color("ffffff") else GOLD)
-			_px(img, 9, ht + 1, hair.lightened(0.3))
-
-
-static func _hair_back(img: Image, look: Dictionary, ht: int) -> void:
-	var hair: Color = look["hair"]
-	var cap: Color = look["cap"]
-	match int(look["style"]):
-		0:
-			_rounded(img, 7, ht, 10, 8, hair)
-		1:
-			_rounded(img, 7, ht, 10, 9, hair)
-			_blk(img, 6, ht + 3, 12, 9, hair)
-		2:
-			_rounded(img, 7, ht + 2, 10, 6, hair)
-			_rounded(img, 7, ht - 1, 10, 5, cap)
-			_blk(img, 7, ht + 3, 10, 1, cap.darkened(0.3))
-		_:
-			_rounded(img, 7, ht, 10, 8, hair)
-			_blk(img, 7, ht + 3, 10, 1, GOLD)
-	_px(img, 9, ht + 1, hair.lightened(0.3))
-
-
-static func _hair_side(img: Image, look: Dictionary, ht: int, lean: int) -> void:
-	var hair: Color = look["hair"]
-	var cap: Color = look["cap"]
-	var x: int = 7 + lean
-	match int(look["style"]):
-		0:
-			_rounded(img, x, ht, 10, 4, hair)
-			_blk(img, x + 5, ht + 3, 5, 5, hair)
-		1:
-			_rounded(img, x, ht, 10, 4, hair)
-			_blk(img, x + 5, ht + 2, 5, 11, hair)
-		2:
-			_blk(img, x + 5, ht + 4, 5, 3, hair)
-			_rounded(img, x, ht - 1, 10, 4, cap)
-			_blk(img, x - 3, ht + 3, 9, 1, cap.darkened(0.35))
-		_:
-			_rounded(img, x, ht, 10, 3, hair)
-			_blk(img, x + 5, ht + 3, 5, 4, hair)
-			_blk(img, x, ht + 3, 10, 1, GOLD)
-	_px(img, x + 3, ht + 1, hair.lightened(0.3))
-
-
-static func _face_front(img: Image, look: Dictionary, ht: int, open_mouth: bool) -> void:
-	var skin: Color = look["skin"]
-	_rounded(img, 7, ht, 10, 9, skin)
-	_fill(img, 9, ht + 8, 6, 1, skin.darkened(0.25))
-	_blk(img, 9, ht + 5, 1, 2, INK)
-	_blk(img, 14, ht + 5, 1, 2, INK)
-	var blush: Color = skin.lerp(Color("e0605a"), 0.45)
-	_px(img, 8, ht + 7, blush)
-	_px(img, 15, ht + 7, blush)
-	if open_mouth:
-		_fill(img, 10, ht + 7, 4, 2, INK)
-		_fill(img, 11, ht + 8, 2, 1, Color("e0605a"))
-	else:
-		_fill(img, 11, ht + 7, 2, 1, skin.darkened(0.45))
-
-
-static func _leg(img: Image, x: int, hip: int, foot: int, skin: Color, wide: int = 3) -> void:
-	if foot > hip:
-		_blk(img, x, hip, wide, foot - hip, skin)
-	_blk(img, x, foot, wide, 1, SHOES)
-
-
-## Front (down) or back (up) view.
-static func _body_fb(img: Image, look: Dictionary, back: bool, step: int, walking: bool, shift: int, feet: int, arms_up: bool) -> void:
-	var skin: Color = look["skin"]
-	var shirt: Color = look["shirt"]
-	var shorts: Color = look["shorts"]
-	var stripe: Color = look["stripe"]
-	var bob: int = 0
-	if walking and step % 2 == 1:
-		bob = -1
-	elif not walking and step == 1:
-		bob = 1
-	var ht: int = 3 + shift + bob
-	var tt: int = ht + 9
-	var hip: int = tt + 7
-	_leg(img, 8, hip, feet - (1 if walking and step == 0 else 0), skin)
-	_leg(img, 13, hip, feet - (1 if walking and step == 2 else 0), skin)
-	_blk(img, 7, tt + 5, 10, 2, shorts)
-	_blk(img, 6, tt, 12, 5, shirt)
-	_fill(img, 6, tt + 4, 12, 1, shirt.darkened(0.22))
-	_fill(img, 7, tt + 2, 10, 1, stripe)
-	for side: int in range(2):
-		var x: int = 4 + side * 14
-		var swing: int = 0
-		if walking and step == side * 2:
-			swing = 1
-		elif walking and step == (1 - side) * 2:
-			swing = -1
-		if arms_up:
-			_blk(img, x - 1 + side * 2, tt - 6, 2, 8, skin)
-			_blk(img, x, tt, 2, 2, shirt.darkened(0.12))
-		else:
-			_blk(img, x, tt + swing, 2, 2, shirt.darkened(0.12))
-			_blk(img, x, tt + 2 + swing, 2, 3, skin)
-	if back:
-		_rounded(img, 7, ht, 10, 9, skin)
-		_hair_back(img, look, ht)
-	else:
-		_face_front(img, look, ht, arms_up)
-		_hair_front(img, look, ht)
-
-
-## Left-facing view (the right view is this one flipped).
-static func _body_side(img: Image, look: Dictionary, step: int, walking: bool, shift: int, feet: int, lean: int) -> void:
-	var skin: Color = look["skin"]
-	var shirt: Color = look["shirt"]
-	var shorts: Color = look["shorts"]
-	var bob: int = 0
-	if walking and step % 2 == 1:
-		bob = -1
-	elif not walking and step == 1:
-		bob = 1
-	var ht: int = 3 + shift + bob
-	var tt: int = ht + 9
-	var hip: int = tt + 7
-	var near_x: int = 10
-	var far_x: int = 11
-	if walking and step % 4 == 0:
-		near_x = 6
-		far_x = 14
-	elif walking and step % 4 == 2:
-		near_x = 14
-		far_x = 6
-	_leg(img, far_x, hip, feet, skin.darkened(0.25))
-	_leg(img, near_x, hip, feet, skin)
-	_blk(img, 8, tt + 5, 8, 2, shorts)
-	_blk(img, 8, tt, 8, 5, shirt)
-	_fill(img, 8, tt + 4, 8, 1, shirt.darkened(0.22))
-	_fill(img, 8, tt + 2, 8, 1, look["stripe"])
-	var arm_x: int = clampi(11 - (near_x - 10), 7, 14)
-	_blk(img, arm_x, tt, 2, 2, shirt.darkened(0.25))
-	_blk(img, arm_x, tt + 2, 2, 3, skin)
-	var x: int = 7 + lean
-	_rounded(img, x, 3 + shift + bob, 10, 9, skin)
-	_fill(img, x + 3, 3 + shift + bob + 8, 5, 1, skin.darkened(0.25))
-	_blk(img, x + 2, 3 + shift + bob + 5, 1, 2, INK)
-	_px(img, x - 1, 3 + shift + bob + 6, skin)
-	_px(img, x + 1, 3 + shift + bob + 7, skin.lerp(Color("e0605a"), 0.45))
-	_fill(img, x + 1, 3 + shift + bob + 8, 2, 1, skin.darkened(0.45))
-	_hair_side(img, look, 3 + shift + bob, lean)
-
-
-static func _body_tagged(img: Image, look: Dictionary, step: int) -> void:
-	var skin: Color = look["skin"]
-	var shirt: Color = (look["shirt"] as Color).lerp(Color(0.5, 0.5, 0.5), 0.45)
-	var shorts: Color = look["shorts"]
-	var ht: int = 7 + step
-	_blk(img, 3, 20, 5, 2, skin)
-	_blk(img, 16, 20, 5, 2, skin)
-	_blk(img, 2, 21, 3, 1, SHOES)
-	_blk(img, 19, 21, 3, 1, SHOES)
-	_blk(img, 7, 19, 10, 2, shorts)
-	_blk(img, 6, ht + 9, 12, 5, shirt)
-	_fill(img, 6, ht + 13, 12, 1, shirt.darkened(0.22))
-	_fill(img, 7, ht + 11, 10, 1, (look["stripe"] as Color).lerp(Color(0.5, 0.5, 0.5), 0.4))
-	_face_front(img, look, ht, false)
-	_fill(img, 10, ht + 6, 4, 2, skin)
-	_fill(img, 10, ht + 7, 4, 1, INK)
-	for ex: int in [8, 13]:  # X eyes
-		_fill(img, ex, ht + 4, 3, 3, skin)
-		_px(img, ex, ht + 4, INK)
-		_px(img, ex + 2, ht + 4, INK)
-		_px(img, ex + 1, ht + 5, INK)
-		_px(img, ex, ht + 6, INK)
-		_px(img, ex + 2, ht + 6, INK)
-	_hair_front(img, look, ht)
-	# hands on head
-	_blk(img, 4, ht + 3, 2, 8, skin)
-	_blk(img, 18, ht + 3, 2, 8, skin)
-	_blk(img, 4, ht + 9, 2, 2, shirt.darkened(0.15))
-	_blk(img, 18, ht + 9, 2, 2, shirt.darkened(0.15))
-	_blk(img, 5, ht + 1, 3, 3, skin.lightened(0.1))
-	_blk(img, 16, ht + 1, 3, 3, skin.lightened(0.1))
-
-
-static func _stars(img: Image, step: int) -> void:
-	for p: Vector2i in [Vector2i(3 + step * 2, 4), Vector2i(19 - step * 2, 3 + step)]:
-		_px(img, p.x, p.y, GOLD)
-		_px(img, p.x - 1, p.y, Color("fbe58a"))
-		_px(img, p.x + 1, p.y, Color("fbe58a"))
-		_px(img, p.x, p.y - 1, Color("fbe58a"))
-		_px(img, p.x, p.y + 1, Color("fbe58a"))
-
-
-static func _speed_lines(img: Image, dir: String) -> void:
-	var c: Color = Color(1, 1, 1, 0.8)
-	match dir:
-		"left", "right":
-			for y: int in [9, 13, 17]:
-				_fill(img, 18 + (y % 3), y, 5 - (y % 3), 1, c)
-		"down":
-			for x: int in [8, 12, 15]:
-				_fill(img, x, 0, 1, 4, c)
-		_:
-			for x: int in [8, 12, 15]:
-				_fill(img, x, 20, 1, 3, c)
-
-
-## One 24x24 frame as a texture (used by the gallery and by role cards).
+## One 24x43 frame as a texture (used by the gallery and by role cards).
 static func character_texture(team: StringName, variation: int, anim: StringName, frame: int = 0) -> Texture2D:
 	return character_frames(team, variation).get_frame_texture(anim, frame)
 
@@ -1027,31 +825,52 @@ static func role_badge(attacker: bool) -> ImageTexture:
 	return tex
 
 
-## A row of little players: `alive` in team color, then `tagged` greyed with X eyes. Each pip 16x16 x scale.
+## A row of B1-style little players: `alive` in team color, then `tagged` greyed with X eyes. Each pip 16x16 x scale.
 static func team_pips(alive: int, tagged: int, team: StringName, scale: int = 2) -> ImageTexture:
 	var total: int = maxi(alive + tagged, 1)
 	var img: Image = _img(total * 16, 16)
-	var look: Dictionary = _look(team, 0)
+	var eye_c: Color = Color("2a1a14")
 	for i: int in range(alive + tagged):
 		var out: bool = i >= alive
+		var look: Dictionary = _look(team, i)
 		var pip: Image = _img(16, 16)
-		var shirt: Color = Color("8a8890") if out else team_color(team)
+		var shirt: Color = Color("8a8890") if out else Color(look["shirt"])
+		var shirt_sh: Color = shirt.darkened(0.28)
+		var shirt_hi: Color = shirt.lightened(0.2)
 		var skin: Color = Color("9a9298") if out else Color(look["skin"])
-		_blk(pip, 3, 9, 10, 5, shirt)
-		_fill(pip, 3, 12, 10, 1, shirt.darkened(0.25))
-		_rounded(pip, 4, 1, 8, 8, skin)
-		_fill(pip, 4, 1, 8, 2, Color("4a4450") if out else Color(look["hair"]))
+		var skin_sh: Color = skin.darkened(0.2)
+		var hair: Color = Color("5a5458") if out else Color(look["hair"])
+		var hair_sh: Color = hair.darkened(0.28)
+		# Torso (B1 flat shading, no black outline, single light column on left)
+		_fill(pip, 3, 11, 10, 5, shirt)
+		_fill(pip, 3, 11, 1, 5, shirt_sh)
+		_fill(pip, 12, 11, 1, 5, shirt_sh)
+		_fill(pip, 4, 11, 1, 5, shirt_hi)
+		_fill(pip, 4, 15, 8, 1, shirt_sh)
+		# Neck
+		_fill(pip, 7, 10, 2, 1, skin_sh)
+		# Head (B1 flat face, darker skin edge, no black outline)
+		_fill(pip, 4, 3, 8, 7, skin)
+		_fill(pip, 4, 3, 1, 6, skin_sh)
+		_fill(pip, 11, 3, 1, 6, skin_sh)
+		_fill(pip, 5, 9, 6, 1, skin_sh)
+		# Hair cap
+		_fill(pip, 4, 1, 8, 3, hair)
+		_fill(pip, 5, 0, 6, 1, hair_sh)
+		_fill(pip, 3, 2, 1, 3, hair_sh)
+		_fill(pip, 12, 2, 1, 3, hair_sh)
+		_fill(pip, 6, 2, 2, 1, hair.lightened(0.22))
 		if out:
 			for ex: int in [5, 9]:
-				_px(pip, ex, 5, INK)
-				_px(pip, ex + 2, 5, INK)
-				_px(pip, ex + 1, 6, INK)
-				_px(pip, ex, 7, INK)
-				_px(pip, ex + 2, 7, INK)
+				_px(pip, ex, 5, eye_c)
+				_px(pip, ex + 2, 5, eye_c)
+				_px(pip, ex + 1, 6, eye_c)
+				_px(pip, ex, 7, eye_c)
+				_px(pip, ex + 2, 7, eye_c)
 		else:
-			_fill(pip, 5, 5, 1, 2, INK)
-			_fill(pip, 10, 5, 1, 2, INK)
-		PixelTextures.outline(pip, INK)
+			_fill(pip, 6, 5, 1, 2, eye_c)
+			_fill(pip, 9, 5, 1, 2, eye_c)
+			_fill(pip, 7, 8, 2, 1, Color("9a4a3c"))
 		img.blend_rect(pip, Rect2i(0, 0, 16, 16), Vector2i(i * 16, 0))
 	return _tex(_scaled(img, scale))
 
@@ -1129,33 +948,43 @@ static func _role_scene_image(attacker: bool) -> Image:
 			elif h < 30:
 				a = ASPHALT.darkened(0.08)
 			scene.set_pixel(x, y, a)
-	var line_y: int = 50 if attacker else 74
+	var line_y: int = 78 if attacker else 88
 	for x: int in range(192):
 		for t: int in range(5):
 			if _hash(x, t, 8) % 100 > 6:
 				scene.set_pixel(x, line_y + t, CHALK if t < 3 else CHALK.darkened(0.17))
 	if attacker:
-		for k: int in range(7):  # chalk arrow up
-			_fill(scene, 94 - k, 66 + k * 2, 5 + k * 2, 2, CHALK.darkened(0.1))
-		_fill(scene, 93, 80, 7, 40, CHALK.darkened(0.1))
+		for k: int in range(6):  # chalk arrow up
+			_fill(scene, 94 - k, 88 + k * 2, 5 + k * 2, 2, CHALK.darkened(0.1))
+		_fill(scene, 93, 100, 7, 26, CHALK.darkened(0.1))
 	var items: Array = []
 	if attacker:
-		items = [[&"defender", 0, "idle", "down", 0, 48, 56, 2], [&"defender", 2, "idle", "down", 1, 144, 56, 2],
-			[&"attacker", 0, "walk", "up", 1, 36, 150, 3], [&"attacker", 1, "walk", "up", 3, 96, 160, 3], [&"attacker", 2, "walk", "up", 0, 156, 148, 3]]
+		items = [
+			[&"defender", 0, "idle", "down", 0, 50, 82, 2],
+			[&"defender", 2, "idle", "down", 0, 142, 82, 2],
+			[&"attacker", 0, "walk", "up", 0, 38, 156, 2],
+			[&"attacker", 1, "walk", "up", 2, 96, 162, 2],
+			[&"attacker", 2, "walk", "up", 0, 154, 154, 2],
+		]
 	else:
-		items = [[&"defender", 0, "idle", "down", 0, 28, 94, 3], [&"defender", 1, "idle", "down", 1, 76, 96, 3],
-			[&"defender", 2, "idle", "down", 0, 124, 94, 3], [&"defender", 3, "idle", "down", 1, 172, 96, 3],
-			[&"attacker", 1, "walk", "up", 1, 96, 164, 2]]
+		items = [
+			[&"defender", 0, "idle", "down", 0, 26, 90, 2],
+			[&"defender", 1, "idle", "down", 0, 73, 92, 2],
+			[&"defender", 2, "idle", "down", 0, 119, 90, 2],
+			[&"defender", 3, "idle", "down", 0, 166, 92, 2],
+			[&"attacker", 1, "walk", "up", 0, 96, 162, 2],
+		]
 	items.sort_custom(func(p: Array, q: Array) -> bool: return int(p[6]) < int(q[6]))
 	for it: Array in items:
 		var t: StringName = it[0]
 		var look: Dictionary = _look(t, int(it[1]))
-		var spr: Image = _scaled(char_image(t, look, String(it[2]), String(it[3]), int(it[4])), int(it[7]))
 		var sc: int = int(it[7])
-		scene.blend_rect(spr, Rect2i(Vector2i.ZERO, spr.get_size()), Vector2i(int(it[5]) - 12 * sc, int(it[6]) - 22 * sc))
+		var spr: Image = _scaled(char_image(t, look, String(it[2]), String(it[3]), int(it[4])), sc)
+		@warning_ignore("integer_division")
+		scene.blend_rect(spr, Rect2i(Vector2i.ZERO, spr.get_size()), Vector2i(int(it[5]) - (SPRITE_W * sc) / 2, int(it[6]) - 40 * sc))
 	if attacker:
 		var puff: Image = _scaled(dust_puff_frames().get_frame_texture(&"default", 1).get_image(), 2)
-		for px: int in [36, 156]:
+		for px: int in [38, 154]:
 			scene.blend_rect(puff, Rect2i(Vector2i.ZERO, puff.get_size()), Vector2i(px - 24, 150))
 	return scene
 
