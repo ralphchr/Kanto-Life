@@ -1122,7 +1122,8 @@ func _build_slam(parent: Control) -> void:
 	_set_slam_btn_textures("btn_lock_aim")
 	_slam_button.pressed.connect(func() -> void:
 		_pop(_slam_button)
-		_on_slam_button_pressed())
+		_on_slam_button_pressed()
+		get_viewport().set_input_as_handled())  # or the same Space or Enter also fast-forwards the slam
 	_slam_panel.add_child(_slam_button)
 
 
