@@ -43,10 +43,11 @@ static var _back_tex: Texture2D = null
 static var _locked_tex: Texture2D = null
 
 
-static func texture_for(design_id: int, rarity_idx: int = 0) -> Texture2D:
-	var key: int = design_id * 10 + clampi(rarity_idx, 0, 3)
+## `detail` above 1 is for places that show a pog large: the same design at SIZE * detail pixels.
+static func texture_for(design_id: int, rarity_idx: int = 0, detail: int = 1) -> Texture2D:
+	var key: int = (design_id * 10 + clampi(rarity_idx, 0, 3)) * 10 + detail
 	if not _cache.has(key):
-		_cache[key] = ImageTexture.create_from_image(_draw_face(design_id, clampi(rarity_idx, 0, 3)))
+		_cache[key] = ImageTexture.create_from_image(_draw_face(design_id, clampi(rarity_idx, 0, 3), detail))
 	return _cache[key] as Texture2D
 
 
@@ -91,19 +92,21 @@ static func locked_texture() -> Texture2D:
 	return _locked_tex
 
 
-static func _draw_face(design_id: int, rarity_idx: int) -> Image:
-	var motif: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+## `detail` draws the same design with that many pixels per design pixel, so curves come out round.
+static func _draw_face(design_id: int, rarity_idx: int, detail: int = 1) -> Image:
+	var side: int = SIZE * detail
+	var motif: Image = Image.create(side, side, false, Image.FORMAT_RGBA8)
 	_paint(motif, _motif_for(design_id))
-	PixelTextures.outline(motif, INK)
+	_outline(motif, detail)
 
 	var bg: Color = _BG_PALETTE[(design_id - 1) % _BG_PALETTE.size()]
 	var bg_r: Array[Color] = PixelShade.paper_ramp(bg)
 	var rim_r: Array[Color] = PixelShade.metal_ramp(RIM_COLORS[rarity_idx])
-	var image: Image = Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var image: Image = Image.create(side, side, false, Image.FORMAT_RGBA8)
 	var middle: Vector2 = Vector2.ONE * SIZE * 0.5
-	for y: int in range(SIZE):
-		for x: int in range(SIZE):
-			var delta: Vector2 = Vector2(x + 0.5, y + 0.5) - middle
+	for y: int in range(side):
+		for x: int in range(side):
+			var delta: Vector2 = Vector2(x + 0.5, y + 0.5) / float(detail) - middle
 			var distance: float = delta.length()
 			if distance > SIZE * 0.5:
 				continue
@@ -112,7 +115,7 @@ static func _draw_face(design_id: int, rarity_idx: int) -> Image:
 				var painted: Color = motif.get_pixel(x, y)
 				if painted.a > 0.0:
 					color = painted
-				elif motif.get_pixel(maxi(0, x - 1), maxi(0, y - 2)).a > 0.0:
+				elif motif.get_pixel(maxi(0, x - detail), maxi(0, y - 2 * detail)).a > 0.0:
 					color = bg_r[0]  # the motif's shadow, light from the top left
 				else:
 					color = bg_r[3] if (delta.x + delta.y < -4.0) else (bg_r[1] if (delta.x + delta.y > 5.0) else bg_r[2])
@@ -129,9 +132,10 @@ static func _shine(image: Image, rarity_idx: int) -> void:
 		return
 	# foil beads set around the rim: eight on a rare, sixteen on a legendary
 	var beads: int = 8 if rarity_idx == 2 else 16
+	var detail: int = image.get_width() / SIZE
 	for i: int in range(beads):
 		var at: Vector2 = Vector2.ONE * SIZE * 0.5 + Vector2.from_angle(TAU * float(i) / float(beads)) * 13.8
-		image.set_pixelv(Vector2i(at.floor()), CREAM)
+		image.fill_rect(Rect2i(Vector2i(at.floor()) * detail, Vector2i.ONE * detail), CREAM)
 	var glints: Array[Vector2i] = [
 		Vector2i(4, 9), Vector2i(5, 8), Vector2i(5, 7), Vector2i(6, 6),
 		Vector2i(7, 5), Vector2i(8, 5), Vector2i(9, 4), Vector2i(3, 12),
@@ -145,7 +149,7 @@ static func _shine(image: Image, rarity_idx: int) -> void:
 		]
 		glints.append_array(extra)
 	for at: Vector2i in glints:
-		image.set_pixelv(at, Color.WHITE)
+		image.fill_rect(Rect2i(at * detail, Vector2i.ONE * detail), Color.WHITE)
 
 
 static func _motif_for(design_id: int) -> Array:
@@ -215,11 +219,13 @@ static func _motif_for(design_id: int) -> Array:
 
 
 static func _paint(image: Image, shapes: Array) -> void:
+	var detail: int = image.get_width() / SIZE
 	for shape: Array in shapes:
 		var color: Color = shape[1]
 		match int(shape[0]):
 			_Op.RECT:
-				image.fill_rect(Rect2i(int(shape[2]), int(shape[3]), int(shape[4]), int(shape[5])), color)
+				image.fill_rect(Rect2i(int(shape[2]) * detail, int(shape[3]) * detail,
+						int(shape[4]) * detail, int(shape[5]) * detail), color)
 			_Op.OVAL:
 				_oval(image, Vector2(float(shape[2]), float(shape[3])), Vector2(float(shape[4]), float(shape[5])), color)
 			_Op.POLY:
@@ -238,22 +244,52 @@ static func _points(shape: Array) -> PackedVector2Array:
 
 
 static func _oval(image: Image, center: Vector2, radius: Vector2, color: Color) -> void:
-	for y: int in range(SIZE):
-		for x: int in range(SIZE):
-			if ((Vector2(x + 0.5, y + 0.5) - center) / radius).length_squared() <= 1.0:
+	var detail: float = float(image.get_width() / SIZE)
+	var area: Rect2i = _pixels(image, Rect2(center - radius, radius * 2.0))
+	for y: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			if ((Vector2(x + 0.5, y + 0.5) / detail - center) / radius).length_squared() <= 1.0:
 				image.set_pixel(x, y, color)
 
 
 static func _polygon(image: Image, points: PackedVector2Array, color: Color) -> void:
-	for y: int in range(SIZE):
-		for x: int in range(SIZE):
-			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), points):
+	var detail: float = float(image.get_width() / SIZE)
+	var bounds: Rect2 = Rect2(points[0], Vector2.ZERO)
+	for point: Vector2 in points:
+		bounds = bounds.expand(point)
+	var area: Rect2i = _pixels(image, bounds)
+	for y: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5) / detail, points):
 				image.set_pixel(x, y, color)
 
 
+## An ink border `width` pixels wide. Stamps the shape at each offset, which the engine does far
+## faster than a script can walk the pixels of a large face.
+static func _outline(image: Image, width: int) -> void:
+	var whole: Rect2i = Rect2i(Vector2i.ZERO, image.get_size())
+	var ink: Image = Image.create(whole.size.x, whole.size.y, false, Image.FORMAT_RGBA8)
+	ink.fill(INK)
+	var bordered: Image = Image.create(whole.size.x, whole.size.y, false, Image.FORMAT_RGBA8)
+	for dy: int in range(-width, width + 1):
+		var reach: int = width - absi(dy)
+		for dx: int in range(-reach, reach + 1):
+			bordered.blit_rect_mask(ink, image, whole, Vector2i(dx, dy))
+	bordered.blit_rect_mask(image, image, whole, Vector2i.ZERO)
+	image.copy_from(bordered)
+
+
+## The image pixels that a box in design coordinates can touch.
+static func _pixels(image: Image, box: Rect2) -> Rect2i:
+	var detail: float = float(image.get_width() / SIZE)
+	var from: Vector2i = Vector2i((box.position * detail).floor())
+	var to: Vector2i = Vector2i((box.end * detail).ceil())
+	return Rect2i(from, to - from).intersection(Rect2i(Vector2i.ZERO, image.get_size()))
+
+
 static func _line(image: Image, from: Vector2, to: Vector2, color: Color) -> void:
-	var steps: int = int(maxf(absf(to.x - from.x), absf(to.y - from.y)))
+	var detail: int = image.get_width() / SIZE
+	var steps: int = int(maxf(absf(to.x - from.x), absf(to.y - from.y))) * detail
 	for step: int in range(steps + 1):
-		var at: Vector2i = Vector2i(from.lerp(to, float(step) / float(maxi(steps, 1))).round())
-		if Rect2i(0, 0, SIZE, SIZE).has_point(at):
-			image.set_pixelv(at, color)
+		var at: Vector2 = from.lerp(to, float(step) / float(maxi(steps, 1))) * detail
+		image.fill_rect(Rect2i(Vector2i(at.round()), Vector2i.ONE * detail), color)  # clips at the edges

@@ -296,7 +296,7 @@ func _build_slot(entry: Dictionary) -> Control:
 		slot.add_child(backing)
 
 		var pog := TextureRect.new()
-		pog.texture = PogFaces.texture_for(id_num, rarity_idx)
+		pog.texture = PogFaces.texture_for(id_num, rarity_idx, PogStage.FACE_DETAIL)
 		pog.position = Vector2(51, 83)  # backing (33, 64) + (18, 19)
 		pog.size = Vector2(128, 128)
 		pog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

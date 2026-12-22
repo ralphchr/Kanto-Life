@@ -4,7 +4,7 @@ extends Node2D
 ## It is only a visual guide. It must NOT change the slam result.
 ##
 ## Add it as the LAST child of the SubViewport that renders the 3D stack. That way it draws
-## on top of the 3D view and gets the same chunky pixels (stretch_shrink 3).
+## on top of the 3D view. It is drawn at a third of the size and scaled up, so it keeps chunky pixels.
 ## Needs Godot 4.3 or newer (Image.create_empty).
 
 enum State { SWEEP, ZONE, LOCKED }
@@ -25,6 +25,7 @@ var offset: Vector2 = Vector2.ZERO
 var state: State = State.SWEEP
 
 const PAD := 6
+const PIXEL := 3  # screen pixels per ring pixel
 const INK := Color(0.169, 0.114, 0.078)  # #2b1d14
 
 var _cols := {
@@ -76,8 +77,8 @@ func _process(delta: float) -> void:
 	var p := camera.unproject_position(c)
 	var w_px := camera.unproject_position(c + right * r).distance_to(camera.unproject_position(c - right * r))
 	var h_px := absf(camera.unproject_position(c + away * r).y - camera.unproject_position(c - away * r).y)
-	var rx := maxi(6, roundi(w_px * 0.5))
-	var ry := maxi(3, roundi(h_px * 0.5))
+	var rx := maxi(6, roundi(w_px * 0.5 / PIXEL))
+	var ry := maxi(3, roundi(h_px * 0.5 / PIXEL))
 
 	if Vector2i(rx, ry) != _size_key:
 		_size_key = Vector2i(rx, ry)
@@ -96,7 +97,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if _tex:
-		draw_texture(_tex, Vector2(_pos - _half))
+		draw_texture_rect(_tex, Rect2(Vector2(_pos - _half * PIXEL), _tex.get_size() * PIXEL), false)
 
 
 func _raster(rx: int, ry: int, st: State, phase: float) -> ImageTexture:
