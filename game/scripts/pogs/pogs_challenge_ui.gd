@@ -447,8 +447,8 @@ func _refresh_view() -> void:
 	var bold_font: Font = KantoTheme.font_ui()
 	var semi_font: Font = KantoTheme.font_ui_semibold()
 
-	# Title: "Pogs vs <rival>" centered at x=960, box top y=60, height 90
-	var title_txt: String = "Pogs vs %s" % _opp_name_str
+	# Title: "vs <rival>" centered at x=960, box top y=60, height 90
+	var title_txt: String = "vs %s" % _opp_name_str
 	var title_sz: int = 60
 	var tw: int = roundi(bold_font.get_string_size(title_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz).x)
 	while (tw + 102) > 960 and title_sz > 42:
