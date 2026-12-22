@@ -33,8 +33,12 @@ static func build(sheet: Texture2D, role: String) -> SpriteFrames:
 			frames.add_animation(anim)
 			frames.set_animation_speed(anim, TICKS_PER_SECOND)
 			frames.set_animation_loop(anim, not PLAY_ONCE.has(move))
+			var head: int = _mean_head_row(sheet, image, row, ticks.size())
 			for column: int in range(ticks.size()):
-				frames.add_frame(anim, _low_hop(_cell(sheet, column, row, FW, FH), image), ticks[column])
+				var cell: AtlasTexture = _cell(sheet, column, row, FW, FH)
+				if not PLAY_ONCE.has(move):
+					_level_head(cell, image, head)
+				frames.add_frame(anim, cell, ticks[column])
 			row += 1
 	frames.add_animation(&"cheer")
 	frames.set_animation_loop(&"cheer", false)
@@ -51,14 +55,21 @@ static func dust(sheet: Texture2D) -> SpriteFrames:
 	return frames
 
 
-## Draws a frame with both feet in the air at half its height. The art hops 4 to 6 px twice a
-## stride, which is hard to watch.
-static func _low_hop(cell: AtlasTexture, image: Image) -> AtlasTexture:
-	var lift: int = FH - image.get_region(Rect2i(cell.region)).get_used_rect().end.y
-	var drop: int = lift / 2
-	cell.region.size.y -= drop  # only empty rows are cut, since drop is under lift
-	cell.margin = Rect2(0, drop, 0, drop)  # moves the picture down; the frame stays 40x52
-	return cell
+## Draws a frame of a looping move with the head on the given row. The art hops and squats 6 to 7 px
+## twice a stride, which makes players dizzy.
+static func _level_head(cell: AtlasTexture, image: Image, head: int) -> void:
+	var used: Rect2i = image.get_region(Rect2i(cell.region)).get_used_rect()
+	var shift: int = mini(head - used.position.y, FH - used.end.y)  # down, but never through the floor
+	cell.region.position.y += maxi(0, -shift)  # only empty rows are cut, at the top or the bottom
+	cell.region.size.y -= absi(shift)
+	cell.margin = Rect2(0, maxi(0, shift), 0, absi(shift))  # moves the picture; the frame stays 40x52
+
+
+static func _mean_head_row(sheet: Texture2D, image: Image, row: int, count: int) -> int:
+	var sum: int = 0
+	for column: int in range(count):
+		sum += image.get_region(Rect2i(_cell(sheet, column, row, FW, FH).region)).get_used_rect().position.y
+	return roundi(float(sum) / count)
 
 
 static func _cell(sheet: Texture2D, column: int, row: int, w: int, h: int) -> AtlasTexture:

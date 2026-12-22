@@ -14,7 +14,7 @@ const FONT_DIR := "res://fonts/pixelify_kanto/"
 
 const TILE: int = 32
 const MOVE_TIME: float = 0.45  # the player steps every 3 ticks of 150 ms, so a held key glides without stopping
-const SETTLE_TIME: float = 0.06  # keeps the walk cycle going until the next step can arrive
+const SETTLE_TIME: float = 0.2  # keeps a computer runner running until its next step, up to 4 ticks later
 const PREVIEW_TIME: float = 0.08
 const BANNER_IN_TIME: float = 0.34
 const DIR_RIGHT: int = 1  # same numbers as patintero_screen.gd (screen directions)
