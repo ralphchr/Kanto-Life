@@ -10,6 +10,8 @@ const RIVAL_PRESETS: Array[StringName] = [&"buboy", &"tisoy", &"ineng"]
 const HAND_NAMES: Array[String] = ["Rock", "Scissors", "Paper"]
 const AIM_ZONE: float = 0.11  # width of the green good zone (fraction of the bar)
 const AIM_SPEED: float = 3.8
+## The bet screen ignores Enter this long, so a double tap on Play Again does not also place the bet.
+const STAKE_CONFIRM_DELAY_MS: int = 300
 const POWER_SPEED: float = 5.0
 const METER_RIVAL_SPEED_MULT: Array[float] = [1.0, 1.15, 1.30]
 const RPS_RESULT_TIME: float = 3.20
@@ -40,6 +42,7 @@ var _session: Object = null
 var _game_state: Object = null
 var _phase: Phase = Phase.RIVAL_SELECT
 var _phase_enter_frame: int = -1
+var _stake_enter_ms: int = -STAKE_CONFIRM_DELAY_MS
 var _opponent_index: int = 0
 var _rival_names: Array[String] = []
 var _stake_n: int = 1
@@ -1502,6 +1505,7 @@ func _on_rival_chosen(idx: int) -> void:
 
 func _enter_stake_phase() -> void:
 	_phase = Phase.STAKE
+	_stake_enter_ms = Time.get_ticks_msec()
 	if _challenge_banner != null:
 		_challenge_banner.stop()
 	var info: Dictionary = _session.call("get_opponent_info", _opponent_index)
@@ -1912,7 +1916,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		# a focused button (How to play, Change rival) takes Enter itself; it does not mark it handled
 		if event.is_action_pressed("ui_accept") and get_viewport().gui_get_focus_owner() == null:
-			_on_confirm_stake_pressed()
+			if Time.get_ticks_msec() - _stake_enter_ms >= STAKE_CONFIRM_DELAY_MS:
+				_on_confirm_stake_pressed()
 			get_viewport().set_input_as_handled()
 			return
 		return
