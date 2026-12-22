@@ -140,8 +140,7 @@ func update_availability(game_state: Object) -> void:
 			query_id = "court"
 		if query_id == "aling_nena" or query_id == "court":
 			var avail: bool = bool(game_state.call("is_npc_available", query_id))
-			npc.visible = avail
-			npc.set_process(avail)
+			npc.set_available(avail)
 
 
 func set_shelter(on: bool) -> void:

@@ -109,22 +109,55 @@ static func update_bubble_layout(parts: Dictionary, text: String) -> void:
 	tail.position = Vector2(TAIL_X, psz.y - 6.0)
 
 
+## Short fade in and a quicker one out. Safe to call every frame.
+static func show_bubble(root: Control, on: bool) -> void:
+	if bool(root.get_meta(&"shown", false)) == on:
+		return
+	root.set_meta(&"shown", on)
+	if root.has_meta(&"fade"):
+		(root.get_meta(&"fade") as Tween).kill()
+	if on and not root.visible:
+		root.modulate.a = 0.0
+		root.visible = true
+	var tw: Tween = root.create_tween()
+	tw.tween_property(root, "modulate:a", 1.0 if on else 0.0, 0.16 if on else 0.12)
+	if not on:
+		tw.tween_callback(root.hide)
+	root.set_meta(&"fade", tw)
+
+
+## For when the speaker itself disappears: no fade over an empty spot.
+static func hide_now(root: Control) -> void:
+	root.set_meta(&"shown", false)
+	if root.has_meta(&"fade"):
+		(root.get_meta(&"fade") as Tween).kill()
+	root.visible = false
+
+
 static func position_bubble_over_world(parts: Dictionary, viewport: Viewport, world_pos: Vector3) -> void:
 	var root: Control = parts["root"] as Control
 	var panel: PanelContainer = parts["panel"] as PanelContainer
 	if viewport == null:
-		root.visible = false
+		hide_now(root)
 		return
 	var cam: Camera3D = viewport.get_camera_3d()
 	if cam == null or cam.is_position_behind(world_pos):
-		root.visible = false
+		hide_now(root)
 		return
 	var psz: Vector2 = panel.size
 	if psz == Vector2.ZERO:
 		psz = panel.get_combined_minimum_size()
 	var screen_pt: Vector2 = cam.unproject_position(world_pos)
-	root.position = (screen_pt - Vector2(TAIL_X + 6.0, psz.y + 19.0)).round()
-	root.visible = true
+	var width: float = viewport.get_visible_rect().size.x
+	if screen_pt.x < 0.0 or screen_pt.x > width:
+		show_bubble(root, false)  # nobody on screen is talking
+		return
+	# The box stays on screen; the tail keeps pointing at the speaker.
+	var at: Vector2 = screen_pt - Vector2(TAIL_X + 6.0, psz.y + 19.0)
+	at.x = clampf(at.x, 8.0, maxf(8.0, width - psz.x - 8.0))
+	root.position = at.round()
+	(parts["tail"] as TextureRect).position.x = clampf(round(screen_pt.x - at.x - 6.0), 8.0, maxf(8.0, psz.x - 34.0))
+	show_bubble(root, true)
 
 
 func _ready() -> void:
@@ -140,7 +173,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		if _bubble_root != null:
-			_bubble_root.visible = false
+			_showing = false
+			hide_now(_bubble_root)
 		return
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group(&"player") as Node3D
@@ -158,7 +192,7 @@ func _process(_delta: float) -> void:
 	elif _showing and dist >= HIDE_RADIUS:
 		_showing = false
 		if _bubble_root != null:
-			_bubble_root.visible = false
+			show_bubble(_bubble_root, false)
 
 	if _showing:
 		var parts: Dictionary = {"root": _bubble_root, "panel": _panel, "label": _label, "tail": _tail}

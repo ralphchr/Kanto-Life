@@ -26,6 +26,20 @@ static func walk_scale(ground_speed: float) -> float:
 	return ground_speed / STRIDE * float(CastSheets.WALK_FRAMES) / CastSheets.WALK_FPS
 
 
+## Turns a walker without restarting its stride (and without a second footfall).
+static func play_keeping_stride(sprite: AnimatedSprite3D, anim: StringName) -> void:
+	if sprite.animation == anim and sprite.is_playing():
+		return
+	var turning: bool = String(sprite.animation).begins_with("walk_") and String(anim).begins_with("walk_")
+	var frame: int = sprite.frame
+	var progress: float = sprite.frame_progress
+	sprite.set_block_signals(turning)
+	sprite.play(anim)
+	if turning:
+		sprite.set_frame_and_progress(frame, progress)
+	sprite.set_block_signals(false)
+
+
 func _ready() -> void:
 	if not is_in_group(&"player"):
 		add_to_group(&"player")
@@ -35,6 +49,7 @@ func _ready() -> void:
 	var look: CharacterLook = PixelSprites.preset_look(&"player")
 	var height_px: int = PixelSprites.frame_height(look)
 	_anim_sprite = AnimatedSprite3D.new()
+	_anim_sprite.name = "AnimatedSprite3D"  # MomScene finds it by this name
 	_anim_sprite.sprite_frames = PixelSprites.character_frames(look)
 	BlockKit.stand_up(_anim_sprite, height_px, PixelSprites.PIXEL_SIZE)
 	BlockKit.add_shadow(self, height_px, PixelSprites.PIXEL_SIZE)
@@ -63,8 +78,18 @@ func _physics_process(delta: float) -> void:
 	planar = planar.move_toward(dir * speed, rate * delta)
 	velocity = Vector3(planar.x, 0.0, planar.y)
 	move_and_slide()
-	position.x = clampf(position.x, bounds.position.x, bounds.end.x)
-	position.z = clampf(position.z, bounds.position.y, bounds.end.y)
+	# Stop at the edge of the street, so the feet do not keep walking against it.
+	var inside_x: float = clampf(position.x, bounds.position.x, bounds.end.x)
+	var inside_z: float = clampf(position.z, bounds.position.y, bounds.end.y)
+	if inside_x != position.x:
+		velocity.x = 0.0
+		position.x = inside_x
+	if inside_z != position.z:
+		velocity.z = 0.0
+		position.z = inside_z
+	planar = Vector2(velocity.x, velocity.z)
+	if dir != Vector2.ZERO and planar.length() <= STOP_SPEED:
+		_pick_facing(dir)
 	_update_anim(planar)
 
 
@@ -91,8 +116,7 @@ func _update_anim(move: Vector2) -> void:
 	if moving:
 		_pick_facing(move)
 	var anim_name: StringName = StringName(("walk_" if moving else "idle_") + _facing)
-	if _anim_sprite.animation != anim_name:
-		_anim_sprite.play(anim_name)
+	play_keeping_stride(_anim_sprite, anim_name)
 	_anim_sprite.speed_scale = walk_scale(ground_speed) if moving else 1.0
 	_breathe(moving)
 

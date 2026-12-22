@@ -16,13 +16,21 @@ var _sprite: AnimatedSprite3D = null
 var _current: float = 0.0
 var _raining: bool = false
 var _evacuated: bool = false
+var _available: bool = true
+
+
+## The kids' hours. Someone already indoors out of the rain stays unseen.
+func set_available(on: bool) -> void:
+	_available = on
+	visible = on and not _evacuated
+	set_process(on)
 
 
 func set_raining(on: bool) -> void:
 	_raining = on
 	if not on:
 		_evacuated = false
-		visible = true
+		visible = _available
 		_wait_timer = 0.3
 	else:
 		_wait_timer = 0.0
@@ -65,18 +73,15 @@ func _process(delta: float) -> void:
 		position += to_shelter.normalized() * _current * delta
 		if _sprite != null:
 			var s_anim: StringName = &"walk_up" if absf(to_shelter.z) >= absf(to_shelter.x) else (&"walk_right" if to_shelter.x >= 0.0 else &"walk_left")
-			if _sprite.animation != s_anim:
-				_sprite.play(s_anim)
-			_sprite.speed_scale = HubPlayer.walk_scale(_current)
+			HubPlayer.play_keeping_stride(_sprite, s_anim)
+			_sprite.speed_scale = HubPlayer.walk_scale(_current) * HubTime.speed
 		return
 	if speed <= 0.0 or point_a.is_equal_approx(point_b):
-		if _sprite != null and _sprite.animation != &"idle_down":
-			_sprite.play(&"idle_down")
+		_stand()
 		return
 	if _wait_timer > 0.0:
 		_wait_timer -= delta
-		if _sprite != null and _sprite.animation != &"idle_down":
-			_sprite.play(&"idle_down")
+		_stand()
 		return
 
 	var to_target: Vector3 = _target - position
@@ -92,6 +97,11 @@ func _process(delta: float) -> void:
 	position += to_target.normalized() * _current * delta
 	if _sprite != null:
 		var anim: StringName = &"walk_right" if to_target.x >= 0.0 else &"walk_left"
-		if _sprite.animation != anim:
-			_sprite.play(anim)
-		_sprite.speed_scale = HubPlayer.walk_scale(_current)
+		HubPlayer.play_keeping_stride(_sprite, anim)
+		_sprite.speed_scale = HubPlayer.walk_scale(_current) * HubTime.speed
+
+
+func _stand() -> void:
+	if _sprite != null and _sprite.animation != &"idle_down":
+		_sprite.play(&"idle_down")
+		_sprite.speed_scale = 1.0
