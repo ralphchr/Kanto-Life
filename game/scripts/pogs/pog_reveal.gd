@@ -4,6 +4,8 @@ extends Control
 
 signal finished
 
+const CARD_SIZE: Vector2 = Vector2(360, 500)
+
 const HOLO_SHADER: String = """
 shader_type canvas_item;
 uniform float time_sec = 0.0;
@@ -115,11 +117,19 @@ func _build_ui() -> void:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(col)
 
+	# The column sorts this slot, not the card: a sort would reset the card's scale and tilt,
+	# and would stretch it to the width of the hint text.
+	var slot: Control = Control.new()
+	slot.custom_minimum_size = CARD_SIZE
+	slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(slot)
+
 	_card_holder = Control.new()
-	_card_holder.custom_minimum_size = Vector2(270, 370)
-	_card_holder.pivot_offset = Vector2(135, 185)
+	_card_holder.size = CARD_SIZE
+	_card_holder.pivot_offset = CARD_SIZE * 0.5
 	_card_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(_card_holder)
+	slot.add_child(_card_holder)
 
 	_card_back = _build_card_back()
 	_card_holder.add_child(_card_back)
@@ -136,7 +146,7 @@ func _build_ui() -> void:
 	_hint_lbl.add_theme_color_override("font_color", KantoTheme.CREAM)
 	_hint_lbl.add_theme_color_override("font_outline_color", KantoTheme.INK)
 	_hint_lbl.add_theme_constant_override("outline_size", 3)
-	_hint_lbl.visible = false
+	_hint_lbl.modulate.a = 0.0  # hidden but keeps its space, so the card does not jump
 	col.add_child(_hint_lbl)
 
 
@@ -211,7 +221,9 @@ func _build_card_front() -> PanelContainer:
 	_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_art.custom_minimum_size = Vector2(148, 148)
+	_art.custom_minimum_size = Vector2(256, 256)  # twice the 128 px pog picture
+	_art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art_frame.add_child(_art)
 
@@ -294,7 +306,7 @@ func _start_sequence() -> void:
 		_tw.kill()
 	_card_back.visible = true
 	_card_front.visible = false
-	_hint_lbl.visible = false
+	_hint_lbl.modulate.a = 0.0
 	_card_holder.scale = Vector2.ONE if _is_new else Vector2(0.85, 0.85)
 	_card_holder.rotation = 0.0
 
@@ -328,7 +340,7 @@ func _flip_to_front() -> void:
 	_revealed = true
 	_card_back.visible = false
 	_card_front.visible = true
-	_hint_lbl.visible = true
+	_hint_lbl.modulate.a = 1.0
 	_shake_amp = 0.0
 	if _rarity_index == 3 and _is_new:
 		_burst.intensity = 1.0
@@ -456,7 +468,7 @@ func demo_state(mode: StringName) -> void:
 			_revealed = false
 			_card_back.visible = true
 			_card_front.visible = false
-			_hint_lbl.visible = false
+			_hint_lbl.modulate.a = 0.0
 		&"common":
 			show_card(1, "Tsinelas", "Common", 0, true, 1)
 			if _tw != null and _tw.is_valid():
