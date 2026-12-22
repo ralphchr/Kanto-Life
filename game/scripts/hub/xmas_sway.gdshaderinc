@@ -4,6 +4,7 @@
 //   UV2.x = bulb number + 100 * pattern (0 steady, 1 alternate, 2 chase), UV2.y = string phase (0..1)
 
 uniform float strength : hint_range(0.0, 1.0) = 0.0; // 0 = daytime (off), 1 = full night glow
+uniform bool calm = false; // reduced motion: no blinking or chasing
 
 varying vec3 v_color;
 varying float v_index;
@@ -20,6 +21,9 @@ vec3 xmas_sway(vec3 p, float t, float phase) {
 
 // 0.3 .. 1.0, the twinkle pattern of this bulb right now.
 float xmas_twinkle() {
+	if (calm) {
+		return 0.94;
+	}
 	if (v_pattern < 0.5) {
 		return 0.94 + 0.06 * sin(TIME * 1.1 + v_phase * 6.283);
 	}
