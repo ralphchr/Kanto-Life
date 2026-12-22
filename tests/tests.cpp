@@ -929,6 +929,19 @@ static void test_patintero_court_and_starting_positions() {
     }
 }
 
+// One tile of held input followed by one tick for the computer players.
+static kanto::PatinteroTickEvents play_tick(kanto::PatinteroRules& match, kanto::PatinteroDir input) {
+    const auto moved = match.move_player(input, kanto::kPatinteroPlayerTileSeconds);
+    auto ticked = match.step_tick();
+    for (int i = 0; i < moved.tagged_count && ticked.tagged_count < kanto::kPatinteroAttackerCount; ++i) {
+        ticked.tagged_rows[ticked.tagged_count] = moved.tagged_rows[i];
+        ticked.tagged_cols[ticked.tagged_count] = moved.tagged_cols[i];
+        ++ticked.tagged_count;
+    }
+    ticked.match_ended_this_tick = ticked.match_ended_this_tick || moved.match_ended_this_tick;
+    return ticked;
+}
+
 static void test_patintero_movement_per_tick() {
     using Role = kanto::PatinteroRole;
     using Dir = kanto::PatinteroDir;
@@ -953,7 +966,7 @@ static void test_patintero_movement_per_tick() {
         match.reset(role, false);
         for (Dir input : inputs) {
             const kanto::PatinteroRules before = match;
-            match.step_tick(input);
+            play_tick(match, input);
             for (int i = 0; i < kanto::kPatinteroAttackerCount; ++i) {
                 check_step(before.attacker(i), match.attacker(i));
             }
@@ -972,52 +985,64 @@ static void test_patintero_rules() {
         match.set_attacker_state(1, 10, 0);
         match.set_attacker_state(2, 12, 5);
         match.set_defender_pos(2, 9, 0);
-        CHECK(match.step_tick(Dir::Up).tagged_count == 1 && match.controlled_actor_id() == 3,
+        CHECK(play_tick(match, Dir::Up).tagged_count == 1 && match.controlled_actor_id() == 3,
               "Patintero first tag hands control to the surviving runner");
         // Guard cannot tag again for 2 seconds (kPatinteroTagRecoveryTicks = 14 ticks = 2100 ms).
         match.set_attacker_state(2, 10, 0);
-        match.step_tick(Dir::Up);  // Tick 1 after tag: runner steps onto (9, 0), guard is recovering.
-        for (int tick = 2; tick < kanto::kPatinteroTagRecoveryTicks; ++tick) {
-            match.step_tick(Dir::None);
+        play_tick(match, Dir::Up);  // Tick 1 after tag: runner steps onto (9, 0), guard is recovering.
+        for (int tick = 2; tick < kanto::kPatinteroTagRecoveryTicks - 1; ++tick) {
+            match.step_tick();
         }
         CHECK(match.attacker(2).alive && match.attacker(2).row == 9 && match.attacker(2).col == 0,
               "Patintero guard cannot tag again during 2-second recovery cooldown");
-        CHECK(match.step_tick(Dir::None).tagged_count == 1 && match.is_over(),
+        CHECK(match.step_tick().tagged_count == 1 && match.is_over(),
               "Patintero guard can tag again once 2-second cooldown finishes");
     }
     {
         using Dir = kanto::PatinteroDir;
         kanto::PatinteroRules match;
-        match.step_tick(Dir::Up);
-        CHECK(match.attacker(1).row == 11 && match.attacker(0).row == 11 && match.attacker(2).row == 12 &&
-                  match.attacker(1).rest_ticks == kanto::kPlayerAttackerRestTicks,
-              "Patintero responds on the first tick while AI runners start separately");
-        match.step_tick(Dir::Left);
-        CHECK(match.attacker(1).row == 11 && match.attacker(1).col == 3,
-              "Patintero player rests on tick 1 after a step");
-        match.step_tick(Dir::None);
-        CHECK(match.attacker(1).row == 11 && match.attacker(1).col == 3,
-              "Patintero player rests on tick 2 after a step");
-        match.step_tick(Dir::None);
-        CHECK(match.attacker(1).row == 11 && match.attacker(1).col == 2,
-              "Patintero keeps a tap received during the player's rest");
+        const float tile = kanto::kPatinteroPlayerTileSeconds;
+        auto near = [](float a, float b) { return a - b < 0.001f && b - a < 0.001f; };
+
+        match.move_player(Dir::Up, tile * 0.1f);
+        CHECK(match.attacker(1).row == 12 && near(match.attacker(1).row_offset, -0.1f),
+              "Patintero a short tap moves the player a tenth of a tile");
+        match.move_player(Dir::None, tile);
+        match.step_tick();
+        CHECK(match.attacker(1).row == 12 && near(match.attacker(1).row_offset, -0.1f) &&
+                  match.attacker(0).row == 11,
+              "Patintero the player stays put once the key is let go while computer runners go on");
+        for (int i = 0; i < 9; ++i) match.move_player(Dir::Up, tile * 0.1f);
+        CHECK(match.attacker(1).row == 11 && near(match.attacker(1).row_offset, 0.0f),
+              "Patintero holding a key for 450 ms covers one tile");
+        match.move_player(Dir::Down, tile * 0.25f);
+        CHECK(match.attacker(1).row == 11 && near(match.attacker(1).row_offset, 0.25f),
+              "Patintero the player turns back at once");
+        match.move_player(Dir::Left, 10.0f);
+        CHECK(match.attacker(1).col == 2 && near(match.attacker(1).col_offset, 0.0f),
+              "Patintero one long frame moves at most one tile");
+        for (int i = 0; i < 8; ++i) match.move_player(Dir::Left, tile);
+        CHECK(match.attacker(1).col == 0 && match.attacker(1).col_offset == 0.0f,
+              "Patintero the player stops at the court edge");
 
         match.reset(kanto::PatinteroRole::Defender, false, 0);
-        match.step_tick(Dir::Right);
-        CHECK(match.defender(0).col == 2 && match.defender(0).rest_ticks == kanto::kPlayerDefenderRestTicks,
-              "Patintero controlled defender moves on tick 1 and enters rest cooldown");
-        match.step_tick(Dir::Right);
-        match.step_tick(Dir::Right);
-        CHECK(match.defender(0).col == 2, "Patintero controlled defender rests for 2 ticks between steps");
-        match.step_tick(Dir::Left);
-        CHECK(match.defender(0).col == 1, "Patintero latest direction replaces a waiting input");
+        match.move_player(Dir::Right, tile * 0.3f);
+        match.step_tick();
+        CHECK(match.defender(0).col == 1 && near(match.defender(0).col_offset, 0.3f),
+              "Patintero a tap moves the player's guard a little and the tick leaves it there");
+        match.move_player(Dir::Up, tile);
+        CHECK(match.defender(0).row == 3 && match.defender(0).col == 1,
+              "Patintero the player's row guard cannot leave its line");
+        for (int i = 0; i < 8; ++i) match.move_player(Dir::Right, tile);
+        CHECK(match.defender(0).col == 6 && match.defender(0).col_offset == 0.0f,
+              "Patintero the player's guard stops at the end of its line");
     }
     {
         kanto::PatinteroRules match;
         match.reset(kanto::PatinteroRole::Defender, false, 0);
         match.set_attacker_state(0, 10, 0);
         match.set_defender_pos(2, 9, 0);
-        match.step_tick(kanto::PatinteroDir::None);
+        match.step_tick();
         CHECK(match.attacker(0).row == 10 && match.attacker(0).col == 1,
               "Patintero runner leaves the edge toward an open crossing");
     }
@@ -1115,7 +1140,7 @@ static void test_patintero_rules() {
             r.set_attacker_state(0, 12, 1, false, false);
             r.set_attacker_state(2, 12, 5, false, false);
             r.set_attacker_state(1, 7, 2, false, true);
-            r.step_tick(tc.dir);
+            play_tick(r, tc.dir);
             CHECK(r.attacker(1).row == 7 + tc.expected_dr &&
                       r.attacker(1).col == 2 + tc.expected_dc,
                   tc.name);
@@ -1131,7 +1156,7 @@ static void test_patintero_rules() {
         edge.set_attacker_state(0, 12, 1, false, false);
         edge.set_attacker_state(2, 12, 5, false, false);
         edge.set_attacker_state(1, 7, 0, false, true);
-        edge.step_tick(Dir::UpLeft);
+        play_tick(edge, Dir::UpLeft);
         CHECK(edge.attacker(1).row == 6 && edge.attacker(1).col == 0,
               "Patintero diagonal input slides along top court edge");
 
@@ -1164,7 +1189,7 @@ static void test_patintero_rules() {
             r.set_defender_pos(0, 3, 6);
             r.set_defender_pos(1, 6, 6);
             r.set_defender_pos(2, 9, 6);
-            r.step_tick(kanto::PatinteroDir::Up);
+            play_tick(r, kanto::PatinteroDir::Up);
         }
         CHECK(r.attacker(1).row == 0 && r.attacker(1).reached_top && r.lines_crossed_pips() == 3,
               "Patintero attacker reaches row 0 with Linya 3/3");
@@ -1173,7 +1198,7 @@ static void test_patintero_rules() {
             r.set_defender_pos(0, 3, 6);
             r.set_defender_pos(1, 6, 6);
             r.set_defender_pos(2, 9, 6);
-            r.step_tick(kanto::PatinteroDir::Down);
+            play_tick(r, kanto::PatinteroDir::Down);
         }
         CHECK(r.outcome() == kanto::PatinteroOutcome::AttackersWin &&
                   r.player_won() && r.lines_crossed_pips() == 3,
@@ -1188,7 +1213,8 @@ static void test_patintero_rules() {
         r.set_attacker_state(0, 12, 1, false, false);       // already tagged
         r.set_attacker_state(2, 12, 5, false, false);       // already tagged
         r.set_attacker_state(1, 10, 2, false, true);        // AI steps Up onto uncovered (9, 2)
-        r.step_tick(kanto::PatinteroDir::Left);             // defender slides onto (9, 2), tagging exact tile
+        r.step_tick();                                      // the runner steps onto (9, 2)
+        r.move_player(kanto::PatinteroDir::Left, kanto::kPatinteroPlayerTileSeconds);  // the guard slides onto it
         CHECK(r.alive_attacker_count() == 0 &&
                   r.tagged_attacker_count() == 3 &&
                   r.outcome() == kanto::PatinteroOutcome::DefendersWin &&
@@ -1201,7 +1227,7 @@ static void test_patintero_rules() {
         kanto::PatinteroRules r;
         r.reset(kanto::PatinteroRole::Attacker, false, 3);
         r.set_elapsed_ms(kanto::kPatinteroDurationMs - kanto::kPatinteroTickMs);
-        r.step_tick(kanto::PatinteroDir::None);
+        r.step_tick();
         CHECK(r.elapsed_ms() == kanto::kPatinteroDurationMs &&
                   r.remaining_seconds() == 0 &&
                   r.outcome() == kanto::PatinteroOutcome::DefendersWin &&
@@ -1218,22 +1244,13 @@ static void test_patintero_rules() {
         no_buff.set_attacker_state(2, 12, 5, false, false);
         no_buff.set_attacker_state(1, 10, 0, false, true);
 
-        no_buff.step_tick(kanto::PatinteroDir::Up);  // 10 -> 9 (triggers 1-tick pause + 2 rest ticks)
-        int row_after_step_onto = no_buff.attacker(1).row;
-        no_buff.set_defender_pos(2, 9, 6);
-        no_buff.step_tick(kanto::PatinteroDir::Up);  // paused on row 9
-        int row_during_pause = no_buff.attacker(1).row;
-        no_buff.set_defender_pos(2, 9, 6);
-        no_buff.step_tick(kanto::PatinteroDir::Up);  // rest tick 1
-        int row_rest_1 = no_buff.attacker(1).row;
-        no_buff.set_defender_pos(2, 9, 6);
-        no_buff.step_tick(kanto::PatinteroDir::Up);  // rest tick 2
-        int row_rest_2 = no_buff.attacker(1).row;
-        no_buff.step_tick(kanto::PatinteroDir::Up);  // resumes: 9 -> 8
-        int row_after_pause = no_buff.attacker(1).row;
-        CHECK(row_after_step_onto == 9 && row_during_pause == 9 && row_rest_1 == 9 &&
-                  row_rest_2 == 9 && row_after_pause == 8,
-              "Patintero crossing pause holds attacker 1 tick on line row without Ice Candy");
+        const float tile = kanto::kPatinteroPlayerTileSeconds;
+        no_buff.move_player(kanto::PatinteroDir::Up, tile);  // 10 -> 9, then stops on the line
+        no_buff.move_player(kanto::PatinteroDir::Up, kanto::kPatinteroLinePauseSeconds);
+        CHECK(no_buff.attacker(1).row == 9 && no_buff.attacker(1).row_offset == 0.0f,
+              "Patintero crossing pause holds the runner 150 ms on the line row without Ice Candy");
+        no_buff.move_player(kanto::PatinteroDir::Up, tile);
+        CHECK(no_buff.attacker(1).row == 8, "Patintero the runner goes on after the crossing pause");
 
         kanto::PatinteroRules with_buff;
         with_buff.reset(kanto::PatinteroRole::Attacker, true, 3);
@@ -1242,13 +1259,8 @@ static void test_patintero_rules() {
         with_buff.set_attacker_state(2, 12, 5, false, false);
         with_buff.set_attacker_state(1, 10, 0, false, true);
 
-        with_buff.step_tick(kanto::PatinteroDir::Up);  // 10 -> 9 (no pause, 2 rest ticks)
-        with_buff.set_defender_pos(2, 9, 6);
-        with_buff.step_tick(kanto::PatinteroDir::Up);  // rest tick 1
-        with_buff.set_defender_pos(2, 9, 6);
-        with_buff.step_tick(kanto::PatinteroDir::Up);  // rest tick 2
-        CHECK(with_buff.attacker(1).row == 9, "Patintero Ice Candy keeps the normal walking pace");
-        with_buff.step_tick(kanto::PatinteroDir::Up);  // leaves one tick earlier
+        with_buff.move_player(kanto::PatinteroDir::Up, tile);  // 10 -> 9, no pause
+        with_buff.move_player(kanto::PatinteroDir::Up, tile);
         CHECK(with_buff.attacker(1).row == 8 && with_buff.lines_crossed_pips() == 1,
               "Patintero Ice Candy buff skips crossing pause");
     }
@@ -1266,7 +1278,7 @@ static void test_patintero_rules() {
         r.set_attacker_state(0, 1, 3, false, true);
         r.set_attacker_state(1, 5, 3, false, true);
         r.set_attacker_state(2, 12, 5, false, false);
-        r.step_tick(kanto::PatinteroDir::Down);
+        play_tick(r, kanto::PatinteroDir::Down);
         CHECK(!r.attacker(1).alive,
               "Patintero two-pass tag check prevents tile-swap phasing");
     }
@@ -1280,7 +1292,7 @@ static void test_patintero_rules() {
         r.set_attacker_state(1, 10, 3, false, true);  // controlled (ID 2)
         r.set_attacker_state(2, 12, 5, false, true);
         CHECK(r.controlled_actor_id() == 2, "Patintero starts controlling attacker ID 2");
-        r.step_tick(kanto::PatinteroDir::Up);  // steps onto (9, 3) and gets tagged
+        play_tick(r, kanto::PatinteroDir::Up);  // steps onto (9, 3) and gets tagged
         CHECK(!r.attacker(1).alive && r.controlled_actor_id() == 3,
               "Patintero auto-switches control to next alive attacker when tagged");
         const int tag_row = r.attacker(1).row;
@@ -1288,7 +1300,7 @@ static void test_patintero_rules() {
         const int tag_time = r.elapsed_ms();
         bool stayed_tagged = true;
         for (int tick = 0; tick < 8; ++tick) {
-            r.step_tick(kanto::PatinteroDir::Down);  // The surviving player waits at the safe end.
+            play_tick(r, kanto::PatinteroDir::Down);  // The surviving player waits at the safe end.
             const auto& runner = r.attacker(1);
             if (runner.alive || runner.anim != kanto::PatinteroAnimState::Tagged ||
                 runner.row != tag_row || runner.col != tag_col) {
@@ -1347,8 +1359,8 @@ static void test_patintero_seeded_replay() {
     bool identical = true;
     for (int tick = 0; tick < tick_limit && !first.is_over(); ++tick) {
         const Dir input = inputs[tick % 5];
-        const auto a = first.step_tick(input);
-        const auto b = replay.step_tick(input);
+        const auto a = play_tick(first, input);
+        const auto b = play_tick(replay, input);
         if (!same_patintero_players(first, replay) || !same_patintero_events(a, b) ||
             first.elapsed_ms() != replay.elapsed_ms() || first.outcome() != replay.outcome() ||
             first.controlled_actor_id() != replay.controlled_actor_id()) {
@@ -1373,7 +1385,7 @@ static void test_patintero_all_ai_finishes() {
         bool runner_moved = false;
         bool guard_moved = false;
         while (ticks < tick_limit && !match.is_over()) {
-            ended_this_tick = match.step_tick(kanto::PatinteroDir::None).match_ended_this_tick;
+            ended_this_tick = match.step_tick().match_ended_this_tick;
             runner_moved = runner_moved || match.attacker(1).row != starting_runner_row;
             guard_moved = guard_moved || match.defender(3).row != starting_guard_row;
             ++ticks;
@@ -1406,7 +1418,7 @@ static void test_patintero_timer_and_speed() {
 
         bool exact_every_tick = true;
         for (int tick = 1; tick <= 10; ++tick) {
-            r.step_tick(Dir::None);
+            r.step_tick();
             if (r.elapsed_ms() != tick * kanto::kPatinteroTickMs) {
                 exact_every_tick = false;
             }
@@ -1416,7 +1428,7 @@ static void test_patintero_timer_and_speed() {
 
         const int total_ticks = kanto::kPatinteroDurationMs / kanto::kPatinteroTickMs;  // 600
         for (int tick = 11; tick <= total_ticks; ++tick) {
-            r.step_tick(Dir::None);
+            r.step_tick();
             if (r.elapsed_ms() != tick * kanto::kPatinteroTickMs) {
                 exact_every_tick = false;
             }
@@ -1428,72 +1440,6 @@ static void test_patintero_timer_and_speed() {
               "Patintero reaches 90000 ms timeout in exactly 600 ticks");
     }
 
-    // 2. Player attacker observes rest_ticks == 2 (moves at most once every 3 ticks)
-    {
-        kanto::PatinteroRules r;
-        r.reset(kanto::PatinteroRole::Attacker, true, 3, 11);
-        r.set_defender_pos(0, 3, 6);
-        r.set_defender_pos(1, 6, 6);
-        r.set_defender_pos(2, 9, 6);
-        r.set_attacker_state(0, 12, 1, false, false);
-        r.set_attacker_state(2, 12, 5, false, false);
-        r.set_attacker_state(1, 12, 0, false, true);
-
-        int steps_taken = 0;
-        int prev_row = r.attacker(1).row;
-        bool cooldown_respected = true;
-        for (int tick = 0; tick < 12; ++tick) {
-            r.set_defender_pos(0, 3, 6);
-            r.set_defender_pos(1, 6, 6);
-            r.set_defender_pos(2, 9, 6);
-            r.step_tick(Dir::Up);
-            const bool moved = (r.attacker(1).row != prev_row);
-            const bool expected_move = (tick % (kanto::kPlayerAttackerRestTicks + 1) == 0);
-            if (moved != expected_move) {
-                cooldown_respected = false;
-            }
-            if (moved) {
-                ++steps_taken;
-                if (r.attacker(1).rest_ticks != kanto::kPlayerAttackerRestTicks) {
-                    cooldown_respected = false;
-                }
-            }
-            prev_row = r.attacker(1).row;
-        }
-        CHECK(cooldown_respected && steps_taken == 4 && kanto::kPlayerAttackerRestTicks == 2,
-              "Patintero player attacker observes rest_ticks == 2 (1 step every 3 ticks)");
-    }
-
-    // 3. Player defender observes rest_ticks == 2 (moves at most once every 3 ticks)
-    {
-        kanto::PatinteroRules r;
-        r.reset(kanto::PatinteroRole::Defender, false, 0, 13);  // row 3 defender
-        r.set_defender_pos(0, 3, 0);
-        r.set_attacker_state(0, 12, 1, false, true);
-        r.set_attacker_state(1, 12, 3, false, false);
-        r.set_attacker_state(2, 12, 5, false, false);
-
-        int steps_taken = 0;
-        int prev_col = r.defender(0).col;
-        bool cooldown_respected = true;
-        for (int tick = 0; tick < 12; ++tick) {
-            r.step_tick(Dir::Right);
-            const bool moved = (r.defender(0).col != prev_col);
-            const bool expected_move = (tick % (kanto::kPlayerDefenderRestTicks + 1) == 0);
-            if (moved != expected_move) {
-                cooldown_respected = false;
-            }
-            if (moved) {
-                ++steps_taken;
-                if (r.defender(0).rest_ticks != kanto::kPlayerDefenderRestTicks) {
-                    cooldown_respected = false;
-                }
-            }
-            prev_col = r.defender(0).col;
-        }
-        CHECK(cooldown_respected && steps_taken == 4 && kanto::kPlayerDefenderRestTicks == 2,
-              "Patintero player defender observes rest_ticks == 2 (1 step every 3 ticks)");
-    }
 }
 
 static void test_patintero_payout() {
@@ -1505,14 +1451,14 @@ static void test_patintero_payout() {
     auto finish_at_timeout = [&](kanto::PatinteroRole role) {
         rules.reset(role, false);
         rules.set_elapsed_ms(kanto::kPatinteroDurationMs - kanto::kPatinteroTickMs);
-        return rules.step_tick(kanto::PatinteroDir::None, gs);
+        return rules.step_tick(gs);
     };
 
     auto tick = finish_at_timeout(kanto::PatinteroRole::Defender);
     CHECK(rules.player_won() && tick.paid_pesos == 20 && gs.pesos() == starting_pesos + 20,
           "Patintero first win pays P20 into the shared wallet");
 
-    tick = rules.step_tick(kanto::PatinteroDir::None, gs);
+    tick = rules.step_tick(gs);
     CHECK(!tick.match_ended_this_tick && tick.paid_pesos == 0 && gs.pesos() == starting_pesos + 20,
           "Patintero ticking a finished win again pays nothing");
 

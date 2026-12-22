@@ -35,8 +35,11 @@ public:
     // p_defender_index: 0=Back(row 3), 1=Mid(row 6), 2=Front(row 9), 3=Center(col 3).
     Dictionary start_match(bool p_is_attacker, int p_defender_index);
 
-    // Advances one 150 ms tick. p_input_dir: 0=None, 1=Up, 2=Down, 3=Left, 4=Right.
-    Dictionary step_tick(int p_input_dir);
+    // Moves the player's character for p_seconds of held input. p_input_dir is a PatinteroDir, 0=None.
+    Dictionary move_player(int p_input_dir, double p_seconds);
+
+    // Advances one 150 ms tick of the clock and the computer players.
+    Dictionary step_tick();
 
     Dictionary get_snapshot() const;
 
@@ -61,6 +64,7 @@ private:
     int current_pesos() const;
     void finish_match(int paid_pesos);
 
+    void settle(const kanto::PatinteroTickEvents& events);
     Dictionary build_snapshot(const kanto::PatinteroTickEvents* events) const;
     static StringName dir_to_facing(kanto::PatinteroDir dir);
     static StringName anim_to_state(kanto::PatinteroAnimState anim);

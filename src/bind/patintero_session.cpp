@@ -20,8 +20,9 @@ void PatinteroSession::_bind_methods() {
     ClassDB::bind_method(
         D_METHOD("start_match", "is_attacker", "defender_index"),
         &PatinteroSession::start_match);
-    ClassDB::bind_method(D_METHOD("step_tick", "input_dir"),
-                         &PatinteroSession::step_tick);
+    ClassDB::bind_method(D_METHOD("move_player", "input_dir", "seconds"),
+                         &PatinteroSession::move_player);
+    ClassDB::bind_method(D_METHOD("step_tick"), &PatinteroSession::step_tick);
     ClassDB::bind_method(D_METHOD("get_snapshot"),
                          &PatinteroSession::get_snapshot);
 }
@@ -119,19 +120,31 @@ Dictionary PatinteroSession::start_match(bool p_is_attacker, int p_defender_inde
     return build_snapshot(nullptr);
 }
 
-Dictionary PatinteroSession::step_tick(int p_input_dir) {
+Dictionary PatinteroSession::move_player(int p_input_dir, double p_seconds) {
     kanto::PatinteroDir dir = kanto::PatinteroDir::None;
     if (p_input_dir >= 0 && p_input_dir <= 8) {
         dir = static_cast<kanto::PatinteroDir>(p_input_dir);
     }
-
+    const float seconds = static_cast<float>(p_seconds);
     kanto::PatinteroTickEvents events = game_state_.is_valid()
-        ? rules_.step_tick(dir, game_state_->raw())
-        : rules_.step_tick(dir);
+        ? rules_.move_player(dir, seconds, game_state_->raw())
+        : rules_.move_player(dir, seconds);
+    settle(events);
+    return build_snapshot(&events);
+}
+
+Dictionary PatinteroSession::step_tick() {
+    kanto::PatinteroTickEvents events = game_state_.is_valid()
+        ? rules_.step_tick(game_state_->raw())
+        : rules_.step_tick();
+    settle(events);
+    return build_snapshot(&events);
+}
+
+void PatinteroSession::settle(const kanto::PatinteroTickEvents& events) {
     if (events.match_ended_this_tick) {
         finish_match(events.paid_pesos);
     }
-    return build_snapshot(&events);
 }
 
 Dictionary PatinteroSession::get_snapshot() const {
@@ -211,6 +224,8 @@ Dictionary PatinteroSession::build_snapshot(const kanto::PatinteroTickEvents* ev
         a["team"] = StringName("attacker");
         a["col"] = att.col;
         a["row"] = att.row;
+        a["col_offset"] = att.col_offset;
+        a["row_offset"] = att.row_offset;
         a["facing"] = dir_to_facing(att.facing);
         a["state"] = anim_to_state(att.anim);
         a["alive"] = att.alive;
@@ -224,6 +239,8 @@ Dictionary PatinteroSession::build_snapshot(const kanto::PatinteroTickEvents* ev
         d["team"] = StringName("defender");
         d["col"] = def.col;
         d["row"] = def.row;
+        d["col_offset"] = def.col_offset;
+        d["row_offset"] = def.row_offset;
         d["facing"] = dir_to_facing(def.facing);
         d["state"] = anim_to_state(def.anim);
         d["alive"] = true;
@@ -263,7 +280,6 @@ Dictionary PatinteroSession::build_snapshot(const kanto::PatinteroTickEvents* ev
     snap["actors"] = actors;
     snap["events"] = ev_dict;
     snap["my_player_id"] = rules_.controlled_actor_id();
-    snap["my_rest_ticks"] = rules_.controlled_rest_ticks();
     snap["remaining_seconds"] = rules_.remaining_seconds();
     snap["alive"] = rules_.alive_attacker_count();
     snap["tagged"] = rules_.tagged_attacker_count();

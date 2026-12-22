@@ -25,11 +25,13 @@ constexpr int kPatinteroTagRecoveryMs = 2000;
 constexpr int kPatinteroTagRecoveryTicks =
     (kPatinteroTagRecoveryMs + kPatinteroTickMs - 1) / kPatinteroTickMs;  // 14 ticks (2100 ms >= 2000 ms)
 
-// Movement cooldowns (rest ticks after each step; 1 step every rest_ticks + 1 ticks).
-constexpr int kPlayerAttackerRestTicks = 2;
+// The player's character moves only while a key is held, one tile per 450 ms. A tap moves it a little.
+constexpr float kPatinteroPlayerTileSeconds = 0.45f;
+constexpr float kPatinteroLinePauseSeconds = kPatinteroTickMs / 1000.0f;  // runners stop on reaching a line
+
+// Computer movement cooldowns (rest ticks after each step; 1 step every rest_ticks + 1 ticks).
 constexpr int kAiAttackerRestMinTicks = 2;
 constexpr int kAiAttackerRestMaxTicks = 3;
-constexpr int kPlayerDefenderRestTicks = 2;
 constexpr int kAiDefenderRestMinTicks = 4;
 constexpr int kAiDefenderRestMaxTicks = 7;
 
@@ -91,6 +93,10 @@ struct PatinteroAttacker {
     int pause_ticks = 0;
     int rest_ticks = 0;
     int lines_crossed = 0;
+    // The player's runner can stand between tiles: offset from (row, col) in tiles, -0.5 to 0.5.
+    // (row, col) is the nearest tile, which every rule uses. Zero for computer runners.
+    float row_offset = 0.0f;
+    float col_offset = 0.0f;
 };
 
 struct PatinteroDefender {
@@ -105,6 +111,8 @@ struct PatinteroDefender {
     int max_coord = kPatinteroCols - 1;
     int rest_ticks = 0;
     int tag_recovery_ticks = 0;
+    float row_offset = 0.0f;  // as PatinteroAttacker: only the player's guard stands between tiles
+    float col_offset = 0.0f;
 };
 
 struct PatinteroTickEvents {
@@ -131,12 +139,17 @@ public:
     void reset(PatinteroRole player_role, bool ice_candy_buff, int controlled_defender_index = 3,
                unsigned seed = 1);
 
-    // Advances the match by one 150 ms tick:
-    // move attackers -> check tags -> move defenders -> check tags -> win/timeout.
-    PatinteroTickEvents step_tick(PatinteroDir player_input);
+    // Moves the player's character for `seconds` of held input, then checks tags and wins.
+    // Call it every frame, with None when nothing is held. One call moves at most one tile.
+    PatinteroTickEvents move_player(PatinteroDir input, float seconds);
 
-    // Also credits the shared wallet if this tick ends a payable player win.
-    PatinteroTickEvents step_tick(PatinteroDir player_input, GameState& game_state);
+    // Advances the clock and the computer players by one 150 ms tick:
+    // move attackers -> check tags -> move defenders -> check tags -> win/timeout.
+    PatinteroTickEvents step_tick();
+
+    // These also credit the shared wallet if the call ends a payable player win.
+    PatinteroTickEvents move_player(PatinteroDir input, float seconds, GameState& game_state);
+    PatinteroTickEvents step_tick(GameState& game_state);
 
     // Checks whether a defender at (def.row, def.col) tags an attacker at (att_row, att_col)
     // under the locked line-only same-tile rule.
@@ -159,7 +172,6 @@ public:
     int tagged_attacker_count() const;
     int lines_crossed_pips() const;
     int controlled_actor_id() const;  // 0 when both teams use AI.
-    int controlled_rest_ticks() const;
     int controlled_attacker_index() const { return controlled_attacker_index_; }
     int controlled_defender_index() const { return controlled_defender_index_; }
 
@@ -182,13 +194,20 @@ private:
     PatinteroOutcome outcome_ = PatinteroOutcome::Ongoing;
     int elapsed_ms_ = 0;
     std::mt19937 rng_;
-    PatinteroDir pending_input_ = PatinteroDir::None;
+    float player_pause_ = 0.0f;  // seconds left of the player's stop on a line
     int controlled_attacker_index_ = 1;  // ID 2 (middle attacker)
     int controlled_defender_index_ = 3;  // ID 14 (center-column defender)
 
     void build_court_grid();
     void move_attackers(PatinteroTickEvents& events);
     void move_defenders(PatinteroTickEvents& events);
+    void move_player_attacker(PatinteroDir input, float seconds, PatinteroTickEvents& events);
+    void move_player_defender(PatinteroDir input, float seconds, PatinteroTickEvents& events);
+    // Line crossing, reaching the far end and getting back. True if the runner just reached a line
+    // and has to stop there.
+    bool enter_row(PatinteroAttacker& att, PatinteroTickEvents& events);
+    bool check_attackers_result(PatinteroTickEvents& events);
+    void pay_if_won(PatinteroTickEvents& events, GameState& game_state) const;
     void check_tags(PatinteroTickEvents& events);
     void switch_to_next_alive_attacker();
 

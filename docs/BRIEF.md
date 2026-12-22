@@ -124,7 +124,7 @@ complete a 30-design Pog album.
 
 - **Court:** a 7 × 13 grid. Defender lines on rows 3, 6 and 9, plus a center-column line.
 - **Roles:** the player picks **Attacker** (team of 3) or **Defender** (team of 4). AI controls everyone else.
-- **Movement:** one tick = 150 ms. The player steps in 8 directions, one tile every 3 ticks (450 ms). AI attackers step every 3 to 4 ticks and AI defenders every 5 to 8 ticks.
+- **Movement:** one tick = 150 ms. The player moves only while a key is held, in 8 directions, at one tile per 450 ms, and can stand between tiles; lines and tags count the nearest tile. AI attackers step every 3 to 4 ticks and AI defenders every 5 to 8 ticks.
 - **Attackers:** start on row 12, must reach row 0 and come back. An attacker pauses one tick when crossing a line (ice candy removes this pause for one match).
 - **Defenders:** stay on their line. Sharing a tile with an attacker tags that attacker out, and the defender then cannot tag again for 2 seconds. When the player's attacker is tagged, control moves to the next one still in play.
 - **Defender AI:** slide toward the nearest attacker that is within one tile of the line. The center defender patrols its column when nobody is near.

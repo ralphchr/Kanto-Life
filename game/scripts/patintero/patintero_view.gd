@@ -394,9 +394,12 @@ func preview_move(dir: int) -> void:
 	_play(_my_id, facing, &"walk")
 
 
-func place_player(id: int, team: StringName, col: int, row: int, _facing: StringName, state: StringName) -> void:
+## `offset` is how far the player stands from the (col, row) tile, in tiles. With `direct`, the sprite is
+## drawn exactly there (the player's own character); the others glide from tile to tile.
+func place_player(id: int, team: StringName, col: int, row: int, _facing: StringName, state: StringName,
+		offset: Vector2 = Vector2.ZERO, direct: bool = false) -> void:
 	var spr: AnimatedSprite2D = _sprites.get(id)
-	var target: Vector2 = _cell_pos(col, row)
+	var target: Vector2 = _cell_pos(col, row) + Vector2(-offset.y, offset.x) * TILE  # rows run right to left
 	if spr == null:
 		spr = AnimatedSprite2D.new()
 		spr.set_meta(&"team", team)
@@ -405,6 +408,11 @@ func place_player(id: int, team: StringName, col: int, row: int, _facing: String
 		spr.offset = Vector2(-21.0, FEET_Y - PatinteroFrames.FH)
 		_players.add_child(spr)
 		_sprites[id] = spr
+	elif direct:
+		if _tweens.has(id) and (_tweens[id] as Tween).is_valid():
+			(_tweens[id] as Tween).kill()
+		_tweens.erase(id)
+		spr.position = target
 	elif spr.get_meta(&"tile_target", target) != target:
 		if _tweens.has(id) and (_tweens[id] as Tween).is_valid():
 			(_tweens[id] as Tween).kill()
@@ -413,6 +421,7 @@ func place_player(id: int, team: StringName, col: int, row: int, _facing: String
 		tween.tween_interval(SETTLE_TIME)
 		_tweens[id] = tween
 	spr.set_meta(&"tile_target", target)
+	spr.set_meta(&"direct", direct)
 	spr.z_index = col * 2 + (0 if state == &"tagged" else 1)
 	_states[id] = state
 	if id == _my_id:
@@ -526,10 +535,11 @@ func _animate_players(delta: float) -> void:
 		var velocity: Vector2 = (spr.position - spr.get_meta(&"last_position", spr.position)) / maxf(delta, 0.001)
 		spr.set_meta(&"last_position", spr.position)
 		var movement: Tween = _tweens.get(id)
-		if movement == null or not movement.is_running():
-			velocity = Vector2.ZERO
-		elif velocity.is_zero_approx():  # the short rest between two steps of a held key
-			velocity = spr.get_meta(&"last_velocity", Vector2.ZERO)
+		if not spr.get_meta(&"direct", false):  # the player's own sprite moves only when a key is held
+			if movement == null or not movement.is_running():
+				velocity = Vector2.ZERO
+			elif velocity.is_zero_approx():  # the short rest between two steps
+				velocity = spr.get_meta(&"last_velocity", Vector2.ZERO)
 		spr.set_meta(&"last_velocity", velocity)
 		var wait: float = maxf(0.0, float(spr.get_meta(&"tag_wait", 0.0)) - delta)
 		spr.set_meta(&"tag_wait", wait)

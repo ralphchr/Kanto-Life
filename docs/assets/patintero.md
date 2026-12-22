@@ -27,7 +27,7 @@ review screen `game/scenes/assets/patintero_gallery.tscn`. No game rules live he
 Signals: `role_chosen(is_attacker: bool)`, `leave_pressed`, `again_pressed`.
 Display methods (plain values only):
 - `build_court(cols, rows, line_rows: Array, center_col)` (clears players)
-- `place_player(id: int, team: StringName, col, row, facing: StringName, state: StringName)`; facing up/down/left/right; state idle/walk/tagged/crossing/cheer. Moves with a 0.14 s tween; `walk` falls back to `idle` when the move ends. A new id creates the sprite, an existing id moves it.
+- `place_player(id: int, team: StringName, col, row, facing: StringName, state: StringName, offset := Vector2.ZERO, direct := false)`; `offset` is in tiles, and `direct` (the player's own character) draws there with no tween; facing up/down/left/right; state idle/walk/tagged/crossing/cheer. Moves with a 0.14 s tween; `walk` falls back to `idle` when the move ends. A new id creates the sprite, an existing id moves it.
 - `remove_player(id)`, `set_timer(seconds)` (red + bounce at 10 or less), `set_reward(pesos, wins_left)`, `set_pips(alive, tagged, lines_crossed, lines_total)` (alive/tagged are the attacker team), `show_tag_fx(col,row)`, `show_role_select()`, `show_result(won, reward_text)`, `demo()`.
 - Extras (not in the original list, one hook each for the finished assets): `set_my_player(id)` (gold arrow), `show_dust(col,row)`, `show_finish_flash(row)`, `show_cursor(col,row,valid)`, `hide_cursor()`.
 - The view hides the role overlay itself on choose, then emits `role_chosen`. `again_pressed` hides the result overlay.
