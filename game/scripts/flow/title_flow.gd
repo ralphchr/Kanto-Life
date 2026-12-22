@@ -12,6 +12,7 @@ const LINES: Array[String] = Dialogue.INTRO
 var _title: Control = null
 var _story: Control = null
 var _quit_dialog: KitDialog
+var _new_game_dialog: KitDialog
 var _line: int = 0
 var _starting: bool = false
 var _leaving: bool = false
@@ -30,6 +31,10 @@ func _ready() -> void:
 	_quit_dialog.sfx.connect(func(id: StringName) -> void: SoundBank.play_sfx(id, self))
 	_quit_dialog.confirmed.connect(func() -> void: get_tree().quit())
 	add_child(_quit_dialog)
+	_new_game_dialog = KitDialog.new()
+	_new_game_dialog.sfx.connect(func(id: StringName) -> void: SoundBank.play_sfx(id, self))
+	_new_game_dialog.confirmed.connect(_start_new_game)
+	add_child(_new_game_dialog)
 	_title.connect("quit_pressed", func() -> void:
 		_quit_dialog.open_dialog("Quit to desktop?", "Close the game?", "Quit", "Back"))
 	_title.call("set_can_continue", SaveStore.exists())
@@ -68,7 +73,17 @@ func _on_title_sfx(id: StringName) -> void:
 				SoundBank.play_sfx(&"ui_confirm", self)
 
 
+## There is one save slot, so a new game over an existing save is confirmed first.
 func _on_start_pressed() -> void:
+	if _starting:
+		return
+	if SaveStore.exists():
+		_new_game_dialog.open_dialog("Start a new game?", "Your saved game will be replaced at the next save.", "New game", "Back")
+	else:
+		_start_new_game()
+
+
+func _start_new_game() -> void:
 	if _starting:
 		return
 	_starting = true

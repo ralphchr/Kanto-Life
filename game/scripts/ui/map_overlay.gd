@@ -166,6 +166,13 @@ func _add_tex(path: String, x: int, y: int) -> TextureRect:
 	return tr
 
 
+## The key that opens the map also closes it.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_pressed() and not event.is_echo() and (event as InputEventKey).keycode == KEY_M:
+		get_viewport().set_input_as_handled()
+		close()
+
+
 func close() -> void:
 	if has_meta(&"closing"):
 		return

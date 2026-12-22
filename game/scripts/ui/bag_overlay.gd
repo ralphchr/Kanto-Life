@@ -172,6 +172,13 @@ func _make_label(text: String, x: int, y: int, w: int, h: int, font: Font, sz: i
 	return lbl
 
 
+## The key that opens the bag also closes it.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_pressed() and not event.is_echo() and (event as InputEventKey).keycode == KEY_I:
+		get_viewport().set_input_as_handled()
+		close()
+
+
 func close() -> void:
 	if has_meta(&"closing"):
 		return

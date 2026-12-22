@@ -664,7 +664,7 @@ func _draw_row(kind_id: String, items: PackedInt32Array) -> void:
 	var last_x: float = x0 + (n - 1) * (CELL + GAP)
 	match kind_id:
 		"stack":
-			_text(Vector2(first_x, y0 - 14.0), "bottom", FS_LABEL, MUTED, CELL)
+			_text(Vector2(first_x - 10.0, y0 - 14.0), "bottom", FS_LABEL, MUTED, CELL + 20.0)
 			_text(Vector2(last_x, y0 - 14.0), "top", FS_LABEL, KantoTheme.GOLD, CELL)
 		"deque":
 			_text(Vector2(first_x, y0 - 14.0), "front", FS_LABEL, KantoTheme.GOLD, CELL)

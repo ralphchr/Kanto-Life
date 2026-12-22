@@ -56,9 +56,6 @@ func _ready() -> void:
 	_quit_dialog = KitDialog.new()
 	_quit_dialog.sfx.connect(_sfx)
 	_quit_dialog.confirmed.connect(_on_quit_confirmed)
-	_quit_dialog.closed.connect(func() -> void:
-		if visible and _view == View.MAIN:
-			_first_focus[View.MAIN].grab_focus())
 	add_child(_quit_dialog)
 	_set_view(View.MAIN, false)
 
