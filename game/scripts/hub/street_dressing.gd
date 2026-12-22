@@ -136,14 +136,25 @@ func _spot_x(spots: Node, id: StringName) -> float:
 	return 0.0
 
 
-## Two kids playing piko on the chalk grid and two hanging out by the sidewalk.
+## One kid playing piko on the chalk grid, one watching, and two hanging out by the sidewalk.
 func _ambient_kids() -> void:
 	var group: Node3D = Node3D.new()
 	group.name = "AmbientKids"
 	add_child(group)
-	var hop: PackedVector3Array = PackedVector3Array([Vector3(-12.09, 0.0, 2.03), Vector3(-8.97, 0.0, 2.03)])
-	_kid(group, AmbientKid.Act.HOP, hop, 0, 0.0)
-	_kid(group, AmbientKid.Act.WAIT, PackedVector3Array([Vector3(-12.9, 0.0, 2.5)]), 1, 0.0)
+	# Just before the first square, the six columns of PixelTextures.piko_grid() (the pairs are the
+	# third and fifth), and just past the last: 0.625 apart.
+	var stops: PackedVector3Array = PackedVector3Array()
+	for i: int in range(8):
+		stops.append(Vector3(-12.72 + 0.625 * i, 0.0, 2.03))
+	var player_kid: AmbientKid = _kid(group, AmbientKid.Act.PIKO, PackedVector3Array([stops[0]]), 0, 0.0)
+	var piko: PikoPlayer = PikoPlayer.new()
+	piko.body = player_kid
+	piko.sprite = player_kid.sprite
+	piko.stops = stops
+	piko.landings = PackedStringArray(["jump", "hop", "hop", "jump", "hop", "jump", "hop", "jump"])
+	player_kid.add_child(piko)
+	var watcher: AmbientKid = _kid(group, AmbientKid.Act.WAIT, PackedVector3Array([Vector3(-13.3, 0.0, 2.5)]), 1, 0.0)
+	watcher.rest_anim = &"idle_right"
 	_kid(group, AmbientKid.Act.WAIT, PackedVector3Array([Vector3(6.7, StreetKit.SIDEWALK_TOP, -2.2)]), 2, 0.0)
 	_kid(group, AmbientKid.Act.WAIT, PackedVector3Array([Vector3(8.3, StreetKit.SIDEWALK_TOP, -2.25)]), 3, 0.0)
 
@@ -151,7 +162,7 @@ func _ambient_kids() -> void:
 func _kid(parent: Node3D, act: AmbientKid.Act, points: PackedVector3Array, index: int, head_start: float, prop: Texture2D = null) -> AmbientKid:
 	var skins: Array[Color] = [Color("c68a5a"), Color("a86a42"), Color("d9a679"), Color("8a5a38")]
 	var shirts: Array[Color] = [PixelTextures.YELLOW, PixelTextures.GREEN, PixelTextures.PINK, PixelTextures.BLUE]
-	var cast_indices: Array[int] = [2, 5, 7, 13]
+	var cast_indices: Array[int] = [9, 13, 7, 5]  # kid_10 plays piko, kid_14 watches
 	var kid: AmbientKid = AmbientKid.new()
 	kid.look = CharacterLook.make(skins[index % 4], Color("1e1612"), shirts[index % 4], Color("2f4a7a"), index % 3)
 	kid.look.sheet_path = CastSheets.kid_path(cast_indices[index % cast_indices.size()])
