@@ -635,7 +635,7 @@ static func char_image(team: StringName, look: Dictionary, kind: String, dir: St
 	return src.get_region(Rect2i(rc.x * SPRITE_W, rc.y * SPRITE_H, SPRITE_W, SPRITE_H))
 
 
-## One 24x43 frame as a texture (used by the gallery and by role cards).
+## One 24x43 frame as a texture (used by role cards).
 static func character_texture(team: StringName, variation: int, anim: StringName, frame: int = 0) -> Texture2D:
 	return character_frames(team, variation).get_frame_texture(anim, frame)
 

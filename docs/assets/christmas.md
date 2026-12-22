@@ -85,7 +85,6 @@ Bells and glockenspiel, soft pad, sleigh-bell shakers, music-box feel at night. 
 - DayLighting calls `set_hour(hour)` every frame: dull and off by day, on a few bulbs at a time from 17:30, full at 19:00, fading out 5:00 to 6:00.
 - Rain: `set_raining()` shows red, gold and green streaks on the wet road under the lights.
 - The banderitas span between the poles at 5.9 and 11.9 was replaced by the Merry Christmas banner. The other banderitas now use red, gold, green and cream.
-- Screenshot tool: `-- <scene> <out.png> 60 hour=19 player=-6 rain` sets the clock, the player's x and rain.
 
 ## UI: how it is built (part 3)
 
@@ -98,7 +97,6 @@ Bells and glockenspiel, soft pad, sleigh-bell shakers, music-box feel at night. 
 - Pause, settings, bag, album and credits call `XmasFrame.attach(self, page_rect)` right after their title. Layouts did not move.
 - Map (M): `map_overlay.gd` now draws a parchment page with a red ribbon, string-light border, a ribbon title, a hand-drawn street board and parol pins. Spot positions and ids are unchanged. The "You are here" star follows the player.
 - Pog album: each card has a red ribbon sash in its top-left corner. Pog data is untouched.
-- Screenshot tool: `-- <scene> <out.png> 40 call=open` calls a method on the scene (the pause menu needs `call=open`).
 
 ## Title, loading and story (part 4)
 
@@ -107,7 +105,6 @@ Bells and glockenspiel, soft pad, sleigh-bell shakers, music-box feel at night. 
 - The tagline is now "Christmas Break". The logo art is unchanged.
 - Loading screen: night-blue backdrop, bulb string and four swaying parols, the line "Christmas break has begun. The whole street is lit up. What will you do today?".
 - Credits: same text and group info, framed by `XmasFrame` (part 3).
-- Screenshot tool: a `.gd` path works as the first argument for screens that build their own UI (`res://scripts/ui/loading_screen.gd`), and `call=show_credits` calls a method after the scene loads.
 
 ## Sound and music (part 5)
 

@@ -17,7 +17,7 @@ signal sfx(id: StringName)
 		icon_name = v
 		icon = PixelIcons.icon_24(v) if v != "" else null
 
-## Gallery only: draw the hover arrows without a mouse.
+## Draw the hover arrows without a mouse.
 var forced_hot: bool = false
 ## Title screen only: the old ink and pulsing ring around the focused button.
 var classic_ring: bool = false

@@ -30,11 +30,10 @@ All character sprites use `PixelShade` hue-shifted 5-step color ramps, top-left 
 - `festive`: Christmas-break dressing drawn on top of the accessory: `&""`, `&"santa"` (hat), `&"reindeer"` (antler headband), `&"scarf"`, `&"sampaguita"` (flower garland), `&"tinsel"`, `&"apron"` (mom's festive apron). Every preset has one; the silhouettes stay distinct.
 - `idle_quirk`: `0` breathe, `1` bounce, `2` arms_crossed, `3` lean_back, `4` kick
 
-## How to Add a New Character in 3 Steps
+## How to Add a New Character in 2 Steps
 
 1. Add a `match` branch in `PixelSprites.preset_look(id)` returning a `CharacterLook` with distinct `hair_style`, `outfit_style`, and `accessory`.
-2. Add `id` to `IDS` in `game/scripts/assets/character_gallery.gd` and verify it in `character_gallery.tscn` (1x, 4x, night, and Silhouette Test).
-3. Spawn it in your scene via `PixelSprites.character_frames(PixelSprites.preset_look(&"your_id"))`.
+2. Spawn it in your scene via `PixelSprites.character_frames(PixelSprites.preset_look(&"your_id"))`.
 
 ## Christmas street people (`XmasCarolers`, `game/scripts/hub/xmas_carolers.gd`)
 

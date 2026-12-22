@@ -521,7 +521,7 @@ static func customer_frames(variant: int) -> SpriteFrames:
 	return frames
 
 
-## First idle frame of a customer (for the gallery and for static use).
+## First idle frame of a customer (for static use).
 static func customer_texture(variant: int) -> Texture2D:
 	return customer_frames(variant).get_frame_texture(&"idle", 0)
 

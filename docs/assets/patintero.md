@@ -1,7 +1,6 @@
 # Patintero assets (visual only)
 
-Files: `game/scripts/art/patintero_art.gd` (`PatinteroArt`), `game/scenes/patintero/patintero_view.tscn` + `game/scripts/patintero/patintero_view.gd`,
-review screen `game/scenes/assets/patintero_gallery.tscn`. No game rules live here.
+Files: `game/scripts/art/patintero_art.gd` (`PatinteroArt`), `game/scenes/patintero/patintero_view.tscn` + `game/scripts/patintero/patintero_view.gd`. No game rules live here.
 
 ## Grid to pixels
 - Tile = 32x32 px. Court 7 cols x 13 rows = 224x416 px. Tile (col,row) top-left = (col*32, row*32); center = (col*32+16, row*32+16).

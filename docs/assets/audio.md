@@ -16,8 +16,6 @@ SfxSynth.play(my_player, &"ui_confirm")       # with your own AudioStreamPlayer
 `MusicSynth.ids()` lists the music. Effects are built on first use and cached.
 The music player is a child of the node you pass, so music stops if that node is freed.
 
-To listen: open `game/scenes/assets/audio_gallery.tscn` and press F6.
-
 ## Sound effects
 
 ### UI
