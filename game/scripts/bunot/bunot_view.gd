@@ -320,6 +320,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _busy:
 		return
+	var k: InputEventKey = event as InputEventKey
+	if k != null and k.pressed and not k.echo and k.keycode in [KEY_QUESTION, KEY_SLASH, KEY_H]:
+		get_viewport().set_input_as_handled()
+		help_pressed.emit()
+		return
 	var step := Vector2i.ZERO
 	var moves: Dictionary = {"left": Vector2i.LEFT, "right": Vector2i.RIGHT, "up": Vector2i.UP, "down": Vector2i.DOWN}
 	for move: String in moves:

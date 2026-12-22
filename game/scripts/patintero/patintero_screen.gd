@@ -123,6 +123,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not _playing:
 		return
+	var k: InputEventKey = event as InputEventKey
+	if k != null and k.pressed and not k.echo and k.keycode in [KEY_QUESTION, KEY_SLASH, KEY_H]:
+		get_viewport().set_input_as_handled()
+		if not _asking_leave:
+			_on_how_to_play_pressed()
+		return
 	var pressed_up: bool = event.is_action_pressed("move_up", false)
 	var pressed_down: bool = event.is_action_pressed("move_down", false)
 	var pressed_left: bool = event.is_action_pressed("move_left", false)
