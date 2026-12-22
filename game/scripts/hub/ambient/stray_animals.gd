@@ -10,6 +10,8 @@ class Animal:
 	var root: Node3D
 	var head: Node3D
 	var tail: Node3D
+	var legs: Array[MeshInstance3D] = []
+	var stride: float = 0.0
 	var is_dog: bool
 	var state: int = 0  # 0=wander, 1=sit, 2=groom, 3=flee
 	var timer: float = 2.0
@@ -41,12 +43,20 @@ func _spawn_animal(is_dog: bool, coat: Color, start: Vector3) -> void:
 	var bw: float = 0.36 if is_dog else 0.26
 	var bh: float = 0.22 if is_dog else 0.16
 	var bd: float = 0.18 if is_dog else 0.14
+	var light_mat: StandardMaterial3D = BlockKit.flat(coat.lightened(0.22))
 	BlockKit.box(a.root, Vector3(bw, bh, bd), Vector3(0.0, bh * 0.5 + 0.06, 0.0), mat)
+	_detail(a.root, Vector3(bw * 0.8, 0.03, bd * 0.7), Vector3(-bw * 0.06, bh + 0.065, 0.0), light_mat)  # light on the back
+	for leg_x: float in [bw * 0.34, -bw * 0.34]:
+		for leg_z: float in [bd * 0.3, -bd * 0.3]:
+			a.legs.append(_detail(a.root, Vector3(0.05, 0.08, 0.05), Vector3(leg_x, 0.04, leg_z), ear_mat))
+	var shadow: MeshInstance3D = BlockKit.quad(a.root, Vector2(bw * 1.5, bd * 2.0), Vector3(0.0, 0.015, 0.0), BlockKit.blob_material(), Vector3(-90.0, 0.0, 0.0))
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	a.head = Node3D.new()
 	a.head.position = Vector3(bw * 0.48, bh + 0.06, 0.0)
 	a.root.add_child(a.head)
 	BlockKit.box(a.head, Vector3(0.16, 0.16, 0.15), Vector3.ZERO, mat)
+	_detail(a.head, Vector3(0.06, 0.06, 0.09), Vector3(0.09, -0.03, 0.0), light_mat)  # muzzle
 	BlockKit.box(a.head, Vector3(0.05, 0.06, 0.05), Vector3(-0.02, 0.09, 0.05), ear_mat)
 	BlockKit.box(a.head, Vector3(0.05, 0.06, 0.05), Vector3(-0.02, 0.09, -0.05), ear_mat)
 
@@ -89,19 +99,40 @@ func _process(delta: float) -> void:
 					a.root.position = _clamp_pos(a.root.position + to_t.normalized() * spd * delta)
 					a.root.scale.x = 1.0 if to_t.x >= 0.0 else -1.0
 					a.root.position.y += absf(sin(_time * (14.0 if a.state == 3 else 8.0))) * 0.03
+					a.stride += spd * delta
 			1:  # sit
-				a.head.rotation.z = sin(_time * 1.5) * 0.08
-				a.tail.rotation.z = sin(_time * 4.0) * 0.25
 				a.timer -= delta
 				if a.timer <= 0.0:
 					_pick_wander(a)
 			2:  # groom
-				a.head.rotation.z = -0.35 + sin(_time * 6.0) * 0.18
-				a.tail.rotation.z = sin(_time * 2.5) * 0.15
 				a.timer -= delta
 				if a.timer <= 0.0:
-					a.head.rotation.z = 0.0
 					_pick_wander(a)
+		_pose(a, delta)
+
+
+## Head, tail and legs ease into each pose; the legs step with the ground covered.
+func _pose(a: Animal, delta: float) -> void:
+	var head: float = 0.0
+	var tail: float = 0.0
+	if a.state == 1:
+		head = sin(_time * 1.5) * 0.08
+		tail = sin(_time * 4.0) * 0.25
+	elif a.state == 2:
+		head = -0.35 + sin(_time * 6.0) * 0.18
+		tail = sin(_time * 2.5) * 0.15
+	a.head.rotation.z = move_toward(a.head.rotation.z, head, delta * 2.5)
+	a.tail.rotation.z = move_toward(a.tail.rotation.z, tail, delta * 2.5)
+	var walking: bool = a.state == 0 or a.state == 3
+	for i: int in range(a.legs.size()):
+		var diagonal: float = PI if i == 1 or i == 2 else 0.0
+		a.legs[i].position.y = 0.04 + (maxf(0.0, sin(a.stride * 22.0 + diagonal)) * 0.035 if walking else 0.0)
+
+
+static func _detail(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
+	var box: MeshInstance3D = BlockKit.box(parent, size, at, material)
+	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return box
 
 
 func _pick_wander(a: Animal) -> void:
