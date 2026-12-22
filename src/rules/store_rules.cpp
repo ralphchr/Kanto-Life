@@ -154,6 +154,7 @@ bool StoreRules::checkout(std::string& reason) {
         reason = "Not enough pesos."; return false;
     }
     last_pack_pogs_.clear();
+    last_packs_.clear();
     for (int i = 0; i < kStoreProductCount; ++i) {
         if (amounts[i] == 0) continue;
         StoreItem& item = catalog_[i];
@@ -163,12 +164,15 @@ bool StoreRules::checkout(std::string& reason) {
         if (i == static_cast<int>(StoreProduct::BlindPack)) {
             // A blind pack is opened on purchase: 3 pogs each, stamped in the album by add_pog.
             for (int pack = 0; pack < amounts[i]; ++pack) {
-                int ids[3]{};
-                roll_blind_pack(rng_, ids);
+                BlindPack opened;
+                opened.collected_before = state_.album_count();
+                roll_blind_pack(rng_, opened.ids);
+                for (int k = 0; k < 3; ++k) opened.owned_before[k] = state_.owned_copies(opened.ids[k]);
                 for (int k = 0; k < 3; ++k) {
-                    state_.add_pog(ids[k]);
-                    last_pack_pogs_.push_back(ids[k]);
+                    state_.add_pog(opened.ids[k]);
+                    last_pack_pogs_.push_back(opened.ids[k]);
                 }
+                last_packs_.push_back(opened);
             }
             continue;
         }

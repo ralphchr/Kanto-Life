@@ -30,7 +30,7 @@ public:
     String add_to_cart(const String& id);
     bool undo_last();
     String checkout();
-    Array get_last_pack_names() const;  // names of the pogs the last checkout's blind packs gave
+    Array get_last_packs() const;  // per blind pack of the last checkout: {collected_before, cards}
     Dictionary step_pila(double dt_seconds);  // {changed, cut}: the screen calls this every frame
     void sync_day();
 };

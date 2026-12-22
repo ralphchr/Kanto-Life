@@ -144,6 +144,30 @@ void test_store_rules() {
     loaded.sleep_to_dawn();
     after_load.sync_day();
     assert(after_load.get_item("candy", candy) && candy.stock == 30);
+    // Blind pack records: two packs in one checkout, replayed against an identical starting state.
+    GameState gs5, model;
+    StoreRules packs(gs5, 11u);
+    assert(packs.add_to_cart("blind_pack", why) && packs.add_to_cart("blind_pack", why));
+    assert(packs.checkout(why) && packs.last_packs().size() == 2);
+    for (int p = 0; p < 2; ++p) {
+        const BlindPack& pack = packs.last_packs()[p];
+        assert(pack.collected_before == model.album_count());
+        for (int k = 0; k < 3; ++k) {
+            assert(pack.ids[k] == packs.last_pack_pogs()[p * 3 + k]);
+            assert(pack.owned_before[k] == model.owned_copies(pack.ids[k]));
+        }
+        for (int k = 0; k < 3; ++k) model.add_pog(pack.ids[k]);
+    }
+
+    // In the album but not in the bag still counts as one copy.
+    GameState gs6;
+    assert(gs6.owned_copies(1) == 2 && gs6.owned_copies(30) == 0);
+    for (int id = 1; id <= 30; ++id) gs6.add_pog(id);
+    gs6.bag().clear();
+    StoreRules full_album(gs6, 11u);
+    assert(full_album.add_to_cart("blind_pack", why) && full_album.checkout(why));
+    for (int k = 0; k < 3; ++k) assert(full_album.last_packs()[0].owned_before[k] == 1);
+    assert(full_album.last_packs()[0].collected_before == 30);
     std::puts("STORE RULES TESTS PASSED");
 }
 

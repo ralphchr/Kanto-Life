@@ -67,6 +67,8 @@ public:
     void add_pog(int design_id);       // also stamps the album
     bool remove_pog(int design_id);    // never un-stamps the album
     bool album_has(int design_id) const;
+    // O(n) for a bag of n pogs: copies held; at least 1 once the album has it, so it never shows as new again.
+    int owned_copies(int design_id) const;
     int album_count() const;
     const PogAlbum& album() const;
 

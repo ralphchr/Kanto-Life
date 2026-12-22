@@ -35,7 +35,7 @@ void StoreSession::_bind_methods() {
     ClassDB::bind_method(D_METHOD("add_to_cart", "item_id"), &StoreSession::add_to_cart);
     ClassDB::bind_method(D_METHOD("undo_last"), &StoreSession::undo_last);
     ClassDB::bind_method(D_METHOD("checkout"), &StoreSession::checkout);
-    ClassDB::bind_method(D_METHOD("get_last_pack_names"), &StoreSession::get_last_pack_names);
+    ClassDB::bind_method(D_METHOD("get_last_packs"), &StoreSession::get_last_packs);
     ClassDB::bind_method(D_METHOD("step_pila", "dt_seconds"), &StoreSession::step_pila);
     ClassDB::bind_method(D_METHOD("sync_day"), &StoreSession::sync_day);
 }
@@ -122,12 +122,28 @@ String StoreSession::checkout() {
     std::string reason;
     return rules_->checkout(reason) ? String() : as_godot(reason);
 }
-Array StoreSession::get_last_pack_names() const {
-    Array names;
-    if (!rules_) return names;
-    const auto& ids = rules_->last_pack_pogs();
-    for (int i = 0; i < ids.size(); ++i) names.append(as_godot(kanto::get_pog_design(ids[i]).name));
-    return names;
+Array StoreSession::get_last_packs() const {
+    Array result;
+    if (!rules_) return result;
+    const auto& packs = rules_->last_packs();
+    for (int i = 0; i < packs.size(); ++i) {
+        Array cards;
+        for (int k = 0; k < 3; ++k) {
+            const auto& design = kanto::get_pog_design(packs[i].ids[k]);
+            Dictionary card;
+            card["number"] = packs[i].ids[k];
+            card["name"] = as_godot(design.name);
+            card["rarity"] = String(kanto::pog_rarity_label(design.rarity));
+            card["rarity_index"] = static_cast<int>(design.rarity);
+            card["owned_before"] = packs[i].owned_before[k];
+            cards.append(card);
+        }
+        Dictionary pack;
+        pack["collected_before"] = packs[i].collected_before;
+        pack["cards"] = cards;
+        result.append(pack);
+    }
+    return result;
 }
 Dictionary StoreSession::step_pila(double dt_seconds) {
     Dictionary result;
