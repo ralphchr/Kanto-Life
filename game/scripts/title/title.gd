@@ -425,6 +425,8 @@ func _build_menu() -> void:
 	_how_btn.tooltip_text = "How to Play"
 	_how_btn.custom_minimum_size = Vector2(60, 60)
 	_how_btn.position = Vector2(UI_VIEW.x - 88, UI_VIEW.y - 88)
+	for state: String in ["hover", "focus"]:  # red like the signboards, so the focus is easy to find
+		_how_btn.add_theme_stylebox_override(state, KantoTheme.classic_box(Color("d9453a"), 3, 0, 6))
 	_how_btn.sfx.connect(func(id: StringName) -> void: sfx.emit(id))
 	_how_btn.pressed.connect(func() -> void:
 		_opener = _how_btn
@@ -481,10 +483,12 @@ func _menu_button(text: String, tone: StringName, on_press: Callable) -> KitMenu
 
 ## Up/down (and left/right) walk the column and wrap at both ends; the disabled Continue is skipped.
 func _wrap_buttons() -> void:
-	var live: Array[KitMenuButton] = []
+	var live: Array[Control] = []
 	for b: KitMenuButton in _buttons:
 		if not b.disabled:
 			live.append(b)
+	if _how_btn != null:
+		live.append(_how_btn)  # the ? in the corner, or a gamepad could never reach it
 	for i: int in range(live.size()):
 		var prev: NodePath = live[i].get_path_to(live[(i - 1 + live.size()) % live.size()])
 		var next: NodePath = live[i].get_path_to(live[(i + 1) % live.size()])
