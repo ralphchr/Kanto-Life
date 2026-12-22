@@ -40,8 +40,6 @@ Methods (plain values only):
 - `demo()`: fake full sequence; `demo_fill()`: fills prize list and board only
 - optional `sound_cue: Callable` (takes a sound id), called at the moments below
 
-Gallery for review: `res://scenes/assets/bunot_gallery.tscn`.
-
 ## Sound ids
 
 | Id | When |

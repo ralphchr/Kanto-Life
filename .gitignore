@@ -4,7 +4,7 @@
 export_presets.cfg
 /build/
 
-# Screenshots from game/scripts/tools/screenshot.gd
+# Local screenshots
 /shots/
 
 # SCons
@@ -36,6 +36,3 @@ desktop.ini
 .vscode/
 .vs/
 *.swp
-
-# Claude Code local state
-.claude/

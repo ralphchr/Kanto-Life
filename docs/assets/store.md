@@ -2,7 +2,7 @@
 
 Visuals only. No prices, stock, cart or queue rules live in these files; the store backend supplies all values.
 
-Review screen: `game/scenes/assets/store_gallery.tscn`. Store screen: `game/scenes/store/store_view.tscn`.
+Store screen: `game/scenes/store/store_view.tscn`.
 
 ## Item ids
 

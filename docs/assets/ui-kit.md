@@ -1,13 +1,12 @@
 # UI kit, transitions, title and story: API
 
 Visual only: no game logic, no save/load, no state. All art is generated in code; there are no image files.
-Design size 1280x720, checked at 1152x648. Galleries (run the scene):
-`scenes/assets/ui_kit_gallery.tscn`, `transition_gallery.tscn`, `story_gallery.tscn`.
+Design size 1280x720, checked at 1152x648.
 
 ## Theme
 
 `KitTheme.apply(root: Control)` = `KantoTheme` plus the variations below, with nearest filtering.
-Call it on a screen's root before using `KitMenuButton`, `KitIconButton`, `KitTabBar`, `KitListRow` or `KitSlider`.
+Call it on a screen's root before using `KitMenuButton`, `KitIconButton`, `KitTabBar` or `KitSlider`.
 
 | Control | Variations |
 |---|---|
@@ -19,27 +18,17 @@ Call it on a screen's root before using `KitMenuButton`, `KitIconButton`, `KitTa
 ## Components (`scripts/ui/kit/`)
 
 Every `sfx(id: StringName)` signal carries one of the sound ids in the last section.
-Scenes in `scenes/ui/kit/`: dialog, toast, controls_help, interact_prompt, tooltip, spinner, transition_fx.
-The rest are created with `.new()`.
+They are created with `.new()`.
 
 | Class | API | Min size |
 |---|---|---|
 | `KitMenuButton` (Button) | `tone` (&"orange", &"teal", &"dark"), `icon_name`; `pressed`, `sfx`. Hover sound only when it first becomes hot (mouse or focus); focus ring + arrows + sparkle; Enter, Space and E press it | 320x64 |
 | `KitIconButton` (Button) | `icon_name` (a `PixelIcons` name); `sfx` | 56x56 |
 | `KitTabBar` (HBox) | `set_tabs(names: PackedStringArray, selected := 0)`, `select(i)`, `current`; `tab_changed(index)`, `sfx` | tabs 120x48 |
-| `KitToggle` (Button) | `label`, `button_pressed`, `disabled`; `toggled(on)`, `sfx` | 72x40 + label |
 | `KitSlider` (HSlider) | 0..1, step 0.05; `value_changed`, `sfx` | 240x36 |
 | `KitProgress` (Control) | `kind` ("teal", "gold", "red", "green", "striped", "segments"), `value` 0..1, `segments`, `text`; `set_value_animated(v, time := 0.4)` | 260x28 |
 | `KitDialog` (Control, starts hidden) | `open_dialog(title, text, ok_text := "OK", cancel_text := "")`; `confirmed`, `cancelled`, `closed`, `sfx`. Esc cancels. Runs while paused. | panel 480 wide |
 | `KitToast` (full-rect host) | `push(text, icon_name := "", seconds := 2.6, tone := &"normal")`; tones &"good", &"bad"; `sfx`. Queued: one toast at a time, never overlapping; a repeat of the last queued text is dropped; while others wait the hold is 1.4 s | top right |
-| `KitTooltip` (PanelContainer) | `show_tip(title, body, screen_pos)`, `hide_tip()`, `KitTooltip.attach(tip, target, title, body)` (shows after the pointer or focus rests 0.4 s) | body 180 wide |
-| `KitListRow` (toggle Button) | `setup(icon_name, title, subtitle := "", value := "")` returns itself; `button_pressed` = selected; `sfx` | 300x56 |
-| `KitInteractPrompt` (PanelContainer) | `set_prompt(key, text)` (empty key = text only), `show_prompt()` / `hide_prompt()` pop in and out | fits text |
-| `KitPromptProxy` (Label) | `set_script` onto the hub's `$UI/Prompt` label, then `setup()`; the HUD does this by itself. The label stays the state holder and a bobbing key-cap pill is drawn bottom center | |
-| `KitSpeechBubble` (SubViewport) | add to the tree, `set_text(line)`, await `texture_ready`, use `get_texture()` on a `Sprite3D` (nearest filter) | text wraps at 260 |
-| `KitCursor` | static `install()`, `uninstall()` (nothing installs it for you) | 22x32 |
-| `KitSpinner` (Control) | `radius` | 64x64 |
-| `KitControlsHelp` (PanelContainer) | key caps for WASD, E, Esc, Space, 1 2 3 | about 420x300 |
 | `KitArt` | static `bitmap`, `texture`, `box`, `bubble_style`, `bubble_tail` | |
 
 ## Transitions: `TransitionFx` (CanvasLayer, layer 100)

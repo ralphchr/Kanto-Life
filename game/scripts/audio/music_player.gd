@@ -97,7 +97,7 @@ static func play_context(context: StringName, owner: Node, fade: float = CROSSFA
 	return mp._switch_to(next_id, owner, fade, false)
 
 
-## Plays one exact track id (used by stingers and the audio gallery). Disables playlist rotation.
+## Plays one exact track id (used by stingers). Disables playlist rotation.
 static func play_track(id: StringName, owner: Node, loop: bool = true, fade: float = 0.0) -> AudioStreamPlayer:
 	var mp: MusicPlayer = ensure(owner)
 	if mp == null:
