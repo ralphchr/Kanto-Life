@@ -194,7 +194,7 @@ func _walk_pair_to(player: Node3D, target: Vector3, speed: float) -> void:
 	var offset_x: float = _mom.position.x - player.global_position.x
 	_mom_sprite.speed_scale = HubPlayer.walk_scale(speed)
 	if player_anim != null:
-		player_anim.speed_scale = HubPlayer.walk_scale(speed)
+		player_anim.speed_scale = HubPlayer.walk_scale(speed, player_anim.sprite_frames)
 	while not _skip and player.global_position.distance_to(target) > 0.12:
 		var dt: float = get_process_delta_time()
 		elapsed += dt

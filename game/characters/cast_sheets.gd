@@ -30,6 +30,13 @@ const KID_SHEETS: Array[String] = [
 ]
 const CG_SHEET: String = SPRITE_DIR + "cg_santa.png"
 
+const ANIM_DIR: String = "res://characters/anim/"
+## Who does not walk the plain way ("lakad").
+const WALK_STYLES: Dictionary = {
+	"kid_01.png": "masaya", "kid_12.png": "masaya",
+	"kid_03.png": "tambay", "kid_07.png": "tambay", "kid_13.png": "tambay",
+}
+
 ## Single mapping from character display name to sprite sheet path.
 ## CG is the only character with a Santa hat.
 const NAME_SHEETS: Dictionary = {
@@ -105,6 +112,15 @@ static func path_for_name(char_name: String) -> String:
 
 static func kid_path(index: int) -> String:
 	return KID_SHEETS[posmod(index, KID_SHEETS.size())]
+
+
+## The animation sheet that goes with a 4x4 cast sheet, or "" for the adults, who have none.
+static func anim_path(path: String) -> String:
+	return ANIM_DIR + path.get_file() if KID_SHEETS.has(path) or path == CG_SHEET else ""
+
+
+static func walk_style(path: String) -> String:
+	return String(WALK_STYLES.get(path.get_file(), "lakad"))
 
 
 static func sheet_for_name(char_name: String) -> Texture2D:

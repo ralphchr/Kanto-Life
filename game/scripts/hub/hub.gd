@@ -5,6 +5,7 @@ signal activity_requested(spot_id: StringName)
 
 const ScreenFlow = preload("res://scripts/flow/screen_flow.gd")
 const POGS_MATCH_SCENE: PackedScene = preload("res://scenes/pogs/pogs_match.tscn")
+const POGS_INTRO_SCENE: PackedScene = preload("res://scenes/pogs/pogs_intro.tscn")
 const POGS_ALBUM_SCENE: PackedScene = preload("res://scenes/pogs/pogs_album.tscn")
 const MAP_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/map_overlay.tscn")
 const BAG_OVERLAY_SCENE: PackedScene = preload("res://scenes/ui/bag_overlay.tscn")
@@ -205,11 +206,16 @@ func _handle_spot(spot_id: StringName) -> void:
 		return
 	if spot_id == &"shed":
 		_begin_activity()
-		var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
-		await fx.play_in(&"flash", "Pogs at the waiting shed!")
+		var intro: PogsIntro = POGS_INTRO_SCENE.instantiate() as PogsIntro
+		intro.pog_landed.connect(func(_i: int) -> void: SoundBank.play_sfx(&"pogs_flip", self))
+		_overlay_root.add_child(intro)
+		await intro.finished  # the intro is now solid black
 		_open_pogs_match()
-		await fx.play_out(&"flash")
-		fx.queue_free()
+		_overlay_root.move_child(intro, -1)
+		var reveal: Tween = intro.create_tween()
+		reveal.tween_property(intro, "modulate:a", 0.0, 0.15)
+		await reveal.finished
+		intro.queue_free()
 
 
 ## The bench is open all day: sitting there does not depend on the kids' hours.

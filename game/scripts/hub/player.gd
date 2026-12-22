@@ -14,6 +14,9 @@ const RAMP_UP: float = 0.1
 const RAMP_DOWN: float = 0.08
 ## Below this ground speed the idle pose shows.
 const STOP_SPEED: float = 0.12
+## shortcut: the player covers more ground than the new strides do, so the feet slide a little at
+## this cap; slowing speed to about 1.6 would plant them.
+const MAX_WALK_SCALE: float = 1.4
 
 var _anim_sprite: AnimatedSprite3D = null
 var _steps: Footsteps = null
@@ -21,8 +24,12 @@ var _facing: String = "down"
 var _sprite_base_y: float = 0.0
 
 
-## AnimatedSprite3D speed_scale that matches a walk cycle to a ground speed.
-static func walk_scale(ground_speed: float) -> float:
+## AnimatedSprite3D speed_scale that matches a walk cycle to a ground speed. Animation sheets carry
+## the speed their feet match (meta walk_speed) and stop at MAX_WALK_SCALE, past which the stride
+## looks frantic.
+static func walk_scale(ground_speed: float, frames: SpriteFrames = null) -> float:
+	if frames != null and frames.has_meta(&"walk_speed"):
+		return minf(ground_speed / float(frames.get_meta(&"walk_speed")), MAX_WALK_SCALE)
 	return ground_speed / STRIDE * float(CastSheets.WALK_FRAMES) / CastSheets.WALK_FPS
 
 
@@ -50,8 +57,8 @@ func _ready() -> void:
 	var height_px: int = PixelSprites.frame_height(look)
 	_anim_sprite = AnimatedSprite3D.new()
 	_anim_sprite.name = "AnimatedSprite3D"  # MomScene finds it by this name
-	_anim_sprite.sprite_frames = PixelSprites.character_frames(look)
-	BlockKit.stand_up(_anim_sprite, height_px, PixelSprites.PIXEL_SIZE)
+	_anim_sprite.sprite_frames = PixelSprites.street_frames(look)
+	BlockKit.stand_up(_anim_sprite, PixelSprites.street_height(look), PixelSprites.PIXEL_SIZE)
 	BlockKit.add_shadow(self, height_px, PixelSprites.PIXEL_SIZE)
 	_sprite_base_y = _anim_sprite.position.y
 	_anim_sprite.add_to_group(&"char_sprites")
@@ -118,7 +125,7 @@ func _update_anim(move: Vector2) -> void:
 		_pick_facing(move)
 	var anim_name: StringName = StringName(("walk_" if moving else "idle_") + _facing)
 	play_keeping_stride(_anim_sprite, anim_name)
-	_anim_sprite.speed_scale = walk_scale(ground_speed) if moving else 1.0
+	_anim_sprite.speed_scale = walk_scale(ground_speed, _anim_sprite.sprite_frames) if moving else 1.0
 	_breathe(moving)
 
 

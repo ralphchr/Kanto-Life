@@ -118,7 +118,7 @@ func _build_loading_layer() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 15)
-	row.position = Vector2(0, 650)
+	row.position = Vector2(18, 650)
 	row.size = Vector2(1920, 51)
 	_loading_layer.add_child(row)
 	row.add_child(_label("Loading", "Bold", 42, CREAM))

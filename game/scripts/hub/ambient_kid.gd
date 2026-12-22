@@ -4,7 +4,8 @@ extends Node3D
 ## and teks (crouching to flick a card). Decoration only: no collision, nothing to interact with.
 ## Every frame only moves existing nodes.
 
-enum Act { HOP, CROUCH, WAIT }
+## PIKO: a PikoPlayer child moves and animates the kid.
+enum Act { HOP, CROUCH, WAIT, PIKO }
 
 const WALK_SPEED: float = 0.9
 const HOP_PERIOD: float = 0.55
@@ -25,6 +26,11 @@ var head_start: float = 0.0
 var prop_texture: Texture2D
 var flick_from: Vector3 = Vector3(0.3, 0.1, 0.1)
 var flick_to: Vector3 = Vector3(0.8, 0.1, 0.05)
+## WAIT: the pose held, for a kid who faces something.
+var rest_anim: StringName = &"idle_down"
+var sprite: AnimatedSprite3D:
+	get:
+		return _sprite
 
 var _time: float = 0.0
 var _sprite: AnimatedSprite3D = AnimatedSprite3D.new()
@@ -55,10 +61,10 @@ static func patrol_position(points: PackedVector3Array, distance: float) -> Vect
 
 func _ready() -> void:
 	var height_px: int = PixelSprites.frame_height(look)
-	BlockKit.stand_up(_sprite, height_px, PixelSprites.PIXEL_SIZE)
+	BlockKit.stand_up(_sprite, PixelSprites.street_height(look), PixelSprites.PIXEL_SIZE)
 	BlockKit.add_shadow(self, height_px, PixelSprites.PIXEL_SIZE)
-	_sprite.sprite_frames = PixelSprites.character_frames(look)
-	_sprite.animation = &"idle_down"
+	_sprite.sprite_frames = PixelSprites.street_frames(look)
+	_sprite.animation = rest_anim
 	_sprite.speed_scale = HubPlayer.walk_scale(WALK_SPEED) if act == Act.HOP else 1.0
 	add_child(_sprite)
 	_sprite.add_to_group(&"char_sprites")
@@ -103,4 +109,4 @@ func _process(delta: float) -> void:
 					_prop.position = flick_to
 		Act.WAIT:
 			if not _sprite.is_playing():
-				_sprite.play(&"idle_down")
+				_sprite.play(rest_anim)

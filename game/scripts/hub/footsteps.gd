@@ -1,9 +1,8 @@
 class_name Footsteps
 extends Node
-## A step sound on each footfall frame (0 and 2) of a walk cycle, chosen by the ground under the walker.
+## A step sound on each footfall frame of a walk cycle, chosen by the ground under the walker.
 ## Ids come from the sound bank; an id that does not exist yet is skipped.
 
-const FOOTFALL_FRAMES: Array[int] = [0, 2]
 const BASE_DB: float = -6.0
 const STEP_PATHS: Array[String] = [
 	"res://assets/audio/sfx/steps/step_walk_1.wav",
@@ -51,15 +50,20 @@ func stop_all() -> void:
 			p.queue_free()
 
 
+## A foot lands twice a walk cycle: frames 0 and 2 of the 4-frame walks, 0 and 4 of the 8-frame ones.
+static func is_footfall(sprite: AnimatedSprite3D) -> bool:
+	return sprite.frame % (sprite.sprite_frames.get_frame_count(sprite.animation) / 2) == 0
+
+
 func _on_frame_changed() -> void:
 	var walking: bool = String(_sprite.animation).begins_with("walk_")
 	var blob: Node3D = _body.get_node_or_null("ShadowBlob") as Node3D
 	if blob != null:
 		# feet planted (and standing): the shadow is wide and flat; passing frames: a little narrower
-		blob.scale = Vector3(0.85, 0.9, 1.0) if walking and not FOOTFALL_FRAMES.has(_sprite.frame) else Vector3.ONE
+		blob.scale = Vector3(0.85, 0.9, 1.0) if walking and not is_footfall(_sprite) else Vector3.ONE
 	if not walking:
 		return
-	if not FOOTFALL_FRAMES.has(_sprite.frame):
+	if not is_footfall(_sprite):
 		return
 	var foot_bias: float = 1.03 if _left_foot else 0.97
 	_left_foot = not _left_foot
