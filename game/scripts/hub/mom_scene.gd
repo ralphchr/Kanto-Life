@@ -3,8 +3,6 @@ extends Node
 ## 10:00 PM curfew sequence: Mom walks in from the street edge, drags the player home,
 ## runs the sleep-to-dawn transition, and delivers the morning line.
 
-const ScreenFlow = preload("res://scripts/flow/screen_flow.gd")
-
 var _skip: bool = false
 var _banner_label: Label = null
 var _ui_layer: CanvasLayer = null
@@ -50,8 +48,8 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 	if is_instance_valid(_ui_layer):
 		_ui_layer.visible = false
 	SoundBank.play_sfx(&"sleep_chime", hub)
-	var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
-	await fx.play_in(&"fade", "Pasko is almost here!")
+	var screen: SleepTransition = SleepTransition.open(hub)
+	await screen.covered
 
 	if is_instance_valid(_mom):
 		_mom.queue_free()
@@ -66,10 +64,11 @@ func play(hub: Node, player: Node3D, bahay_pos: Vector3, game_state: Object, day
 			day_lighting.call("apply_time_of_day", float(game_state.call("get_time_of_day")))
 	if hub.has_method("_refresh_hud"):
 		hub.call("_refresh_hud")
+	if game_state != null:
+		screen.show_day(game_state)
+	await screen.finished
 
 	SoundBank.play_sfx(&"dawn_chime", hub)
-	await fx.play_out(&"fade")
-	fx.queue_free()
 
 	# 4. Morning line. On a game-over morning the hub plays the champion scene instead.
 	if game_state != null and bool(game_state.call("is_game_over")):

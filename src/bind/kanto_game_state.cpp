@@ -15,6 +15,7 @@ void KantoGameState::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_album_count"), &KantoGameState::get_album_count);
     ClassDB::bind_method(D_METHOD("get_day"), &KantoGameState::get_day);
     ClassDB::bind_method(D_METHOD("is_game_over"), &KantoGameState::is_game_over);
+    ClassDB::bind_method(D_METHOD("get_days_to_pasko"), &KantoGameState::get_days_to_pasko);
     ClassDB::bind_method(D_METHOD("get_champion"), &KantoGameState::get_champion);
     ClassDB::bind_method(D_METHOD("get_time_of_day"), &KantoGameState::get_time_of_day);
     ClassDB::bind_method(D_METHOD("get_minute_of_day"), &KantoGameState::get_minute_of_day);
@@ -153,6 +154,10 @@ void KantoGameState::sleep_to_dawn() {
 
 bool KantoGameState::is_game_over() const {
     return state_.is_game_over();
+}
+
+int KantoGameState::get_days_to_pasko() const {
+    return state_.days_to_pasko();
 }
 
 Dictionary KantoGameState::get_champion() const {

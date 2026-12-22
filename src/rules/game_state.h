@@ -90,6 +90,8 @@ public:
     std::string date_label() const;    // "Dec 18" for day 1, capped at "Dec 31"
     // O(1). True from December 25 on if the album is still incomplete. Derived, so nothing extra is saved.
     bool is_game_over() const;
+    // O(1). Days from today to Pasko: 0 on December 25, negative after it.
+    int days_to_pasko() const;
     // O(1). The rival hailed as Kanto champion: most pogs; a tie goes to the sharper kid.
     OpponentId champion() const;
     float time_of_day() const;         // 0..1 across 24h (0.0 = 00:00, 0.375 = 9:00, 0.5 = 12:00)

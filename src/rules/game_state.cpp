@@ -326,6 +326,10 @@ bool GameState::is_game_over() const {
     return december_date_for_day(day_) >= kDeadlineDate && !album_.is_complete();
 }
 
+int GameState::days_to_pasko() const {
+    return kDeadlineDate - december_date_for_day(day_);
+}
+
 OpponentId GameState::champion() const {
     int best = 0;
     for (int i = 1; i < kOpponentCount; ++i) {
