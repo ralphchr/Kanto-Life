@@ -213,6 +213,7 @@ func _handle_spot(spot_id: StringName) -> void:
 		_open_pogs_match()
 		_overlay_root.move_child(intro, -1)
 		var reveal: Tween = intro.create_tween()
+		reveal.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)  # the first visit pauses for the tutorial
 		reveal.tween_property(intro, "modulate:a", 0.0, 0.15)
 		await reveal.finished
 		intro.queue_free()
