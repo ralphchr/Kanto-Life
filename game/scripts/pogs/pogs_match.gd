@@ -315,7 +315,7 @@ func _build_ui() -> void:
 
 	root.add_child(_img("pvb_page.png", Vector2(0, 33)))
 
-	# Dynamic title ribbon ("Pogs vs <name>") matching the orange pixel sticker look
+	# Dynamic title ribbon ("vs <name>")matching the orange pixel sticker look
 	var title_center := CenterContainer.new()
 	title_center.position = Vector2(0, 14)
 	title_center.size = Vector2(1920, 124)
@@ -347,7 +347,7 @@ func _build_ui() -> void:
 	left_pog.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_row.add_child(left_pog)
 	_title_label = Label.new()
-	_title_label.text = "Pogs vs %s" % _opp_name()
+	_title_label.text = "vs %s" % _opp_name()
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var title_ls := LabelSettings.new()
@@ -1177,7 +1177,7 @@ func _opp_name() -> String:
 func _refresh_opp_labels() -> void:
 	var rname: String = _opp_name()
 	if _title_label != null:
-		_title_label.text = "Pogs vs %s" % rname
+		_title_label.text = "vs %s" % rname
 	if _tray_opp_name_label != null:
 		_tray_opp_name_label.text = rname
 		if _tray_opp_name_label.label_settings != null:
