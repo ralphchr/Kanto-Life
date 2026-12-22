@@ -34,7 +34,7 @@ const CHECKBOXES: Array = [
 	[&"fullscreen", "Fullscreen", 154, 560, 544],
 	[&"vsync", "VSync", 88, 620, 604],
 	[&"shadows", "Shadows", 130, 680, 664],
-	[&"screen_shake", "Screen shake", 201, 740, 724],
+	[&"screen_shake", "Motion effects", 201, 740, 724],
 	[&"show_controls", "Show controls", 214, 800, 784],
 ]
 
