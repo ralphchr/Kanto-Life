@@ -107,7 +107,6 @@ var _rr_chosen_idx: int = -1
 var _round_plate_tween: Tween = null
 var _rps_reveal_elapsed: float = 0.0
 var _rps_reveal_outcome: int = 0
-var _rps_reveal_p_idx: int = 0
 var _rps_reveal_closing: bool = false
 var _hand_buttons: Array[Button] = []
 var _hand_name_labels: Array[Label] = []
@@ -1669,9 +1668,8 @@ func _enter_rps_phase() -> void:
 	_set_hands_enabled(true)
 	_show_only_panel(_rps_panel)
 	_refresh_stack_display()
-	if not _hand_buttons.is_empty():
-		_hand_buttons[0].grab_focus()
-		_update_hand_card_visual(0)
+	# A focused card looks the same as a hovered one, so none is focused until the player steers.
+	get_viewport().gui_release_focus()
 
 
 func _set_hands_enabled(on: bool) -> void:
@@ -1752,7 +1750,6 @@ func _dismiss_round_result_plate() -> void:
 		return
 	_rps_reveal_closing = true
 	var outcome: int = _rps_reveal_outcome
-	var p_idx: int = _rps_reveal_p_idx
 	await _hide_round_result_plate()
 	if not is_inside_tree() or _phase != Phase.REVEAL:
 		_rps_reveal_closing = false
@@ -1767,9 +1764,7 @@ func _dismiss_round_result_plate() -> void:
 			_hint_sub_label.visible = true
 		_set_opp_status("%s is picking..." % _opp_name())
 		_set_hands_enabled(true)
-		if not _hand_buttons.is_empty():
-			_hand_buttons[p_idx].grab_focus()
-			_update_hand_card_visual(p_idx)
+		get_viewport().gui_release_focus()  # the card just clicked still holds focus
 		return
 	if outcome == 1:
 		_enter_player_aim()
@@ -1792,7 +1787,6 @@ func _on_rps_hand_pressed(hand_index: int) -> void:
 	_rr_chosen_idx = p_idx
 	_rps_reveal_elapsed = 0.0
 	_rps_reveal_outcome = outcome
-	_rps_reveal_p_idx = p_idx
 	_rps_reveal_closing = false
 	_release_stale_focus()
 	_set_hands_enabled(false)
@@ -1939,6 +1933,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact") \
 			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
 		_on_slam_button_pressed()
+		get_viewport().set_input_as_handled()
+	elif _phase == Phase.BATO_BATO_PIK and get_viewport().gui_get_focus_owner() == null \
+			and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right") \
+			or event.is_action_pressed("ui_focus_next")):
+		_hand_buttons[0].grab_focus()  # keyboard and gamepad start on Rock
 		get_viewport().set_input_as_handled()
 	elif _phase == Phase.BATO_BATO_PIK and event is InputEventKey:
 		var k: InputEventKey = event
