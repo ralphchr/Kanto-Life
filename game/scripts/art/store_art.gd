@@ -573,8 +573,69 @@ static func _build_shelf_bg() -> Image:
 	_bulb(img)
 	_grille(img)
 	_ledge(img, rng)
-	_signboard(img)
+	_awning(img)
 	return img
+
+
+## Striped cloth awning across the top, scalloped, with its shadow on the wall.
+static func _awning(img: Image) -> void:
+	for x: int in range(BG_W):
+		@warning_ignore("integer_division")
+		var cloth: Color = Color("c8392f") if (x / 16) % 2 == 0 else Color("f6e7c8")
+		var from_edge: float = absf((x % 16) - 7.5)
+		var bottom: int = 17 + int(sqrt(maxf(64.0 - from_edge * from_edge, 0.0)) * 0.6)
+		for y: int in range(bottom):
+			var c: Color = cloth.lightened(0.25) if y < 2 else cloth.darkened(float(y) * 0.012)
+			if x % 16 == 15:
+				c = c.darkened(0.15)
+			img.set_pixel(x, y, c)
+		_px(img, x, bottom, INK)
+		for y: int in range(bottom + 1, bottom + 6):
+			img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.3))
+
+
+## Wooden shelf behind the item cards: dark back boards, a lit top edge and a thick bottom plank.
+static func shelf_style() -> StyleBoxTexture:
+	var img: Image = _new(96, 160)
+	for x: int in range(96):
+		for y: int in range(160):
+			var c: Color = Color("4a2f1e") if (x / 24) % 2 == 0 else Color("533524")
+			if x % 24 == 0:
+				c = Color("2e1c12")
+			elif x % 24 == 1:
+				c = Color("6a4630")
+			if (x * 7 + (y / 3) * 13) % 29 == 0:
+				c = c.darkened(0.12)
+			c = c.darkened(maxf(0.0, 0.35 - y * 0.03))
+			img.set_pixel(x, y, c)
+	_rect(img, 0, 0, 96, 2, INK)
+	_rect(img, 0, 2, 96, 2, Color("b9834e"))
+	_rect(img, 0, 146, 96, 2, INK)
+	_rect(img, 0, 148, 96, 3, Color("d9a066"))
+	_rect(img, 0, 151, 96, 7, Color("a06a3a"))
+	_rect(img, 0, 158, 96, 2, INK)
+	var box := StyleBoxTexture.new()
+	box.texture = ImageTexture.create_from_image(img)
+	box.texture_margin_top = 12.0
+	box.texture_margin_bottom = 16.0
+	box.content_margin_bottom = 8.0
+	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	return box
+
+
+## Front lip of the counter the basket and the line sit on (tiles sideways).
+static func counter_edge() -> ImageTexture:
+	return _cached("counter_edge", func() -> Image:
+		var img: Image = _new(64, 24)
+		_rect(img, 0, 0, 64, 2, INK)
+		_rect(img, 0, 2, 64, 3, Color("e0ac72"))
+		_rect(img, 0, 5, 64, 8, Color("a8703e"))
+		_rect(img, 0, 13, 64, 2, Color("3a2418"))
+		_rect(img, 0, 15, 64, 9, Color("7a4e2c"))
+		_rect(img, 30, 5, 1, 8, Color("7a4e2c"))
+		_rect(img, 6, 8, 14, 1, Color("8a5a30"))
+		_rect(img, 40, 10, 18, 1, Color("8a5a30"))
+		return img)
 
 
 static func _interior(img: Image, rng: RandomNumberGenerator) -> void:
@@ -831,36 +892,6 @@ static func _ledge(img: Image, rng: RandomNumberGenerator) -> void:
 	for p: Vector2i in [Vector2i(86, LEDGE_Y), Vector2i(91, LEDGE_Y - 1), Vector2i(94, LEDGE_Y + 1)]:
 		_rect(img, p.x, p.y, 3, 2, Color("f2c14e"))
 		_rect(img, p.x, p.y, 3, 1, Color("fbe58a"))
-
-
-static func _signboard(img: Image) -> void:
-	@warning_ignore("integer_division")
-	var cx: int = WINDOW.position.x + WINDOW.size.x / 2
-	var w: int = 244
-	@warning_ignore("integer_division")
-	var x0: int = cx - w / 2
-	var y0: int = 13
-	var h: int = 30
-	# hanging chains
-	for chain_x: int in [x0 + 14, x0 + w - 14]:
-		_rect(img, chain_x, 10, 2, 4, Color("8a8a90"))
-	_rect(img, x0 - 2, y0 - 2, w + 4, h + 4, INK)
-	_rect(img, x0, y0, w, h, Color("f2c14e"))
-	_rect(img, x0, y0, w, 2, Color("fbe58a"))
-	_rect(img, x0, y0 + h - 2, w, 2, Color("b9832a"))
-	_rect(img, x0 + 3, y0 + 3, w - 6, h - 6, Color("d23a2e"))
-	_rect(img, x0 + 5, y0 + 5, w - 10, h - 10, Color("f6e7c8"))
-	var text: String = "SARI-SARI"
-	var scale: int = 4
-	@warning_ignore("integer_division")
-	var tx: int = cx - PixelFont.width(text) * scale / 2
-	PixelFont.draw_scaled(img, text, Vector2i(tx + 2, y0 + 6 + 2), Color("b9832a"), scale)
-	PixelFont.draw_scaled(img, text, Vector2i(tx, y0 + 6), Color("d23a2e"), scale)
-	for side: int in [0, 1]:
-		var px: int = x0 + 20 if side == 0 else x0 + w - 20
-		_ell(img, px + 0.0, y0 + h / 2.0, 6.0, 6.0, INK)
-		_ell(img, px + 0.0, y0 + h / 2.0, 5.0, 5.0, Color("f08a4b"))
-		_ell(img, px + 0.0, y0 + h / 2.0, 2.5, 2.5, Color("f6e7c8"))
 
 
 # ================================================================ painting helpers

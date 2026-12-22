@@ -23,7 +23,7 @@ const CARD_SLOTS: int = 4
 const CARD_HEIGHT: float = 430.0
 const ICON_BOX_SIZE: float = 132.0
 const NAME_HEIGHT: float = 74.0
-const DESC_HEIGHT: float = 60.0
+const DESC_HEIGHT: float = 70.0
 const BAD_TEXT: Color = Color("b32d27")
 const GOOD_TEXT: Color = Color("1f6f4a")
 const MUTE_TEXT: Color = Color("5a3d22")
@@ -39,7 +39,10 @@ var _pesos_label: Label
 var _cards_row: HBoxContainer
 var _pila: Control
 var _pila_customers: Array[Node2D] = []
-var _bubbles: Dictionary = {}
+var _bubble: Control = null
+var _bubble_owner: Node2D = null
+var _page_dir: int = 1  # which way the last shelf change went, for the deal-in order
+var _cart_shown: String = ""
 var _customer_scale: int = 5
 
 var _add_btn: Button
@@ -84,7 +87,11 @@ func set_pesos(n: int) -> void:
 
 ## items: Array of Dictionary {id, name, price, stock, tingi, buff_text}.
 func set_items(items: Array) -> void:
-	_items = items.slice(0, CARD_SLOTS)
+	var shown: Array = items.slice(0, CARD_SLOTS)
+	var same_shelf: bool = not _cards.is_empty() and shown.size() == _cards.size()
+	for item: Dictionary in shown:
+		same_shelf = same_shelf and _cards.has(StringName(str(item.get("id", ""))))
+	_items = shown
 	if _pending_select_edge < 0 and not _items.is_empty():
 		_selected = StringName(str(_items[_items.size() - 1].get("id", "")))
 		_pending_select_edge = 0
@@ -99,6 +106,17 @@ func set_items(items: Array) -> void:
 		if not keep:
 			_selected = StringName(str(_items[0].get("id", ""))) if not _items.is_empty() else &""
 
+	if same_shelf:
+		# The line moves while the player shops: keep the cards so a press or a stamp is not lost.
+		for item: Dictionary in _items:
+			_update_card(_cards[StringName(str(item.get("id", "")))], int(item.get("stock", 0)))
+	else:
+		_build_cards()
+	_refresh_selection()
+
+
+func _build_cards() -> void:
+	var dealing: bool = not _cards.is_empty() and not PanelAnim.reduced_motion()
 	for child: Node in _cards_row.get_children():
 		if child.has_meta("card"):
 			_cards_row.remove_child(child)
@@ -112,6 +130,12 @@ func set_items(items: Array) -> void:
 		_cards_row.move_child(card, at)
 		at += 1
 		_cards[StringName(str(item.get("id", "")))] = card
+		if dealing:
+			var order: int = at - 2 if _page_dir > 0 else _items.size() - at + 1
+			card.modulate.a = 0.0
+			var tween: Tween = card.create_tween()
+			tween.tween_interval(0.035 * order)
+			tween.tween_property(card, "modulate:a", 1.0, 0.12).set_ease(Tween.EASE_OUT)
 
 	# Fill trailing empty placeholders if fewer than CARD_SLOTS items so card widths stay fixed.
 	while at <= CARD_SLOTS:
@@ -124,11 +148,46 @@ func set_items(items: Array) -> void:
 		_cards_row.move_child(pad, at)
 		at += 1
 
-	_refresh_selection()
+
+func _update_card(card: Button, stock: int) -> void:
+	var pill: PanelContainer = card.get_meta("pill")
+	var box: StyleBoxFlat = pill.get_theme_stylebox("panel")
+	box.bg_color = Color("2f8a4a") if stock > 3 else (Color("b35f18") if stock > 0 else Color("7a6d66"))
+	(card.get_meta("stock_label") as Label).text = "x%d" % stock if stock > 0 else "OUT"
+	(card.get_meta("icon") as TextureRect).modulate = Color(0.58, 0.56, 0.64) if stock <= 0 else Color.WHITE
+	if not card.has_meta("flash"):
+		(card.get_meta("dim") as Control).visible = stock <= 0
+		(card.get_meta("stamp") as Control).visible = stock <= 0
+
+
+## The bought thing hops from its card into the basket.
+func show_pickup(item_id: StringName) -> void:
+	if not _cards.has(item_id) or PanelAnim.reduced_motion():
+		return
+	var source: TextureRect = (_cards[item_id] as Button).get_meta("icon")
+	var ghost: TextureRect = TextureRect.new()
+	ghost.texture = source.texture
+	ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.z_index = 30
+	add_child(ghost)
+	ghost.size = source.size
+	ghost.global_position = source.global_position
+	var goal: Vector2 = _lines_box.global_position + Vector2(40.0, 8.0)
+	var tween: Tween = ghost.create_tween().set_parallel(true)
+	tween.tween_property(ghost, "global_position:x", goal.x, 0.24)
+	tween.tween_property(ghost, "global_position:y", goal.y, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.tween_property(ghost, "size", Vector2(44, 44), 0.24)
+	tween.chain().tween_callback(ghost.queue_free)
 
 
 ## lines: Array of Dictionary {id, name, qty, price (each), subtotal (optional)}.
 func set_cart(lines: Array, total: int) -> void:
+	var shown: String = str(lines, total)
+	if shown == _cart_shown:
+		return
+	_cart_shown = shown
 	for child: Node in _lines_box.get_children():
 		_lines_box.remove_child(child)
 		child.queue_free()
@@ -148,7 +207,7 @@ func set_cart(lines: Array, total: int) -> void:
 		var hint: Label = Label.new()
 		hint.text = "Basket is empty. Pick an item above."
 		hint.add_theme_font_override("font", f_semi)
-		hint.add_theme_font_size_override("font_size", 24)
+		hint.add_theme_font_size_override("font_size", 26)
 		hint.add_theme_color_override("font_color", MUTE_TEXT)
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.add_child(hint)
@@ -176,7 +235,7 @@ func set_cart(lines: Array, total: int) -> void:
 		var qty_l: Label = Label.new()
 		qty_l.text = "x%d" % qty
 		qty_l.add_theme_font_override("font", f_semi)
-		qty_l.add_theme_font_size_override("font_size", 24)
+		qty_l.add_theme_font_size_override("font_size", 26)
 		qty_l.add_theme_color_override("font_color", MUTE_TEXT)
 		qty_l.custom_minimum_size.x = 56
 		qty_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -208,56 +267,72 @@ func set_cart(lines: Array, total: int) -> void:
 	_buy_btn.disabled = lines.is_empty()
 
 
-## customers: Array of int variants 0..3, or Dictionary {variant, name}. Index 0 is the front of the line.
+## customers: Array of int variants 0..3, or Dictionary {variant, name, id}. Index 0 is the front of the line.
 func set_pila(customers: Array) -> void:
+	var waiting: Dictionary = {}
 	for node: Node2D in _pila_customers:
-		node.queue_free()
+		waiting[node.get_meta("id")] = node
+	var had_line: bool = not _pila_customers.is_empty()
 	_pila_customers.clear()
-	for bubble: Variant in _bubbles.values():
-		if is_instance_valid(bubble):
-			(bubble as Control).queue_free()
-	_bubbles.clear()
-	var used_names: Array[String] = []
-	var assigned_names: Array[String] = []
-	for entry: Variant in customers:
-		var cname: String = str(entry.get("name", "")) if entry is Dictionary else ""
-		if cname.is_empty():
-			cname = NamePool.pick_one(used_names)
-		used_names.append(cname)
-		assigned_names.append(cname)
-	var order: Array = range(customers.size())
-	order.reverse()
-	for at: int in order:
+	for at: int in range(customers.size()):
 		var entry: Variant = customers[at]
 		var variant: int = int(entry.get("variant", 0)) if entry is Dictionary else int(entry)
-		var holder: Node2D = Node2D.new()
-		var shadow: Sprite2D = Sprite2D.new()
-		shadow.texture = _shadow_texture()
-		shadow.centered = true
-		holder.add_child(shadow)
-		var sprite: AnimatedSprite2D = AnimatedSprite2D.new()
-		sprite.sprite_frames = Art.customer_frames(variant)
-		sprite.centered = false
-		sprite.play(&"idle")
-		sprite.frame = at % 2
-		holder.add_child(sprite)
-		holder.set_meta("sprite", sprite)
-		holder.set_meta("shadow", shadow)
-		holder.set_meta("customer_name", assigned_names[at])
-		_pila.add_child(holder)
-		_pila_customers.push_front(holder)
+		var id: int = int(entry.get("id", -1 - at)) if entry is Dictionary else -1 - at
+		var holder: Node2D = waiting.get(id)
+		if holder == null:
+			holder = _make_customer(variant, at)
+			holder.set_meta("id", id)
+			_pila.add_child(holder)
+		waiting.erase(id)
+		_pila_customers.append(holder)
+	for gone: Node2D in waiting.values():
+		if gone == _bubble_owner and is_instance_valid(_bubble):
+			_bubble.queue_free()
+		_walk_away(gone)
+	# Kids further back are drawn first, so the front of the line overlaps them.
+	for at: int in range(_pila_customers.size() - 1, -1, -1):
+		_pila.move_child(_pila_customers[at], -1)
+	if is_instance_valid(_bubble):
+		_pila.move_child(_bubble, -1)
 	var eh: Node = _pila.get_node_or_null("EmptyHint")
 	if eh is CanvasItem:
 		(eh as CanvasItem).visible = _pila_customers.is_empty()
-	_place_pila()
+	_place_pila(had_line or not waiting.is_empty())
+
+
+func _make_customer(variant: int, at: int) -> Node2D:
+	var holder: Node2D = Node2D.new()
+	var shadow: Sprite2D = Sprite2D.new()
+	shadow.texture = _shadow_texture()
+	shadow.centered = true
+	holder.add_child(shadow)
+	var sprite: AnimatedSprite2D = AnimatedSprite2D.new()
+	sprite.sprite_frames = Art.customer_frames(variant)
+	sprite.centered = false
+	sprite.play(&"idle")
+	sprite.frame = at % 2
+	holder.add_child(sprite)
+	holder.set_meta("sprite", sprite)
+	holder.set_meta("shadow", shadow)
+	return holder
+
+
+func _walk_away(holder: Node2D) -> void:
+	if PanelAnim.reduced_motion():
+		holder.queue_free()
+		return
+	var tween: Tween = holder.create_tween().set_parallel(true)
+	tween.tween_property(holder, "position:x", holder.position.x + 56.0, 0.22).set_ease(Tween.EASE_IN)
+	tween.tween_property(holder, "modulate:a", 0.0, 0.22)
+	tween.chain().tween_callback(holder.queue_free)
 
 
 ## A speech bubble over customer `who_index` (0 = front of the line). Fades by itself.
 func show_bubble(who_index: int, text: String) -> void:
 	if who_index < 0 or who_index >= _pila_customers.size():
 		return
-	if _bubbles.has(who_index) and is_instance_valid(_bubbles[who_index]):
-		(_bubbles[who_index] as Control).queue_free()
+	if is_instance_valid(_bubble):
+		_bubble.queue_free()
 	var box: Control = Control.new()
 	box.z_index = 20
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -267,22 +342,23 @@ func show_bubble(who_index: int, text: String) -> void:
 	var label: Label = Label.new()
 	label.text = text
 	label.add_theme_font_override("font", KantoTheme.font_ui_semibold())
-	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_font_size_override("font_size", 26)
 	label.add_theme_color_override("font_color", KantoTheme.INK)
 	panel.add_child(label)
 	box.add_child(panel)
 	var tail: TextureRect = _tex_rect(Art.bubble_tail())
 	box.add_child(tail)
 	_pila.add_child(box)
-	_bubbles[who_index] = box
+	_bubble = box
+	_bubble_owner = _pila_customers[who_index]
 	var body: Vector2 = panel.get_combined_minimum_size()
 	panel.size = body
-	var holder: Node2D = _pila_customers[who_index]
-	var sprite: AnimatedSprite2D = holder.get_meta("sprite")
-	var left: float = clampf(holder.position.x - body.x * 0.5, 0.0, maxf(_pila.size.x - body.x + 8.0, 0.0))
-	box.position = Vector2(left, maxf(0.0, holder.position.y + sprite.position.y - body.y - 8.0))
+	var sprite: AnimatedSprite2D = _bubble_owner.get_meta("sprite")
+	var spot: Vector2 = _bubble_owner.get_meta("spot", _bubble_owner.position)
+	var left: float = clampf(spot.x - body.x * 0.5, 0.0, maxf(_pila.size.x - body.x + 8.0, 0.0))
+	box.position = Vector2(left, maxf(0.0, spot.y + sprite.position.y - body.y - 8.0))
 	tail.size = tail.texture.get_size()
-	tail.position = Vector2(clampf(holder.position.x - left - tail.size.x * 0.5, 6.0, body.x - tail.size.x - 6.0), body.y - 3.0)
+	tail.position = Vector2(clampf(spot.x - left - tail.size.x * 0.5, 6.0, body.x - tail.size.x - 6.0), body.y - 3.0)
 	var tween: Tween = box.create_tween()
 	tween.tween_interval(2.0)
 	tween.tween_property(box, "modulate:a", 0.0, 0.4)
@@ -317,6 +393,15 @@ func show_sold_out(item_id: StringName) -> void:
 	var dim: Control = card.get_meta("dim")
 	dim.show()
 	stamp.show()
+	if not card.has_meta("flash") and (card.get_meta("stock_label") as Label).text != "OUT":
+		# The basket holds the last of it: show the stamp for a moment only.
+		card.set_meta("flash", true)
+		var flash: Tween = card.create_tween()
+		flash.tween_interval(1.4)
+		flash.tween_callback(func() -> void:
+			card.remove_meta("flash")
+			dim.hide()
+			stamp.hide())
 	if PanelAnim.reduced_motion():
 		stamp.scale = Vector2.ONE
 		stamp.modulate.a = 1.0
@@ -350,10 +435,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_move_selection(1)
 				get_viewport().set_input_as_handled()
 			KEY_Q:
+				_page_dir = -1
 				_pending_select_edge = 1
 				prev_pressed.emit()
 				get_viewport().set_input_as_handled()
 			KEY_E:
+				_page_dir = 1
 				_pending_select_edge = 1
 				next_pressed.emit()
 				get_viewport().set_input_as_handled()
@@ -382,10 +469,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_move_selection(1)
 				get_viewport().set_input_as_handled()
 			JOY_BUTTON_LEFT_SHOULDER:
+				_page_dir = -1
 				_pending_select_edge = 1
 				prev_pressed.emit()
 				get_viewport().set_input_as_handled()
 			JOY_BUTTON_RIGHT_SHOULDER:
+				_page_dir = 1
 				_pending_select_edge = 1
 				next_pressed.emit()
 				get_viewport().set_input_as_handled()
@@ -415,9 +504,11 @@ func _move_selection(delta: int) -> void:
 	var next_idx: int = idx + delta
 	if next_idx < 0:
 		_pending_select_edge = -1
+		_page_dir = -1
 		prev_pressed.emit()
 	elif next_idx >= _items.size():
 		_pending_select_edge = 1
+		_page_dir = 1
 		next_pressed.emit()
 	else:
 		_selected = StringName(str(_items[next_idx].get("id", "")))
@@ -516,7 +607,7 @@ func _build() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	bg.modulate = Color(0.62, 0.56, 0.52, 1.0)
+	bg.modulate = Color(0.8, 0.74, 0.7, 1.0)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
@@ -616,7 +707,7 @@ func _build() -> void:
 
 	# ---- 2. Center: large, prominent shelf of 4 item cards
 	var shelf: PanelContainer = PanelContainer.new()
-	shelf.theme_type_variation = &"Dark"
+	shelf.add_theme_stylebox_override("panel", Art.shelf_style())
 	shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shelf.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shelf.custom_minimum_size.y = CARD_HEIGHT + 36.0
@@ -633,12 +724,14 @@ func _build() -> void:
 
 	_prev_btn = _arrow_button("left", "Previous shelf (Q)")
 	_prev_btn.pressed.connect(func() -> void:
+		_page_dir = -1
 		_pending_select_edge = 1
 		prev_pressed.emit())
 	_cards_row.add_child(_prev_btn)
 
 	_next_btn = _arrow_button("right", "Next shelf (E)")
 	_next_btn.pressed.connect(func() -> void:
+		_page_dir = 1
 		_pending_select_edge = 1
 		next_pressed.emit())
 	_cards_row.add_child(_next_btn)
@@ -681,7 +774,7 @@ func _build() -> void:
 	pila_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pila_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pila_empty.add_theme_font_override("font", f_semi)
-	pila_empty.add_theme_font_size_override("font_size", 24)
+	pila_empty.add_theme_font_size_override("font_size", 26)
 	pila_empty.add_theme_color_override("font_color", Color(0.95, 0.88, 0.78, 0.78))
 	pila_empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pila.add_child(pila_empty)
@@ -689,6 +782,18 @@ func _build() -> void:
 	bottom_row.add_child(pila_panel)
 
 	bottom_row.add_child(_build_cart(f_semi, f_ui))
+
+	var counter: TextureRect = TextureRect.new()
+	counter.texture = Art.counter_edge()
+	counter.stretch_mode = TextureRect.STRETCH_TILE
+	counter.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	counter.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	counter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	counter.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	counter.offset_top = 640.0
+	counter.offset_bottom = 664.0
+	add_child(counter)
+	move_child(counter, margin.get_index())
 
 	# ---- 4. Key hints strip
 	var hint_panel: PanelContainer = PanelContainer.new()
@@ -706,7 +811,7 @@ func _build() -> void:
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint_lbl.add_theme_font_override("font", f_semi)
-	hint_lbl.add_theme_font_size_override("font_size", 24)
+	hint_lbl.add_theme_font_size_override("font_size", 26)
 	hint_lbl.add_theme_color_override("font_color", KantoTheme.CREAM)
 	hint_panel.add_child(hint_lbl)
 	root_col.add_child(hint_panel)
@@ -754,7 +859,7 @@ func _build_cart(f_semi: Font, f_ui: Font) -> PanelContainer:
 	_error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_error_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_error_label.add_theme_font_override("font", f_semi)
-	_error_label.add_theme_font_size_override("font_size", 24)
+	_error_label.add_theme_font_size_override("font_size", 26)
 	_error_label.clip_text = true
 	_error_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_error_label.hide()
@@ -861,6 +966,7 @@ func _arrow_button(icon_name: String, tip: String) -> Button:
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size.x = 64
 	b.tooltip_text = tip
+	b.expand_icon = true
 	b.focus_mode = Control.FOCUS_NONE
 	PanelAnim.bind_press_feedback(b)
 	return b
@@ -909,6 +1015,13 @@ func _make_card(item: Dictionary) -> Button:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if stock <= 0:
 		icon.modulate = Color(0.58, 0.56, 0.64)
+	var ground: TextureRect = _tex_rect(_shadow_texture())
+	ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ground.stretch_mode = TextureRect.STRETCH_SCALE
+	ground.show_behind_parent = true
+	ground.position = Vector2(20.0, ICON_BOX_SIZE - 20.0)
+	ground.size = Vector2(ICON_BOX_SIZE - 32.0, 22.0)
+	icon.add_child(ground)
 	icon_center.add_child(icon)
 	stack.add_child(icon_center)
 
@@ -930,7 +1043,7 @@ func _make_card(item: Dictionary) -> Button:
 	var desc_label: Label = Label.new()
 	desc_label.text = str(item.get("buff_text", ""))
 	desc_label.add_theme_font_override("font", f_reg)
-	desc_label.add_theme_font_size_override("font_size", 22)
+	desc_label.add_theme_font_size_override("font_size", 26)
 	desc_label.add_theme_color_override("font_color", MUTE_TEXT)
 	desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	desc_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -970,7 +1083,7 @@ func _make_card(item: Dictionary) -> Button:
 
 	var stock_pill: PanelContainer = PanelContainer.new()
 	var ssb: StyleBoxFlat = StyleBoxFlat.new()
-	ssb.bg_color = Color("4caf6a") if stock > 3 else (Color("e8873a") if stock > 0 else Color("7a6d66"))
+	ssb.bg_color = Color("2f8a4a") if stock > 3 else (Color("b35f18") if stock > 0 else Color("7a6d66"))
 	ssb.set_corner_radius_all(6)
 	ssb.border_color = KantoTheme.INK
 	ssb.set_border_width_all(2)
@@ -983,7 +1096,7 @@ func _make_card(item: Dictionary) -> Button:
 	var stock_lbl: Label = Label.new()
 	stock_lbl.text = "x%d" % stock if stock > 0 else "OUT"
 	stock_lbl.add_theme_font_override("font", f_ui)
-	stock_lbl.add_theme_font_size_override("font_size", 22)
+	stock_lbl.add_theme_font_size_override("font_size", 26)
 	stock_lbl.add_theme_color_override("font_color", Color.WHITE)
 	stock_pill.add_child(stock_lbl)
 	overlay.add_child(stock_pill)
@@ -1009,6 +1122,9 @@ func _make_card(item: Dictionary) -> Button:
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	stamp.position.y -= 18
 	card.set_meta("dim", dim)
+	card.set_meta("pill", stock_pill)
+	card.set_meta("stock_label", stock_lbl)
+	card.set_meta("icon", icon)
 	card.set_meta("stamp", stamp)
 	return card
 
@@ -1063,7 +1179,7 @@ func _apply_layout() -> void:
 	_place_pila.call_deferred()
 
 
-func _place_pila() -> void:
+func _place_pila(glide: bool = false) -> void:
 	if _pila == null:
 		return
 	var slot: float = 16.0 * _customer_scale
@@ -1075,7 +1191,24 @@ func _place_pila() -> void:
 		sprite.scale = Vector2(_customer_scale, _customer_scale)
 		sprite.position = Vector2(-tex.get_width() * _customer_scale * 0.5, -tex.get_height() * _customer_scale)
 		shadow.scale = Vector2(_customer_scale, _customer_scale) * 0.5
-		holder.position = Vector2(_pila.size.x - slot * (i + 1) + slot * 0.5 - 12.0, _pila.size.y - 6.0)
+		var spot := Vector2(_pila.size.x - slot * (i + 1) + slot * 0.5 - 12.0, _pila.size.y - 6.0)
+		var fresh: bool = not holder.has_meta("spot")
+		holder.set_meta("spot", spot)
+		if holder.has_meta("move"):
+			(holder.get_meta("move") as Tween).kill()
+			holder.remove_meta("move")
+		if not glide or PanelAnim.reduced_motion():
+			holder.position = spot
+			holder.modulate.a = 1.0
+			continue
+		if fresh:
+			# Kids join from the back of the line; a singit drops in from above.
+			holder.position = spot + (Vector2(0, -36) if i == 0 and _pila_customers.size() > 1 else Vector2(-48, 0))
+			holder.modulate.a = 0.0
+		var tween: Tween = holder.create_tween().set_parallel(true)
+		tween.tween_property(holder, "position", spot, 0.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tween.tween_property(holder, "modulate:a", 1.0, 0.15)
+		holder.set_meta("move", tween)
 
 
 func _tex_rect(tex: Texture2D) -> TextureRect:
