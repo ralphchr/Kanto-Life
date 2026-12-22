@@ -1614,6 +1614,7 @@ static void test_pogs_deadline() {
     kanto::GameState gs;
     for (int i = 0; i < 6; ++i) gs.sleep_to_dawn();
     CHECK(gs.date_label() == "Dec 24" && !gs.is_game_over(), "Dec 24 is still playable");
+    CHECK(kanto::GameState().days_to_pasko() == 7 && gs.days_to_pasko() == 1, "Days to Pasko count down to December 25");
     for (int id = 7; id <= 29; ++id) gs.add_pog(id);
     kanto::GameState full = gs;
     full.add_pog(30);

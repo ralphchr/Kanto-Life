@@ -292,22 +292,20 @@ func _stand_up() -> void:
 func _sleep() -> void:
 	_begin_activity()
 	SoundBank.play_sfx(&"sleep_chime", self)
-	var fx: TransitionFx = ScreenFlow.new_fx(get_tree())
-	await fx.play_in(&"fade", "Pasko is almost here!")
+	var screen: SleepTransition = SleepTransition.open(self)
+	await screen.covered
 	if _game_state != null:
 		_game_state.call("sleep_to_dawn")
 		SaveStore.save(_game_state)
 		_day_lighting.call("apply_time_of_day", float(_game_state.call("get_time_of_day")))
 		_refresh_hud()
+		screen.show_day(_game_state)
+	await screen.finished
 	if _is_game_over():
-		await fx.play_out(&"fade")
-		fx.queue_free()
 		_play_champion_scene()
 		return
 	_hud.call("show_toast", "Good morning! It may rain this afternoon. Merry Christmas!" if (_game_state != null and bool(_game_state.call("get_weather_for_day", int(_game_state.call("get_day"))).get("has_rain", false))) else "Good morning! Merry Christmas from the Kanto!", "sun", &"good")
 	SoundBank.play_sfx(&"dawn_chime", self)
-	await fx.play_out(&"fade")
-	fx.queue_free()
 	_end_activity()
 
 

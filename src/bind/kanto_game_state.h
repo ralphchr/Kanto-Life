@@ -25,6 +25,7 @@ public:
     int get_album_count() const;
     int get_day() const;
     bool is_game_over() const;
+    int get_days_to_pasko() const;
     Dictionary get_champion() const;  // {key, name}
     float get_time_of_day() const;
     int get_minute_of_day() const;
